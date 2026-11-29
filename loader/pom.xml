@@ -696,7 +696,7 @@
   <repositories>
       <repository>
          <id>repo</id>
-         <url>https://raw.githubusercontent.com/lucee/mvn/master/releases</url>
+         <url>https://artifacts.lucee.org</url>
       </repository>
       <repository>
         <id>snapi</id>
