@@ -1904,6 +1904,10 @@ component extends="org.lucee.cfml.test.LuceeTestCase"{
 				it(title="checking changeVersionTo()", body=function( currentSpec ) {
 					restBasePath="/rest/update/provider/";
 					var getUpdate = admin.getUpdate();
+					// No update provider is configured (versions come from Maven). Skip the HTTP call.
+					if (isEmpty(getUpdate.location ?: "")) {
+						return;
+					}
 
 					http
 					url="#getUpdate.location##restBasePath#info/#server.lucee.version#"
