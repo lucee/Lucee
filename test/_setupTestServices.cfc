@@ -695,7 +695,8 @@ component {
 				if ( structCount( updateProvider ) eq 1 ){
 					return updateProvider;
 				} else {
-					return {url: "https://update.lucee.org" };
+					// LDEV-7033: no default live provider; set UPDATE_PROVIDER_URL if a test needs one
+					return {};
 				}
 			case "mssql":
 				mssql = server._getSystemPropOrEnvVars( "SERVER, USERNAME, PASSWORD, PORT, DATABASE", "MSSQL_" );
