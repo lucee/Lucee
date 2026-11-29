@@ -10,7 +10,7 @@
 
   <import file="../ant/build-core.xml"/>
 
-  <resolver:remoterepo id="repo" url="https://raw.githubusercontent.com/lucee/mvn/master/releases" 
+  <resolver:remoterepo id="repo" url="https://artifacts.lucee.org" 
     type="default" releases="true" snapshots="false"/>
   <resolver:remoterepo id="ossrh" url="https://oss.sonatype.org/content/repositories/snapshots/" 
     type="default" releases="true" snapshots="false"/>
