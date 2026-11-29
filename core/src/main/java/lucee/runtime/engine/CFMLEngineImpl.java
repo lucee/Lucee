@@ -1323,7 +1323,8 @@ public final class CFMLEngineImpl implements CFMLEngine {
 	public URL getUpdateLocation() {
 		ConfigServerImpl cs = getExistingConfigServerImpl();
 		if (cs != null) return cs.getUpdateLocation();
-		return lucee.runtime.config.Constants.DEFAULT_UPDATE_URL;
+		// LDEV-7030: no default to update.lucee.org
+		return null;
 	}
 
 	@Override

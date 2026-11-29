@@ -1465,7 +1465,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 	public final static Prop<Boolean> metaRememberMe = Prop.bool().keys("loginRememberme").defaultValue(true);
 	private final ConfigValue<Boolean> rememberMe = new ConfigValue<>(metaRememberMe);
 
-	private static Prop<String> metaUpdateLocation = Prop.str().keys("updateLocation", "updateSiteURL").defaultValue(Constants.DEFAULT_UPDATE_URL.toExternalForm()).deprecated();
+	private static Prop<String> metaUpdateLocation = Prop.str().keys("updateLocation", "updateSiteURL").handleEmptyAsNull(true).deprecated();
 	private String updateLocation;
 	private URL updateLocationURL;
 
@@ -1836,8 +1836,11 @@ public final class ConfigServerImpl implements ConfigServerPro {
 		if (updateLocationURL == null) {
 			synchronized (SystemUtil.createToken("config", "getUpdateLocation")) {
 				if (updateLocationURL == null) {
-
+					// LDEV-7030: no default; an unset or empty updateLocation stays null
 					updateLocation = metaUpdateLocation.get(this, root);
+					if (StringUtil.isEmpty(updateLocation, true)) {
+						return null;
+					}
 					try {
 						updateLocationURL = HTTPUtil.toURL(updateLocation, HTTPUtil.ENCODED_AUTO);
 					}
