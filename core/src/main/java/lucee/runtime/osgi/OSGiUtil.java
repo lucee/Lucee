@@ -79,7 +79,6 @@ import lucee.loader.osgi.BundleCollection;
 import lucee.loader.osgi.BundleUtil;
 import lucee.loader.util.Util;
 import lucee.runtime.config.Config;
-import lucee.runtime.config.ConfigFactoryImpl;
 import lucee.runtime.config.Constants;
 import lucee.runtime.config.ConfigUtil;
 import lucee.runtime.config.Identification;
@@ -876,38 +875,10 @@ public final class OSGiUtil {
 			localDir = " (" + factory.getBundleDirectory() + ")";
 		}
 		catch (IOException e) {}
-		String updateLoc = null;
-		if (!ThreadLocalPageContext.insideServerNewInstance()) {
-			try {
-				updateLoc = factory.getUpdateLocation().toExternalForm();
-			}
-			catch (IOException e) {
-				log(e);
-			}
-		}
-		else {
-			updateLoc = ConfigFactoryImpl.DEFAULT_LOCATION;
-		}
-		String upLoc = updateLoc == null ? "" : " (" + updateLoc + ")";
 		String bundleError = "";
 		String parentBundle = parents == null ? " " : String.join(",", parents);
-		String downloadText = "";
-		if (downloadIfNecessary) {
-			downloadText = " or from the update provider [" + upLoc + "]";
-			// also spell out the full, copy-pasteable download URL, so it can be tried manually
-			if (updateLoc != null) {
-				try {
-					VersionRange vr = bundleRange.getVersionRange();
-					String v = (vr != null && vr.getFrom() != null && vr.getFrom().getVersion() != null) ? vr.getFrom().getVersion().toString() : null;
-					String base = updateLoc.endsWith("/") ? updateLoc.substring(0, updateLoc.length() - 1) : updateLoc;
-					downloadText += ", you can download it manually from [" + base + "/rest/update/provider/download/" + bundleRange.getName() + (v != null ? "/" + v : "") + "]";
-				}
-				catch (Exception e) {
-					// building the hint URL must never mask the original "bundle not available" error, just log it
-					log(e);
-				}
-			}
-		}
+		// point at Maven, not the deprecated update provider
+		String downloadText = downloadIfNecessary ? " or from Maven Central or https://maven.lucee-services.com" : "";
 		if (versionsFound.length() > 0) {
 			bundleError = "The OSGi Bundle with name [" + bundleRange.getName() + "] " + parentBundleText(parentBundle) + "is not available in version ["
 					+ bundleRange.getVersionRange() + "] locally [" + localDir + "]" + downloadText + ", the following versions are available locally [" + versionsFound + "].";
@@ -1032,10 +1003,10 @@ public final class OSGiUtil {
 		}
 
 		if (versionsFound.length() > 0) throw new BundleException("The OSGi Bundle with name [" + name + "] is not available in version [" + version
-				+ "] locally or from the update provider, the following versions are available locally [" + versionsFound + "].", downloadException);
+				+ "] locally or from Maven Central or https://maven.lucee-services.com, the following versions are available locally [" + versionsFound + "].", downloadException);
 		if (version != null) throw new BundleException(
-				"The OSGi Bundle with name [" + name + "] in version [" + version + "] is not available locally or from the update provider.", downloadException);
-		throw new BundleException("The OSGi Bundle with name [" + name + "] is not available locally or from the update provider.", downloadException);
+				"The OSGi Bundle with name [" + name + "] in version [" + version + "] is not available locally or from Maven Central or https://maven.lucee-services.com.", downloadException);
+		throw new BundleException("The OSGi Bundle with name [" + name + "] is not available locally or from Maven Central or https://maven.lucee-services.com.", downloadException);
 	}
 
 	public static int compare(final String left, final String right) {
@@ -1493,7 +1464,7 @@ public final class OSGiUtil {
 	}
 
 	/**
-	 * get local bundle, but does not download from update provider!
+	 * get local bundle, but does not download it
 	 *
 	 * @param name
 	 * @param version
