@@ -1,6 +1,6 @@
 component extends="org.lucee.cfml.test.LuceeTestCase" labels="http" {
 
-	// a redirect chain of our own, update.lucee.org now redirects more than once and that changes over time
+	// a redirect chain of our own; do not use a live provider URL, that host may redirect more than once
 	variables.httpbin = server.getTestService( "httpbin" );
 
 	private boolean function noHttpbin() {

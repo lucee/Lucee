@@ -5,7 +5,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
 
 			it( title="getSystemMetrics returns HTTP pool totals", body=function() {
 				// hit a few different hosts to populate the pool
-				cfhttp( url="https://update.lucee.org", method="head", timeout=10, result="local.res" );
+				cfhttp( url="https://download.lucee.org", method="head", timeout=10, result="local.res" );
 				cfhttp( url="https://cdn.lucee.org", method="head", timeout=10, result="local.res" );
 				cfhttp( url="https://ext.lucee.org", method="head", timeout=10, result="local.res" );
 
@@ -25,7 +25,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
 
 			it( title="getSystemMetrics returns per-route HTTP breakdown", body=function() {
 				// hit a few different hosts to populate the pool
-				cfhttp( url="https://update.lucee.org", method="head", timeout=10, result="local.res" );
+				cfhttp( url="https://download.lucee.org", method="head", timeout=10, result="local.res" );
 				cfhttp( url="https://cdn.lucee.org", method="head", timeout=10, result="local.res" );
 				cfhttp( url="https://ext.lucee.org", method="head", timeout=10, result="local.res" );
 
@@ -47,7 +47,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
 
 			it( title="idle connections increase after pooled requests", body=function() {
 				// make pooled requests to multiple hosts
-				cfhttp( url="https://update.lucee.org", method="head", timeout=10, pooling=true, result="local.res" );
+				cfhttp( url="https://download.lucee.org", method="head", timeout=10, pooling=true, result="local.res" );
 				cfhttp( url="https://cdn.lucee.org", method="head", timeout=10, pooling=true, result="local.res" );
 				cfhttp( url="https://ext.lucee.org", method="head", timeout=10, pooling=true, result="local.res" );
 
