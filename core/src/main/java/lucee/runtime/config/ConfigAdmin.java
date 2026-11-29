@@ -45,6 +45,7 @@ import java.util.zip.ZipInputStream;
 
 import lucee.loader.util.VersionImpl;
 import lucee.runtime.config.maven.Version;
+import lucee.runtime.config.maven.MavenUpdateProvider;
 import org.w3c.dom.DOMException;
 import org.xml.sax.SAXException;
 
@@ -3077,6 +3078,43 @@ public final class ConfigAdmin {
 			}
 		}
 	}
+
+	/**
+	 * LDEV-7027: the running core version as Maven version
+	 */
+	public static lucee.runtime.config.maven.Version getCurrentCoreVersion(Config config) throws IOException {
+		return lucee.loader.util.VersionImpl.parseVersion(ConfigUtil.getConfigServerImpl(config).getEngine().getInfo().getVersion().toString());
+	}
+
+	/**
+	 * LDEV-7027: all core versions in the repositories used for an update of the running version
+	 */
+	public static java.util.List<lucee.runtime.config.maven.Version> listCoreVersionsForUpdate(Config config) throws PageException {
+		try {
+			lucee.runtime.config.maven.Version current = getCurrentCoreVersion(config);
+			return MavenUpdateProvider.list(MavenUpdateProvider.getCoreUpdateRepositories(config, current), MavenUpdateProvider.DEFAULT_GROUP,
+					MavenUpdateProvider.DEFAULT_ARTIFACT, MavenUpdateProvider.getCoreUpdateType(current));
+		}
+		catch (Exception e) {
+			throw Caster.toPageException(e);
+		}
+	}
+
+	/**
+	 * LDEV-7027: the newest core version available (from the configured Maven repositories) for the
+	 * running version, or null if there is none. Used by the Administrator "newer version available"
+	 * hint. This does not install or switch the core.
+	 */
+	public static lucee.runtime.config.maven.Version getCoreUpdate(Config config) throws PageException {
+		try {
+			ConfigServerImpl cs = ConfigUtil.getConfigServerImpl(config);
+			return MavenUpdateProvider.updateFor(cs, getCurrentCoreVersion(cs));
+		}
+		catch (Exception e) {
+			throw Caster.toPageException(e);
+		}
+	}
+
 
 	public void updateWebCharset(String charset) throws PageException {
 		checkWriteAccess();

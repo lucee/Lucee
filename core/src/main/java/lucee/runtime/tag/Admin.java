@@ -952,6 +952,7 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 
 		else if (check("updateLabel", ACCESS_NOT_WHEN_WEB) && check2(ACCESS_WRITE)) doUpdateLabel();
 		else if (check("restart", ACCESS_NOT_WHEN_WEB) && check2(ACCESS_WRITE)) doRestart();
+		else if (check("getCoreUpdate", ACCESS_NOT_WHEN_WEB) && check2(ACCESS_READ)) doGetCoreUpdate();
 		else if (check("getUpdate", ACCESS_NOT_WHEN_WEB) && check2(ACCESS_WRITE)) doGetUpdate();
 		else if (check("getMinVersion", ACCESS_FREE) && check2(ACCESS_READ)) getMinVersion();
 		else if (check("getLoaderInfo", ACCESS_FREE) && check2(ACCESS_READ)) getLoaderInfo();
@@ -5187,6 +5188,22 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 	 * @throws PageException
 	 * 
 	 */
+	private void doGetCoreUpdate() throws PageException {
+		Struct sct = new StructImpl();
+		lucee.runtime.config.maven.Version available = ConfigAdmin.getCoreUpdate(config);
+		sct.set("current", pageContext.getConfig().getFactory().getEngine().getInfo().getVersion().toString());
+		sct.set("hasUpdate", available != null);
+		sct.set("availableVersion", available == null ? "" : available.toString());
+		if (getBoolV("otherVersions", false)) {
+			Array arr = new ArrayImpl();
+			for (lucee.runtime.config.maven.Version v: ConfigAdmin.listCoreVersionsForUpdate(config)) {
+				arr.appendEL(v.toString());
+			}
+			sct.set("otherVersions", arr);
+		}
+		pageContext.setVariable(getString("admin", action, "returnVariable"), sct);
+	}
+
 	private void doGetUpdate() throws PageException {
 		Struct sct = new StructImpl();
 		pageContext.setVariable(getString("admin", action, "returnVariable"), sct);

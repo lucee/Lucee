@@ -125,13 +125,6 @@ public final class Execute extends BodyTagImpl {
 		}
 	}
 
-	public static void main(String[] args) throws Exception {
-		CommandResult cr = Command.execute("curl https://update.lucee.org/rest/update/provider/echoGet", true);
-		_Execute e = new _Execute(null, null, new String[] { "curl", "https://update.lucee.org/rest/update/provider/echoGet" }, null, null, null, null, null, null, null, null,
-				null, null, 2);
-		e._run(null);
-	}
-
 	/**
 	 * set the value timeout Indicates how long, in seconds, the CFML executing thread waits for the
 	 * spawned process. A timeout of 0 is equivalent to the non-blocking mode of executing. A very high
