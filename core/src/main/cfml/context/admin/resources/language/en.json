@@ -1351,7 +1351,7 @@
         "location_snapshot": "Snapshots",
         "location_snapshotDesc": "Snapshots are generated automatically with every push to the repository, when all bundled test cases pass successfully. Snapshots are NOT recommended for production environments.",
         "location_www": "Stable releases",
-        "location_wwwDesc": "This Update Provider (release.lucee.org ) returns only stable versions. The versions found here are deeply tested. This source is recommended for production environments.",
+        "location_wwwDesc": "This Update Provider (update.lucee.org) returns only stable versions. The versions found here are deeply tested. This source is recommended for production environments.",
         "locdesc": "Define the URL where Lucee gets its updates. Typically \"https://www.lucee.org\"",
         "luceeProvider": "Lucee Update Provider",
         "noupdate": "There is no patch available for version {current}",
