@@ -19,6 +19,7 @@
 package lucee.runtime.db;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Array;
 import java.sql.Blob;
 import java.sql.Clob;
@@ -147,6 +148,17 @@ public final class SQLCaster {
 		}
 	}
 
+	/**
+	 * LDEV-4337: value rounded (half up) to the given number of decimal places (attribute scale)
+	 */
+	private static BigDecimal toScaledBigDecimal(Object value, int scale) throws PageException {
+		BigDecimal bd = null;
+		if (value instanceof BigDecimal) bd = (BigDecimal) value;
+		else if (value instanceof CharSequence) bd = Caster.toBigDecimal(value.toString(), null);
+		if (bd == null) bd = Caster.toBigDecimal(Caster.toDoubleValue(value));
+		return bd.setScale(scale, RoundingMode.HALF_UP);
+	}
+
 	public static void setValue(PageContext pc, TimeZone tz, PreparedStatement stat, int parameterIndex, SQLItem item) throws PageException, SQLException, DatabaseException {
 		pc = ThreadLocalPageContext.get(pc);
 		Object value = item.getValue();
@@ -234,7 +246,9 @@ public final class SQLCaster {
 		case Types.DECIMAL:
 		case Types.NUMERIC:
 			try {
-				stat.setDouble(parameterIndex, (Caster.toDoubleValue(value)));
+				int scale = item.getScale();
+				if (scale > 0) stat.setBigDecimal(parameterIndex, toScaledBigDecimal(value, scale));
+				else stat.setDouble(parameterIndex, (Caster.toDoubleValue(value)));
 			}
 			catch (PageException pe) {
 				if (allowEmptyAsNull && !NullSupportHelper.full(pc) && value instanceof String && StringUtil.isEmpty((String) value)) {
