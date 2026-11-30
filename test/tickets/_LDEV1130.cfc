@@ -22,8 +22,8 @@
 		<cfset URLs = ArrayNew(1)>
 		<cfset ArrayAppend(URLs,"http://www.lucee.org")>
 		<cfset ArrayAppend(URLs,"http://lucee.org/downloads.html")>
-		<cfset ArrayAppend(URLs,"http://stable.lucee.org/download/?type=releases")>
-		<cfset ArrayAppend(URLs,"http://stable.lucee.org/download/?type=releases&major=5.2")>
+		<cfset ArrayAppend(URLs,"http://update.lucee.org/download/?type=releases")>
+		<cfset ArrayAppend(URLs,"http://update.lucee.org/download/?type=releases&major=5.2")>
 
 		<cfloop from="1" to="#ArrayLen(URLs)#" index="i">
 			<cfset threadName = "thread_#i#">

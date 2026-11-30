@@ -296,7 +296,7 @@ public final class ProxyDataImpl implements ProxyData, Serializable {
 	 * 
 	 * Struct sct = new StructImpl(); sct.setEL("server", "213.109.7.135"); sct.setEL("port", "59918");
 	 * // sct.setEL("excludes", "localhostd"); sct.setEL("includes",
-	 * "localhost,snapshot.lucee.org,lucee.org");
+	 * "localhost,update.lucee.org,lucee.org");
 	 * 
 	 * ProxyDataImpl pd = (ProxyDataImpl) ProxyDataImpl.toProxyData(sct);
 	 * 
