@@ -3653,9 +3653,11 @@ public final class ConfigWebFactory extends ConfigFactory {
 				if (StringUtil.isEmpty(location, true)) location = getAttr(root, "updateSiteURL");
 				if (!StringUtil.isEmpty(location, true)) {
 					location = location.trim();
+					// Rewrite legacy provider hosts (these strings are input matches, not targets)
 					if ("http://update.lucee.org".equals(location)) location = DEFAULT_LOCATION;
 					if ("http://snapshot.lucee.org".equals(location) || "https://snapshot.lucee.org".equals(location)) location = DEFAULT_LOCATION;
 					if ("http://release.lucee.org".equals(location) || "https://release.lucee.org".equals(location)) location = DEFAULT_LOCATION;
+					if ("http://stable.lucee.org".equals(location) || "https://stable.lucee.org".equals(location)) location = DEFAULT_LOCATION;
 					cs.setUpdateLocation(location);
 				}
 				else {
