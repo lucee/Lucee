@@ -522,6 +522,7 @@ public final class OSGiUtil {
 					SoftReference<Map<String, BundleFile>> sr = index.get(pq.getName());
 					Map<String, BundleFile> map = null;
 					// a cleared reference (garbage collected) is not the same as "no bundle exports this package"
+					// (edge case: under heavy memory pressure the GC can clear the SoftReferences at any time, so the index is rebuilt once)
 					boolean cleared = false;
 					if (sr != null && (map = sr.get()) == null) cleared = true;
 					if (map != null) {

@@ -27,18 +27,20 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="osgi" {
 				// simulate the garbage collector clearing every entry
 				for ( var ref in index.values().toArray() ) ref.clear();
 
-				var lookup = util.getDeclaredMethod( "loadBundleByPackage", [
-					getPageContext().getClass().getClassLoader().loadClass( "org.osgi.framework.BundleContext" )
-					, pqClass
-					, getPageContext().getClass().getClassLoader().loadClass( "java.util.Set" )
-					, createObject( "java", "java.lang.Boolean" ).TYPE
-					, getPageContext().getClass().getClassLoader().loadClass( "java.util.Set" )
-				] );
+				var lookup = javaCast( "null", "" );
+				for ( var m in util.getDeclaredMethods() ) {
+					if ( m.getName() == "loadBundleByPackage" && arrayLen( m.getParameterTypes() ) == 5 ) { lookup = m; break; }
+				}
+				expect( isNull( lookup ) ).toBeFalse( "OSGiUtil.loadBundleByPackage(5 params) not found" );
 				lookup.setAccessible( true );
 
-				var pq = pqClass.getConstructor( [ getPageContext().getClass().getClassLoader().loadClass( "java.lang.String" ) ] ).newInstance( [ pkg ] );
+				var pq = javaCast( "null", "" );
+				for ( var c in pqClass.getDeclaredConstructors() ) {
+					if ( arrayLen( c.getParameterTypes() ) == 1 && c.getParameterTypes()[ 1 ].getName() == "java.lang.String" ) { c.setAccessible( true ); pq = c.newInstance( [ pkg ] ); break; }
+				}
+				expect( isNull( pq ) ).toBeFalse( "PackageQuery(String) constructor not found" );
 				var bc = createObject( "java", "lucee.loader.engine.CFMLEngineFactory" ).getInstance().getBundleContext();
-				var bundle = lookup.invoke( javaCast( "null", "" ), [ bc, pq, createObject( "java", "java.util.HashSet" ).init(), false, createObject( "java", "java.util.HashSet" ).init() ] );
+				var bundle = lookup.invoke( javaCast( "null", "" ), [ bc, pq, createObject( "java", "java.util.HashSet" ).init(), javaCast( "boolean", false ), createObject( "java", "java.util.HashSet" ).init() ] );
 
 				expect( isNull( bundle ) ).toBeFalse( "package [#pkg#] must still resolve to a bundle after the index entries were cleared" );
 
