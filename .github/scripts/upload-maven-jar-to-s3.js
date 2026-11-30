@@ -19,7 +19,6 @@ const sha1 = body => createHash('sha1').update(body).digest('hex');
 export function validate(artifactId, version, jarUrl, pomUrl) {
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(artifactId)) throw new Error(`[${artifactId}] is not a valid artifactId`);
   if (!/^[0-9][A-Za-z0-9._-]*$/.test(version)) throw new Error(`[${version}] is not a valid version`);
-  if (/-SNAPSHOT$/i.test(version)) throw new Error(`[${version}] is a SNAPSHOT, only fixed versions are uploaded`);
   for (const [n, u] of [['jar_url', jarUrl], ['pom_url', pomUrl]]) {
     if (n === 'pom_url' && !u) continue;
     if (!/^https:\/\//.test(u || '')) throw new Error(`${n} has to be an https URL, got [${u}]`);

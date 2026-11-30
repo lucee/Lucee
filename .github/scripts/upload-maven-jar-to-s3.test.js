@@ -53,8 +53,11 @@ test('the embedded pom is read from the jar', () => {
   assert.equal(embeddedPom(jar, 'spymemcached'), '<project>embedded</project>');
   assert.equal(embeddedPom(jar, 'other'), null);
 });
-test('a SNAPSHOT version is rejected', () => {
-  assert.throws(() => validate('a', '1.0.0-SNAPSHOT', 'https://example.org/a.jar', ''), /SNAPSHOT/);
+test('a SNAPSHOT version is accepted and uses the same unique-version Maven path as other Lucee SNAPSHOTs', () => {
+  validate('a', '1.0.0-SNAPSHOT', 'https://example.org/a.jar', '');
+  const puts = planUpload({ artifactId: 'a', version: '1.0.0-SNAPSHOT', jar: Buffer.from('jar'), pom: null, ts: '20261120000000' });
+  assert.equal(puts[0].key, 'org/lucee/a/1.0.0-SNAPSHOT/a-1.0.0-SNAPSHOT.jar');
+  assert.match(puts[2].body, /<value>1\.0\.0-SNAPSHOT<\/value>/);
 });
 test('the pom has to be for the uploaded coordinates', () => {
   const pom = v => `<project><parent><groupId>x</groupId><artifactId>p</artifactId><version>9</version></parent><groupId>org.lucee</groupId><artifactId>spymemcached</artifactId><version>${v}</version><dependencies><dependency><groupId>g</groupId><artifactId>a</artifactId><version>7</version></dependency></dependencies></project>`;

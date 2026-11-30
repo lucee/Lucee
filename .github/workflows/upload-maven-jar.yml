@@ -2,7 +2,9 @@ name: Upload Maven jar
 
 # Publishes one jar that is not on a public Maven repository (for example an OSGi bundle a Lucee extension requires,
 # like org.lucee:spymemcached) as org.lucee:<artifactId>:<version> into the Maven layout of lucee-downloads
-# (cdn.lucee.org and maven.lucee-services.com). A version that already exists is never overwritten.
+# (cdn.lucee.org and maven.lucee-services.com). SNAPSHOT versions are accepted and use the same unique-version
+# path as other Lucee SNAPSHOTs: org/lucee/<artifactId>/<version>/<artifactId>-<version>.jar.
+# A version that already exists is never overwritten. Nothing is published to Maven Central.
 
 on:
   workflow_dispatch:
@@ -12,7 +14,7 @@ on:
         required: true
         type: string
       version:
-        description: 'Version, the same as the Bundle-Version of the jar (e.g. 2.12.3.0001)'
+        description: 'Version, the same as the Bundle-Version of the jar (e.g. 2.12.3.0001 or 2.12.3.0001-SNAPSHOT)'
         required: true
         type: string
       jar_url:
