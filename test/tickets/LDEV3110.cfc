@@ -65,7 +65,7 @@ component extends = "org.lucee.cfml.test.LuceeTestCase" labels="xml" {
 						"secure": false,
 						"disallowDoctypeDecl": false
 					})
-				}).ToThrow("java.io.FileNotFoundException"); // as http://update.lucee.org/rest/update/provider/echoGet/cgi 404s
+				}).ToThrow("java.io.FileNotFoundException"); // the entity points at a missing local file
 			});
 		});
 

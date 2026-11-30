@@ -26,7 +26,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase"{
 	public void function testThreadHTTP(){
 		thread name="testthread" {
 			thread.data=1;
-			http url="https://extension.lucee.org/rest/extension/provider/info" result="http";
+			http url="https://download.lucee.org" result="http";
 			thread.data=1;
 		}
 		thread action="join" name="testthread";
