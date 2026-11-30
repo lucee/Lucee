@@ -23,9 +23,11 @@ import java.sql.SQLException;
 import java.sql.Savepoint;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import lucee.commons.db.DBUtil;
 import lucee.commons.digest.HashUtil;
@@ -59,6 +61,8 @@ public final class DatasourceManagerImpl implements DataSourceManager {
 	private boolean inside;
 
 	private Map<String, Savepoint> savepoints = new ConcurrentHashMap<>();
+	// names of the savepoints set in the current transaction, in order; replayed on connections that join the transaction later
+	private List<String> savepointNames;
 
 	public DatasourceManagerImpl(ConfigPro c) {
 		this.config = c;
@@ -105,6 +109,18 @@ public final class DatasourceManagerImpl implements DataSourceManager {
 								throw e;
 							}
 							if (isolation != Connection.TRANSACTION_NONE) DBUtil.setTransactionIsolationEL(newDC.getConnection(), isolation);
+							List<String> names = savepointNames;
+							if (names != null) {
+								try {
+									for (String name: names) {
+										savepoints.put(toKey(ds, name), newDC.getConnection().setSavepoint(name));
+									}
+								}
+								catch (SQLException e) {
+									invalidate(newDC);
+									throw e;
+								}
+							}
 						}
 						newDC.setManaged(true);
 						transConnsReg.put(ds, newDC);
@@ -325,7 +341,12 @@ public final class DatasourceManagerImpl implements DataSourceManager {
 
 	@Override
 	public void savepoint(String savePointName) throws DatabaseException {
-		if (autoCommit || _size() == 0) return;
+		if (autoCommit) return;
+		if (savePointName != null) {
+			if (savepointNames == null) savepointNames = new CopyOnWriteArrayList<>();
+			savepointNames.add(savePointName);
+		}
+		if (_size() == 0) return;
 
 		DatasourceConnection dc;
 		Pair<DatasourceConnection, Exception> pair = null;
@@ -442,6 +463,7 @@ public final class DatasourceManagerImpl implements DataSourceManager {
 		Pair<DatasourceConnection, Exception> pair = null;
 
 		savepoints.clear();
+		savepointNames = null;
 
 		// ORM
 		if (transConnsORM.size() > 0) {
