@@ -5208,12 +5208,11 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		Struct sct = new StructImpl();
 		pageContext.setVariable(getString("admin", action, "returnVariable"), sct);
 		URL location = config.getUpdateLocation();
-		if (location == null) location = Constants.DEFAULT_UPDATE_URL;
-
 		String type = config.getUpdateType();
 		if (StringUtil.isEmpty(type)) type = "manual";
 
-		sct.set(KeyConstants._location, location.toExternalForm());
+		// LDEV-7030: no default update location; an unset value is returned as an empty string
+		sct.set(KeyConstants._location, location == null ? "" : location.toExternalForm());
 		sct.set(KeyConstants._type, type);
 
 	}

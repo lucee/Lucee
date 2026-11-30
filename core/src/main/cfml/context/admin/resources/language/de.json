@@ -1334,7 +1334,7 @@
 				"location_snapshotDesc": "Snapshots are generated automatically with every push to the repository, when all bundled test cases pass successfully. Snapshots are NOT recommended for production environments.",
 				"location_www": "Stable releases",
 				"location_wwwDesc": "This Update Provider (release.lucee.org ) returns only stable versions. The versions found here are deeply tested. This source is recommended for production environments.",
-				"locdesc": "Definieren Sie die URL von der ein Lucee Update bezogen werden kann, typischerweise \u0027https://update.lucee.org\u0027",
+				"locdesc": "Diese Einstellung ist veraltet. Kern-Updates werden über Maven bezogen. Eine URL ist nur nötig, wenn Sie weiterhin einen Update-Provider verwenden.",
 				"luceeProvider": "Lucee Update Provider",
 				"noupdate": "Für Ihre Version {current} steht kein Patch zur Verfügung",
 				"noUpdateDesc": "There are currently no {type} available for your version.",
