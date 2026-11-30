@@ -42,7 +42,9 @@ public class StartupFactory implements PropFactory<Startup> {
 		}
 		catch (Throwable t) {
 			ExceptionUtil.rethrowIfNecessary(t);
-			throw Caster.toPageException(t);
+			// LDEV-7043: a startup hook that cannot be loaded must not stop the server config from loading, log it and skip it (as 7.1 did)
+			ConfigFactoryImpl.log(config, t);
+			return null;
 		}
 	}
 
