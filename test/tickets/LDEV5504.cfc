@@ -56,6 +56,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="cfexecute" {
 				thread name = tname action = "run" pc = pc parentThread = parentThread {
 					thread.found = false;
 					thread.workerVirtual = false;
+					thread.started = true;
 					until = getTickCount() + 8000;
 					while ( getTickCount() < until ) {
 						t = attributes.pc.getThread();
@@ -68,6 +69,11 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="cfexecute" {
 					}
 				}
 
+				// start cfexecute only once the watcher is polling, a slow thread start on CI must not miss the worker
+				var waitUntil = getTickCount() + 5000;
+				while ( !( cfthread[ tname ].started ?: false ) && getTickCount() < waitUntil ) {
+					sleep( 10 );
+				}
 				cfexecute( name = "sleep", arguments = "2", timeout = 10 );
 				thread action = "join" name = tname;
 
