@@ -1505,8 +1505,8 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 					str = str.replace("/railo-context.ra", "/lucee-context.lar");
 					str = str.replace("/railo-context", "/lucee");
 					str = str.replace("railo-server-context", "lucee-server");
-					str = str.replace("http://www.getrailo.org", "https://release.lucee.org");
-					str = str.replace("http://www.getrailo.com", "https://release.lucee.org");
+					str = str.replace("http://www.getrailo.org", "https://update.lucee.org");
+					str = str.replace("http://www.getrailo.com", "https://update.lucee.org");
 
 					final ByteArrayInputStream bais = new ByteArrayInputStream(str.getBytes());
 
