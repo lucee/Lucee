@@ -27,7 +27,6 @@
 	"systemErr": "system",
 	"systemOut": "system",
 	"tempDirectory": "{lucee-config}/temp/",
-	"updateLocation": "https://update.lucee.org",
 	"updateType": "manual",
 	"version": "5.0",
 	"cacheHandlers": {
