@@ -151,8 +151,10 @@ public final class OSGiUtil {
 
 	private static String[] bootDelegation;
 	private static Map<String, String> packageBundleMapping = new LinkedHashMap<String, String>();
-	private static Map<String, SoftReference<Map<String, BundleFile>>> packageBundleMappingDyn = null;
-	private static long packageBundleMappingDynLastMod;
+	// the index is built completely before it is published (volatile), and never modified afterwards
+	private static volatile Map<String, SoftReference<Map<String, BundleFile>>> packageBundleMappingDyn = null;
+	private static volatile long packageBundleMappingDynLastMod;
+	private static final Object packageBundleMappingDynToken = new Object();
 
 	static {
 		// this is needed in case old version of extensions are used, because lucee no longer bundles this
@@ -509,14 +511,20 @@ public final class OSGiUtil {
 
 				// init dyn mapping
 				if (packageBundleMappingDyn == null) {
-					initPackageMapping();
+					synchronized (packageBundleMappingDynToken) {
+						if (packageBundleMappingDyn == null) initPackageMapping();
+					}
 				}
 				boolean second = false;
 				while (true) {
 					// look for match in mapping
-					SoftReference<Map<String, BundleFile>> sr = packageBundleMappingDyn.get(pq.getName());
-					Map<String, BundleFile> map;
-					if (sr != null && (map = sr.get()) != null) {
+					Map<String, SoftReference<Map<String, BundleFile>>> index = packageBundleMappingDyn;
+					SoftReference<Map<String, BundleFile>> sr = index.get(pq.getName());
+					Map<String, BundleFile> map = null;
+					// a cleared reference (garbage collected) is not the same as "no bundle exports this package"
+					boolean cleared = false;
+					if (sr != null && (map = sr.get()) == null) cleared = true;
+					if (map != null) {
 
 						for (BundleFile bf: map.values()) {
 							if (!parents.contains(toString(bf))) continue;
@@ -552,8 +560,8 @@ public final class OSGiUtil {
 					}
 					if (second) break;
 
-					if (packageBundleMappingDynLastMod < CFMLEngineFactory.getInstance().getCFMLEngineFactory().getBundleDirectory().lastModified()) {
-						initPackageMapping();
+					if (cleared || packageBundleMappingDynLastMod < CFMLEngineFactory.getInstance().getCFMLEngineFactory().getBundleDirectory().lastModified()) {
+						initPackageMapping(index);
 					}
 					else break;
 
@@ -602,33 +610,44 @@ public final class OSGiUtil {
 	}
 
 	private static void initPackageMapping() throws IOException, BundleException {
-		long now = System.currentTimeMillis();
-		packageBundleMappingDyn = new LinkedHashMap<>();
-		File[] children = getJarsFromBundleDirectory(CFMLEngineFactory.getInstance().getCFMLEngineFactory());
-		BundleFile bf;
-		for (File child: children) {
-			bf = BundleFile.getInstance(child);
-			if (bf.isBundle()) {
-				for (PackageDefinition pd: bf.getExportPackageAsCollection()) {
-					SoftReference<Map<String, BundleFile>> sr = packageBundleMappingDyn.get(pd.getName());
-					Map<String, BundleFile> map;
-					if (sr != null && (map = sr.get()) != null) {
-						map.put(bf.getAbsolutePath(), bf);
-						/*
-						 * print.e("xxxxxxxxxxxxxxxxxxxx"); print.e(pd.getName()); for (BundleFile _bf: map.values()) {
-						 * print.e(_bf.getSymbolicName() + ":" + _bf.getVersionAsString() + " -> " + bf.getFile()); }
-						 */
+		initPackageMapping(null);
+	}
 
-					}
-					else {
-						map = new LinkedHashMap<>();
+	/**
+	 * (Re)builds the package index. If "stale" is not null, the index is only rebuilt when it is still
+	 * that instance, so concurrent threads that found the same stale index rebuild only once.
+	 */
+	private static void initPackageMapping(Map<String, SoftReference<Map<String, BundleFile>>> stale) throws IOException, BundleException {
+		synchronized (packageBundleMappingDynToken) {
+			if (stale != null && packageBundleMappingDyn != stale) return;
+
+			long now = System.currentTimeMillis();
+			// build with strong references in a local map, so nothing can be cleared while building
+			Map<String, Map<String, BundleFile>> tmp = new LinkedHashMap<>();
+			File[] children = getJarsFromBundleDirectory(CFMLEngineFactory.getInstance().getCFMLEngineFactory());
+			BundleFile bf;
+			Map<String, BundleFile> map;
+			for (File child: children) {
+				bf = BundleFile.getInstance(child);
+				if (bf.isBundle()) {
+					for (PackageDefinition pd: bf.getExportPackageAsCollection()) {
+						map = tmp.get(pd.getName());
+						if (map == null) {
+							map = new LinkedHashMap<>();
+							tmp.put(pd.getName(), map);
+						}
 						map.put(bf.getAbsolutePath(), bf);
-						packageBundleMappingDyn.put(pd.getName(), new SoftReference<Map<String, BundleFile>>(map));
 					}
 				}
 			}
+			Map<String, SoftReference<Map<String, BundleFile>>> index = new LinkedHashMap<>();
+			for (Entry<String, Map<String, BundleFile>> e: tmp.entrySet()) {
+				index.put(e.getKey(), new SoftReference<Map<String, BundleFile>>(e.getValue()));
+			}
+			// publish only the finished index
+			packageBundleMappingDynLastMod = now;
+			packageBundleMappingDyn = index;
 		}
-		packageBundleMappingDynLastMod = now;
 	}
 
 	private static File[] getJarsFromBundleDirectory(CFMLEngineFactory factory) throws IOException {
