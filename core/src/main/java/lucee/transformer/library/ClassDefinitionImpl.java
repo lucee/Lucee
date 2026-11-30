@@ -37,7 +37,9 @@ import lucee.commons.lang.ExceptionUtil;
 import lucee.commons.lang.Pair;
 import lucee.commons.lang.StringUtil;
 import lucee.runtime.PageContext;
+import lucee.runtime.config.Config;
 import lucee.runtime.config.ConfigServerPro;
+import lucee.runtime.config.ConfigWebImpl;
 import lucee.runtime.config.Identification;
 import lucee.runtime.db.ClassDefinition;
 import lucee.runtime.engine.ThreadLocalPageContext;
@@ -280,7 +282,7 @@ public final class ClassDefinitionImpl<T> implements ClassDefinition<T>, Externa
 
 		// Maven
 		if (maven != null) {
-			ConfigServerPro cs = ThreadLocalPageContext.getConfigServer();
+			ConfigServerPro cs = getConfigServer();
 			try {
 				MavenCoordinate[] coordinates = getMaven();
 				// LDEV-6973: like for OSGi, use whatever version is installed locally, the version only matters
@@ -305,6 +307,16 @@ public final class ClassDefinitionImpl<T> implements ClassDefinition<T>, Externa
 			throw ce;
 		}
 
+	}
+
+	private static ConfigServerPro getConfigServer() {
+		ConfigServerPro cs = ThreadLocalPageContext.getConfigServer();
+		if (cs != null) return cs;
+		// LDEV-7043: while the server config is loading (startup hooks), the singleton is not set yet, but the config is registered for the thread
+		Config config = ThreadLocalPageContext.getConfig();
+		if (config instanceof ConfigServerPro) return (ConfigServerPro) config;
+		if (config instanceof ConfigWebImpl) return ((ConfigWebImpl) config).getConfigServerImpl();
+		return null;
 	}
 
 	@Override
