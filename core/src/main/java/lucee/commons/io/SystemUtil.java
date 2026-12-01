@@ -21,6 +21,7 @@ package lucee.commons.io;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 import java.io.PrintWriter;
 import java.io.Serializable;
@@ -30,7 +31,6 @@ import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryPoolMXBean;
 import java.lang.management.MemoryType;
 import java.lang.management.MemoryUsage;
-import java.lang.reflect.Field;
 import java.net.InetAddress;
 import java.net.MalformedURLException;
 import java.net.NetworkInterface;
@@ -870,12 +870,8 @@ public final class SystemUtil {
 			jreArch = toIntArch(System.getProperty("sun.arch.data.model"));
 			if (jreArch == ARCH_UNKNOW) jreArch = toIntArch(System.getProperty("com.ibm.vm.bitmode"));
 			if (jreArch == ARCH_UNKNOW) jreArch = toIntArch(System.getProperty("java.vm.name"));
-			if (jreArch == ARCH_UNKNOW) {
-				int addrSize = getAddressSize();
-				if (addrSize == 4) return ARCH_32;
-				if (addrSize == 8) return ARCH_64;
-			}
-
+			// os.arch is the architecture of the running JVM, not of the operating system
+			if (jreArch == ARCH_UNKNOW) jreArch = toIntArch(System.getProperty("os.arch"));
 		}
 		return jreArch;
 	}
@@ -890,20 +886,15 @@ public final class SystemUtil {
 		return ARCH_UNKNOW;
 	}
 
+	/**
+	 * native pointer size of the running JVM in bytes (4 or 8), 0 if unknown. Derived from the JRE
+	 * architecture, the same value sun.misc.Unsafe.addressSize() returned, without touching Unsafe.
+	 */
 	public static int getAddressSize() {
-		try {
-			Class<?> unsafe = ClassUtil.loadClass("sun.misc.Unsafe", null);
-			if (unsafe == null) return 0;
-
-			Field unsafeField = unsafe.getDeclaredField("theUnsafe");
-			unsafeField.setAccessible(true);
-			return Caster.toIntValue(Reflector.callMethod(unsafeField.get(null), "addressSize", new Object[0]), 0);
-		}
-		catch (Throwable t) {
-			ExceptionUtil.rethrowIfNecessary(t);
-			return 0;
-		}
-
+		int arch = getJREArch();
+		if (arch == ARCH_64) return 8;
+		if (arch == ARCH_32) return 4;
+		return 0;
 	}
 	/*
 	 * private static MemoryUsage getPermGenSpaceSize() { MemoryUsage mu = getPermGenSpaceSize(null);
@@ -1468,16 +1459,9 @@ public final class SystemUtil {
 			System.setProperty("java.library.path", res.getAbsolutePath() + (isWindows() ? ";" : ":") + existing);
 		}
 		// Important: java.library.path is cached
-		// We will be using reflection to clear the cache
-		try {
-			Field fieldSysPath = ClassLoader.class.getDeclaredField("sys_paths");
-			fieldSysPath.setAccessible(true);
-			fieldSysPath.set(null, null);
-		}
-		catch (Throwable t) {
-			ExceptionUtil.rethrowIfNecessary(t);
-		}
-
+		// the JDK reads it once at startup and offers no supported way to reset that cache, so the new
+		// path only affects code that reads the property itself (e.g. JNA), use System.load(absolutePath)
+		// to load a native library from it
 	}
 
 	public static void stop(PageContext pc, boolean async) {
@@ -1801,7 +1785,6 @@ public final class SystemUtil {
 	}
 
 	private static Map<String, Integer> logs = new ConcurrentHashMap<String, Integer>();
-	private static Boolean booted = null;
 
 	public static void logUsage() {
 		String st = ExceptionUtil.getStacktrace(new Throwable(), false);
@@ -1843,20 +1826,11 @@ public final class SystemUtil {
 		return System.nanoTime() / 1000000d;
 	}
 
+	/**
+	 * Lucee code only runs after the JVM has finished booting, so this is always true. (it used to ask
+	 * jdk.internal.misc.VM.isBooted(), which is not accessible without --add-exports)
+	 */
 	public static boolean isBooted() {
-		if (Boolean.TRUE.equals(booted)) return true;
-
-		Class clazz = ClassUtil.loadClass("jdk.internal.misc.VM", null); // Java == 9
-		if (clazz == null) clazz = ClassUtil.loadClass("sun.misc.VM", null); // Java < 9
-
-		if (clazz != null) {
-			try {
-				return Caster.toBoolean(Reflector.callStaticMethod(clazz, "isBooted", EMPTY_OBJ)).booleanValue();
-			}
-			catch (Exception e) {
-				LogUtil.warn("system", e);
-			}
-		}
 		return true;
 	}
 
@@ -1874,34 +1848,37 @@ public final class SystemUtil {
 		return false;
 	}
 
-	public static boolean getJavaObjectInputStreamAccessCheckArray(ObjectInputStream s, Class<Entry[]> class1, int cap) {
-		// jdk.internal.misc.SharedSecrets.getJavaObjectInputStreamAccess().checkArray(s, Map.Entry[].class,
-		// cap);
-		Class clazz = ClassUtil.loadClass("jdk.internal.misc.SharedSecrets", null); // Java == 9
-		if (clazz == null) clazz = ClassUtil.loadClass("sun.misc.SharedSecrets", null); // Java < 9
+	/**
+	 * the supported equivalent of
+	 * jdk.internal.access.SharedSecrets.getJavaObjectInputStreamAccess().checkArray(s, arrayType, cap),
+	 * asks the serialization filter of the stream if an array of that type and length may be created.
+	 * 
+	 * @return false if the filter rejects the array, true otherwise
+	 */
+	public static boolean getJavaObjectInputStreamAccessCheckArray(ObjectInputStream s, Class<Entry[]> arrayType, int cap) {
+		ObjectInputFilter filter = s.getObjectInputFilter();
+		if (filter == null) return true;
+		ObjectInputFilter.Status status = filter.checkInput(new ArrayFilterInfo(arrayType, cap));
+		return status != null && status != ObjectInputFilter.Status.REJECTED;
+	}
 
-		// get object
-		Object joisa = null;
-		if (clazz != null) {
-			try {
-				joisa = Reflector.callStaticMethod(clazz, "getJavaObjectInputStreamAccess", EMPTY_OBJ);
-			}
-			catch (Exception e) {
-				LogUtil.warn("system", e);
-			}
+	// depth, references and stream bytes are not known outside the stream, 0 keeps limits on them neutral
+	private record ArrayFilterInfo(Class<?> serialClass, long arrayLength) implements ObjectInputFilter.FilterInfo {
+
+		@Override
+		public long depth() {
+			return 0;
 		}
 
-		if (joisa != null) {
-			clazz = joisa.getClass();
-			try {
-				Reflector.callMethod(joisa, "checkArray", new Object[] { s, class1, cap });
-				return true;
-			}
-			catch (Exception e) {
-				LogUtil.warn("system", e);
-			}
+		@Override
+		public long references() {
+			return 0;
 		}
-		return false;
+
+		@Override
+		public long streamBytes() {
+			return 0;
+		}
 	}
 
 	public static String createToken(String prefix, String name) {
