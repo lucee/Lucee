@@ -3271,6 +3271,9 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 			attributes.setEL(KeyImpl.init("preserveCase"), !Caster.toBooleanValue(dotNotationUpperCase));
 		}
 		ConfigServerImpl.metaPreserveCase.write(configServer, attributes);
+		// the legacy key is only honoured while [preserveCase] is not defined, but [preserveCase] is
+		// removed when set to its default (false), so a leftover legacy value would mask it
+		configServer.raw().removeEL(KeyImpl.init("dotNotationUpperCase"));
 
 		admin.updateCompilerSettings(getBoolObject("admin", "UpdateCompilerSettings", "suppressWSBeforeArg"), getBoolObject("admin", "UpdateCompilerSettings", "nullSupport"),
 				getBoolObject("admin", "UpdateCompilerSettings", "handleUnquotedAttrValueAsString"), getInteger("admin", "UpdateCompilerSettings", "externalizeStringGTE"),
