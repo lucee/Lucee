@@ -103,8 +103,37 @@ public class ZipResourceProvider implements ResourceProviderPro {
 	}
 
 	private Resource toResource(String path) {
-		return ResourceUtil.toResourceNotExisting(null, null, path, true, false);
-		// return resources.getResource(path);
+		assertLocalArchive(path);
+		Resource file = ResourceUtil.toResourceNotExisting(null, null, path, true, false);
+		assertLocalArchive(file);
+		return file;
+	}
+
+	/**
+	 * The archive itself must be a local file. A remote or other virtual path is not opened as the
+	 * archive.
+	 */
+	static void assertLocalArchive(String path) {
+		if (path == null) return;
+		String p = path.replace('\\', '/');
+		if (StringUtil.startsWithIgnoreCase(p, "file:")) return;
+		int i = p.indexOf("://");
+		if (i > 0) {
+			throw ExceptionUtil.toRuntimeException(new IOException("zip archive must be a local file [" + path + "]"));
+		}
+	}
+
+	static void assertLocalArchive(Resource file) {
+		if (file == null) {
+			throw ExceptionUtil.toRuntimeException(new IOException("zip archive must be a local file"));
+		}
+		if (file instanceof java.io.File) return;
+		try {
+			ResourceUtil.toFile(file);
+		}
+		catch (IOException e) {
+			throw ExceptionUtil.toRuntimeException(new IOException("zip archive must be a local file [" + file + "]"));
+		}
 	}
 
 	@Override
