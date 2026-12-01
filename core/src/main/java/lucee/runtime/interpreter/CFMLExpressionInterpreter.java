@@ -1418,7 +1418,8 @@ public class CFMLExpressionInterpreter {
 		}
 		int scope = limited ? Scope.SCOPE_UNDEFINED : VariableInterpreter.scopeString2Int(pc != null && pc.ignoreScopes(), idStr);
 		if (scope == Scope.SCOPE_UNDEFINED) {
-			return new Variable(new lucee.runtime.interpreter.ref.var.Scope(Scope.SCOPE_UNDEFINED), idStr, limited);
+			// in JSON an unquoted name is only valid as key, not as value
+			return new Variable(new lucee.runtime.interpreter.ref.var.Scope(Scope.SCOPE_UNDEFINED), idStr, limited, isJson);
 		}
 		return new lucee.runtime.interpreter.ref.var.Scope(scope);
 
