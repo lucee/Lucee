@@ -722,7 +722,7 @@
 	{
 		"sysprop": "lucee.mvn.repo.snapshots",
 		"envvar": "LUCEE_MVN_REPO_SNAPSHOTS",
-		"desc": "Maven repository endpoint used by Lucee >= 6 to load snapshot versions",
+		"desc": "Comma-separated Maven repository URLs used by Lucee >= 6 to load snapshot versions. In earlier 7.0 releases this key also replaced the mixed repository list (the Lucee Maven repository) by mistake; since LDEV-7045 it only sets the snapshot repositories, as in 7.1. To change the mixed list, use lucee.mvn.repo.mixed.",
 		"category": "osgi",
 		"type": "string",
 		"default": "https://central.sonatype.com/repository/maven-snapshots/"
