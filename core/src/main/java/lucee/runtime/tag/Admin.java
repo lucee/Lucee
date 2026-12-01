@@ -1942,16 +1942,17 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		admin.checkWriteAccess();
 
 		Struct input = mapLegacyDebugAttributes(attributes);
+		boolean keepDefault = ConfigServerImpl.hasLegacyDebugOptions();
 
-		ConfigServerImpl.metaDebugOptionsDatabase.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsTemplate.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsException.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsTracing.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsDump.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsTimer.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsImplicitAccess.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsQueryUsage.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsThread.write(configServer, input);
+		ConfigServerImpl.metaDebugOptionsDatabase.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsTemplate.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsException.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsTracing.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsDump.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsTimer.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsImplicitAccess.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsQueryUsage.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsThread.write(configServer, input, keepDefault);
 
 		store();
 		ConfigUtil.getConfigServerImpl(config).resetDebugOptions();

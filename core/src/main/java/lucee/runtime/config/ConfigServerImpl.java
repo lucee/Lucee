@@ -6710,6 +6710,10 @@ public final class ConfigServerImpl implements ConfigServerPro {
 		return options.intValue();
 	}
 
+	public static boolean hasLegacyDebugOptions() {
+		return !StringUtil.isEmpty(SystemUtil.getSystemPropOrEnvVar("lucee.debugging.options", null), true);
+	}
+
 	private int loadLegacyDebugOptions() {
 		String str = SystemUtil.getSystemPropOrEnvVar("lucee.debugging.options", null);
 		if (StringUtil.isEmpty(str, true)) return 0;
