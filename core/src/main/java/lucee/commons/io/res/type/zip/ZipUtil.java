@@ -159,7 +159,7 @@ final class ZipUtil {
 		File local = toLocalFile(ffile);
 		if (local == null || !local.isFile()) throw new IOException("zip archive must be a local file [" + ffile + "]");
 
-		Charset charset = lucee.commons.io.compress.ZipUtil.charsetForZip(local);
+		Charset charset = charsetForLocalZip(local);
 		zipFile = new ZipFile(local, charset);
 		zipHandle.zf = zipFile;
 		Map<String, ZipNode> nodes = new HashMap<>();
@@ -565,7 +565,7 @@ final class ZipUtil {
 
 	private void ensureCacheRoot() throws IOException {
 		if (cacheRoot != null && cacheRoot.exists()) {
-			if (cachePrefix == null) cachePrefix = lucee.commons.io.compress.ZipUtil.canonicalDirPrefix(cacheRoot);
+			if (cachePrefix == null) cachePrefix = cacheDirPrefix(cacheRoot);
 			return;
 		}
 		if (temp == null) {
@@ -588,7 +588,7 @@ final class ZipUtil {
 		Resource[] old = temp.listResources();
 		cacheRoot = temp.getRealResource(name);
 		if (!cacheRoot.exists()) cacheRoot.mkdirs();
-		cachePrefix = lucee.commons.io.compress.ZipUtil.canonicalDirPrefix(cacheRoot);
+		cachePrefix = cacheDirPrefix(cacheRoot);
 
 		if (old != null) {
 			long olderThan = System.currentTimeMillis() + ONE_HOUR;
@@ -608,12 +608,12 @@ final class ZipUtil {
 			return cacheRoot;
 		}
 		String rel = norm.startsWith("/") ? norm.substring(1) : norm;
-		return lucee.commons.io.compress.ZipUtil.toResource(cacheRoot, cachePrefix, rel);
+		return resolveCacheEntry(cacheRoot, cachePrefix, rel);
 	}
 
 	private boolean isInsideCache(Resource candidate) {
 		try {
-			if (cachePrefix == null) cachePrefix = lucee.commons.io.compress.ZipUtil.canonicalDirPrefix(cacheRoot);
+			if (cachePrefix == null) cachePrefix = cacheDirPrefix(cacheRoot);
 			String canon = candidate.getCanonicalPath();
 			return canon != null && (canon.equals(cachePrefix.substring(0, cachePrefix.length() - 1)) || canon.startsWith(cachePrefix));
 		}
