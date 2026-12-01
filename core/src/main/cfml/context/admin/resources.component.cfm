@@ -207,10 +207,10 @@ Defaults --->
                     componentDumpTemplate="#form.componentDumpTemplate#"
                     componentDataMemberDefaultAccess="#form.componentDataMemberAccess#"
                     triggerDataMember="#form.triggerDataMember ?: form.componentImplicitNotation ?: false#"
-                    useShadow="#isDefined('form.componentUseVariablesScope')#"
+                    useShadow="#isDefined('form.componentUseVariablesScope') and form.componentUseVariablesScope#"
                     componentDefaultImport="#form.componentAutoImport#"
-                    componentLocalSearch="#isDefined('form.componentLocalSearch')#"
-                    componentPathCache="#isDefined('form.componentUseCachePath')#"
+                    componentLocalSearch="#isDefined('form.componentLocalSearch') and form.componentLocalSearch#"
+                    componentPathCache="#isDefined('form.componentUseCachePath') and form.componentUseCachePath#"
                     componentDeepSearch="#isDefined('form.componentDeepSearch') and form.componentDeepSearch EQ true#"
 					returnformat="#form.returnformat?:"wddx"#"
 						
