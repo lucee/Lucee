@@ -65,7 +65,7 @@ public class ExtensionProvider {
 	private static final int DOWNLOAD_READ_TIMEOUT = 60000; // 60 seconds
 	private static final String DOWNLOAD_USER_AGENT = "Lucee Extension Provider 1.0";
 
-	private static final String CDN_ARTIFACT_IMAGE_URL = "https://cdn.lucee.org/artifacts/";
+	private static final String CDN_ARTIFACT_IMAGE_URL = "https://artifacts.lucee.org/";
 	private static final int ARTIFACT_IMAGE_HEAD_CONNECT_TIMEOUT = 5000;
 	private static final int ARTIFACT_IMAGE_HEAD_READ_TIMEOUT = 5000;
 
