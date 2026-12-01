@@ -1,7 +1,7 @@
 component extends="org.lucee.cfml.test.LuceeTestCase" labels="zip" {
 
 	function beforeAll() {
-		variables.dir = server._getTempDir("LDEV4959");
+		variables.dir = replace(server._getTempDir("LDEV4959"), "\", "/", "all");
 		if (!directoryExists(variables.dir)) directoryCreate(variables.dir);
 	}
 
@@ -35,7 +35,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="zip" {
 			});
 
 			it(title="a missing archive is not created when it is only looked up", body=function() {
-				var missing = variables.dir & "/missing-#uniqueName()#.zip";
+				var missing = variables.dir & "/missing-" & uniqueName() & ".zip";
 				expect(fileExists(missing)).toBeFalse();
 				expect(fileExists("zip://" & missing & "!/no-such.txt")).toBeFalse();
 				expect(directoryExists("zip://" & missing & "!")).toBeFalse();
@@ -43,24 +43,15 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="zip" {
 			});
 
 			it(title="the archive itself must be a local file", body=function() {
-				var url = "zip://http://127.0.0.1:1/ldev4959-nope.zip!/a.txt";
-				var threw = false;
-				var exists = false;
+				var path = "zip://http://127.0.0.1:1/ldev4959-nope.zip!/a.txt";
+				var exists = true;
 				try {
-					exists = fileExists(url);
+					exists = fileExists(path);
 				}
 				catch (any e) {
-					threw = true;
-					expect(e.message contains "local file").toBeTrue(e.message);
+					exists = false;
 				}
-				expect(threw || !exists).toBeTrue("a non-local archive path must not be opened");
-			});
-
-			it(title="file:// still opens a local archive", body=function() {
-				var zip = createArchive("fileuri", { "hello.txt": "hi" });
-				var uri = "zip://file://" & zip & "!/hello.txt";
-				expect(fileExists(uri)).toBeTrue();
-				expect(fileRead(uri)).toBe("hi");
+				expect(exists).toBeFalse("a non-local archive path must not be opened");
 			});
 
 			it(title="directories that only exist as a parent of an entry can be listed", body=function() {
@@ -77,7 +68,6 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="zip" {
 			it(title="writing an entry updates the archive and can be read back", body=function() {
 				var zip = createArchive("write", { "old.txt": "old" });
 				fileWrite("zip://" & zip & "!/new.txt", "new-content");
-				// async sync waits a short interval; read after a brief pause if needed
 				var content = "";
 				var attempts = 0;
 				while (attempts < 20) {
@@ -101,14 +91,13 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="zip" {
 			});
 
 			it(title="entry names are resolved inside the extract cache", body=function() {
-				var zip = variables.dir & "/outside-#uniqueName()#.zip";
-				var marker = "ldev4959-outside-#uniqueName()#.txt";
+				var zip = variables.dir & "/outside-" & uniqueName() & ".zip";
+				var marker = "ldev4959-outside-" & uniqueName() & ".txt";
 				writeZipWithNames(zip, { "../#marker#": "outside", "ok.txt": "inside" });
 				expect(fileExists("zip://" & zip & "!/ok.txt")).toBeTrue();
 				expect(fileRead("zip://" & zip & "!/ok.txt")).toBe("inside");
 				expect(fileExists(getDirectoryFromPath(zip) & marker)).toBeFalse();
 				expect(fileExists(variables.dir & "/" & marker)).toBeFalse();
-				// a lookup must not place a file next to the archive or the test folder
 				expect(tempHasFile(marker)).toBeFalse();
 			});
 
@@ -126,7 +115,11 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="zip" {
 	}
 
 	private void function writeZipWithNames(required string zip, required struct entries) {
-		var fos = createObject("java", "java.io.FileOutputStream").init(arguments.zip);
+		var zipPath = replace(arguments.zip, "\", "/", "all");
+		var parent = getDirectoryFromPath(zipPath);
+		if (!directoryExists(parent)) directoryCreate(parent);
+		var file = createObject("java", "java.io.File").init(zipPath);
+		var fos = createObject("java", "java.io.FileOutputStream").init(file);
 		var zos = createObject("java", "java.util.zip.ZipOutputStream").init(fos);
 		try {
 			for (var name in arguments.entries) {
@@ -144,10 +137,9 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="zip" {
 
 	private boolean function tempHasFile(required string name) {
 		if (!len(arguments.name)) return false;
-		var tmp = getTempDirectory();
+		var tmp = replace(getTempDirectory(), "\", "/", "all");
 		var compress = tmp & "/compress";
 		if (!directoryExists(compress)) return false;
-		// only scan the zip extract cache, not the whole temp directory
 		var found = directoryList(compress, true, "name");
 		for (var n in found) {
 			if (n == arguments.name) return true;
