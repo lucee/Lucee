@@ -3790,7 +3790,7 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 							}
 						}
 					}
-					customTagExtensions = Constants.getExtensions();
+					if (customTagExtensions == null) customTagExtensions = Constants.getExtensions();
 				}
 			}
 		}
