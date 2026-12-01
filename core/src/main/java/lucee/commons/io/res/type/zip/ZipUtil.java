@@ -783,6 +783,57 @@ final class ZipUtil {
 		}
 	}
 
+
+
+	private static java.nio.charset.Charset charsetForLocalZip(File zip) {
+		if (zip == null || !zip.isFile()) return java.nio.charset.StandardCharsets.UTF_8;
+		java.util.zip.ZipFile probe = null;
+		try {
+			probe = new java.util.zip.ZipFile(zip, java.nio.charset.StandardCharsets.UTF_8);
+			java.util.Enumeration<? extends java.util.zip.ZipEntry> en = probe.entries();
+			while (en.hasMoreElements()) {
+				en.nextElement();
+			}
+			return java.nio.charset.StandardCharsets.UTF_8;
+		}
+		catch (Exception e) {
+			return java.nio.charset.StandardCharsets.ISO_8859_1;
+		}
+		finally {
+			lucee.commons.io.compress.ZipUtil.close(probe);
+		}
+	}
+
+	private static String cacheDirPrefix(Resource dir) throws IOException {
+		if (dir == null) throw new IOException("extract cache directory is required");
+		String path = dir.getCanonicalPath();
+		if (path == null || path.isEmpty()) throw new IOException("invalid extract cache directory");
+		char last = path.charAt(path.length() - 1);
+		if (last == '/' || last == '\\') return path;
+		char sep = (path.indexOf('\\') >= 0 && path.indexOf('/') < 0) ? '\\' : '/';
+		return path + sep;
+	}
+
+	private static Resource resolveCacheEntry(Resource dir, String prefix, String rel) throws IOException {
+		if (rel == null || rel.isEmpty() || rel.indexOf('\0') != -1) {
+			throw new IOException("invalid archive path [" + rel + "]");
+		}
+		String name = rel.replace('\\', '/');
+		if (name.startsWith("/") || (name.length() >= 2 && name.charAt(1) == ':' && Character.isLetter(name.charAt(0)))) {
+			throw new IOException("archive entry [" + rel + "] is outside the extract cache");
+		}
+		Resource target = dir.getRealResource(name);
+		String canon = target.getCanonicalPath();
+		if (canon == null || prefix == null) throw new IOException("invalid extract cache path");
+		String dirCanon = prefix;
+		char last = dirCanon.charAt(dirCanon.length() - 1);
+		if (last == '/' || last == '\\') dirCanon = dirCanon.substring(0, dirCanon.length() - 1);
+		if (!(canon.equals(dirCanon) || canon.startsWith(prefix))) {
+			throw new IOException("archive entry [" + rel + "] is outside the extract cache");
+		}
+		return target;
+	}
+
 	private static final class ZipNode {
 		private String path;
 		private String entryName;
