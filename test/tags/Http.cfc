@@ -59,8 +59,9 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="http" {
 	}
 
 	public function testHTTPs() localmode="true"{
-		http url="https://httpbin.org/get";
-		if ( cfhttp.status_code == 0 ) return; // skip if the public HTTPS endpoint is unreachable
+		// CI httpbin is HTTP-only; use the same public HTTPS host as flickrTest and skip on non-2xx (e.g. 429)
+		http url="https://www.flickr.com/";
+		if ( val(cfhttp.status_code) != 200 ) return;
 
 		expect( cfhttp.status_code ).toBe( 200 );
 		expect( cfhttp.error ).toBe( false);

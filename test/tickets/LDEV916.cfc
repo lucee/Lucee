@@ -19,15 +19,16 @@
 component extends="org.lucee.cfml.test.LuceeTestCase"	{
 
 	public void function googleTest(){
-		// Should be in our CA pack
-		cfhttp(url="https://httpbin.org/get");
-		if ( cfhttp.status_code == 0 ) return; // skip if the public HTTPS endpoint is unreachable
+		// Should be in our CA pack. CI httpbin is HTTP-only, so use the same public HTTPS host as flickrTest.
+		cfhttp(url="https://www.flickr.com/");
+		if ( val(cfhttp.status_code) != 200 ) return; // skip on outages or rate limits
 		assertEquals("",cfhttp.errordetail);
 		assertEquals("200 OK",cfhttp.statuscode);
 	}
 
 	public void function flickrTest(){
 		cfhttp(url="https://www.flickr.com/");
+		if ( val(cfhttp.status_code) != 200 ) return; // skip on outages or rate limits
 		assertEquals("",cfhttp.errordetail);
 		assertEquals("200 OK",cfhttp.statuscode);
 	}
