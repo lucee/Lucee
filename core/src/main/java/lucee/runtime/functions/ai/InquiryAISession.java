@@ -68,6 +68,7 @@ public final class InquiryAISession extends BIF {
 			if (listener != null) rsp = AISessionMultipart.toAISessionMultipart(ais).inquiry(parts, new UDFAIResponseListener(pc, listener));
 			else rsp = AISessionMultipart.toAISessionMultipart(ais).inquiry(parts);
 		}
+		else throw new FunctionException(pc, "inquiryAISession", 2, "question", "the question has to be a string or an array");
 
 		return extractAnswer(rsp);
 	}
