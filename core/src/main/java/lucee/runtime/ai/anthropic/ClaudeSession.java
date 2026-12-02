@@ -228,6 +228,20 @@ public final class ClaudeSession extends AISessionSupport {
 
 			String t = mt.getType() + "/" + mt.getSubtype();
 			String cs = mt.getCharset() != null ? mt.getCharset().toString() : engine.getCharset();
+			// reported before the mime branch, an error body is not always json
+			if (response.getStatusCode() >= 400) {
+				String errBody = response.getContentAsString(Util.isEmpty(cs, true) ? engine.getCharset() : cs);
+				LogUtil.logx(null, Log.LEVEL_DEBUG, "ai", "error response send by [" + engine.getLabel() + "]: " + errBody, "ai", "application");
+				String errMsg = AIUtil.errorMessage(errBody);
+				// newer models reject temperature ("temperature is deprecated for this model"), retry once without it and remember that
+				// for the model (LDEV-6618)
+				if (requestBody.containsKey(KeyConstants._temperature) && AIEngineSupport.isTemperatureRejected(errMsg)) {
+					engine.rejectTemperature(Caster.toString(requestBody.get(KeyConstants._model, null), null));
+					requestBody.removeEL(KeyConstants._temperature);
+					return executeRequest(requestBody, message, parts, listener, start);
+				}
+				throw AIUtil.errorFromBody(this.getEngine(), errBody, response.getStatusCode(), response.getStatusText());
+			}
 
 			// Handle JSON response
 			if ("application/json".equals(t)) {
@@ -240,14 +254,6 @@ public final class ClaudeSession extends AISessionSupport {
 				// Check for errors
 				Struct err = Caster.toStruct(raw.get(KeyConstants._error, null), null);
 				if (err != null) {
-					// newer models reject temperature ("temperature is deprecated for this model"), retry once without it and remember that
-					// for the model (LDEV-6618)
-					String errMsg = Caster.toString(err.get(KeyConstants._message, null), null);
-					if (requestBody.containsKey(KeyConstants._temperature) && AIEngineSupport.isTemperatureRejected(errMsg)) {
-						engine.rejectTemperature(Caster.toString(requestBody.get(KeyConstants._model, null), null));
-						requestBody.removeEL(KeyConstants._temperature);
-						return executeRequest(requestBody, message, parts, listener, start);
-					}
 					throw AIUtil.toException(this.getEngine(), Caster.toString(err.get(KeyConstants._message)), Caster.toString(err.get(KeyConstants._type, null), null),
 							Caster.toString(err.get(KeyConstants._code, null), null), AIUtil.getStatusCode(response));
 				}
