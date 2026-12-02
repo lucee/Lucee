@@ -43,7 +43,7 @@ public class MavenUpdateProvider {
 			// new last 90 days
 			new Repository("Sonatype Repositry for Snapshots (last 90 days)", "https://central.sonatype.com/repository/maven-snapshots/", Repository.TIMEOUT_5MINUTES)
 			// versions provided by Lucee
-			, new Repository("Lucee Maven repository", "https://cdn.lucee.org/", Repository.TIMEOUT_1HOUR)
+			, new Repository("Lucee Maven repository", "https://maven.lucee-services.com/", Repository.TIMEOUT_1HOUR)
 
 	};
 
