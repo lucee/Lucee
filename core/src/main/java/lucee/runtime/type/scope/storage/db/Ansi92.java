@@ -21,7 +21,9 @@ package lucee.runtime.type.scope.storage.db;
 import java.io.Serializable;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.Types;
 import java.util.Set;
 import java.util.TimeZone;
@@ -121,7 +123,7 @@ public final class Ansi92 extends SQLExecutorSupport {
 
 			// database table created, now create index
 			try {
-				sql = new SQLImpl("CREATE UNIQUE INDEX ix_" + tableName + " ON " + tableName + "(cfid, name, expires)");
+				sql = new SQLImpl("CREATE UNIQUE INDEX ix_" + tableName + " ON " + tableName + "(cfid, name)");
 				new QueryImpl(pc, dc, sql, -1, -1, null, scopeName + "_storage");
 			}
 			catch (DatabaseException _de) {
@@ -153,16 +155,53 @@ public final class Ansi92 extends SQLExecutorSupport {
 			throws PageException, SQLException {
 		String strType = VariableInterpreter.scopeInt2String(type);
 		TimeZone tz = ThreadLocalPageContext.getTimeZone();
-		int recordsAffected = _update(config, dc.getConnection(), cfid, applicationName, "UPDATE " + PREFIX + "_" + strType + "_data SET expires=?, data=? WHERE cfid=? AND name=?",
-				data, timeSpan, log, tz);
+		String strUpdate = "UPDATE " + PREFIX + "_" + strType + "_data SET expires=?, data=? WHERE cfid=? AND name=?";
+		int recordsAffected;
+		try {
+			recordsAffected = _update(config, dc.getConnection(), cfid, applicationName, strUpdate, data, timeSpan, log, tz);
+		}
+		catch (SQLException se) {
+			// LDEV-6788: tables created by older versions have a unique index on (cfid, name, expires), so they can
+			// contain duplicates, and the update of duplicates fails because it sets the same expires for all of them
+			if (!isConstraintViolation(se)) throw se;
+			recordsAffected = count(dc.getConnection(), cfid, applicationName, strType, tz);
+			if (recordsAffected > 1) {
+				ScopeContext.info(log,
+						"found " + recordsAffected + " records for the " + strType + " scope [" + applicationName + "/" + cfid + "], replace them with a single record");
+			}
+			// a concurrent request has already removed the duplicates, any other cause fails again
+			else recordsAffected = _update(config, dc.getConnection(), cfid, applicationName, strUpdate, data, timeSpan, log, tz);
+		}
 
 		if (recordsAffected > 1) {
 			delete(config, cfid, applicationName, dc, type, log);
 			recordsAffected = 0;
 		}
 		if (recordsAffected == 0) {
-			_update(config, dc.getConnection(), cfid, applicationName, "INSERT INTO " + PREFIX + "_" + strType + "_data (expires, data, cfid, name) VALUES(?, ?, ?, ?)", data,
-					timeSpan, log, tz);
+			try {
+				_update(config, dc.getConnection(), cfid, applicationName, "INSERT INTO " + PREFIX + "_" + strType + "_data (expires, data, cfid, name) VALUES(?, ?, ?, ?)", data,
+						timeSpan, log, tz);
+			}
+			catch (SQLException se) {
+				// a concurrent request has inserted the record in the meantime
+				if (!isConstraintViolation(se)) throw se;
+				if (_update(config, dc.getConnection(), cfid, applicationName, strUpdate, data, timeSpan, log, tz) == 0) throw se;
+			}
+		}
+	}
+
+	private static boolean isConstraintViolation(SQLException se) {
+		// SQLState class 23 = integrity constraint violation
+		return se instanceof SQLIntegrityConstraintViolationException || (se.getSQLState() != null && se.getSQLState().startsWith("23"));
+	}
+
+	private static int count(Connection conn, String cfid, String applicationName, String strType, TimeZone tz) throws SQLException, PageException {
+		try (PreparedStatement preStat = conn.prepareStatement("SELECT COUNT(*) FROM " + PREFIX + "_" + strType + "_data WHERE cfid=? AND name=?")) {
+			SQLCaster.setValue(null, tz, preStat, 1, new SQLItemImpl(cfid, Types.VARCHAR));
+			SQLCaster.setValue(null, tz, preStat, 2, new SQLItemImpl(applicationName, Types.VARCHAR));
+			try (ResultSet rs = preStat.executeQuery()) {
+				return rs.next() ? rs.getInt(1) : 0;
+			}
 		}
 	}
 
