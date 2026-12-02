@@ -1,25 +1,31 @@
 <cfscript>
 	param name="url.action" default="info";
 	param name="url.marker" default="";
+	param name="url.type" default="session";
+	param name="url.target" default="";
+	param name="url.offset" default="0";
+
+	table = url.type == "client" ? "cf_client_data" : "cf_session_data";
+	storageScope = url.type == "client" ? client : session;
 
 	result = {};
 	where = { id: session.cfid, app: application.applicationName };
 
 	switch ( url.action ) {
-		// changes the session, it gets stored at the end of the request
+		// changes the scope, it gets stored at the end of the request
 		case "set":
-			session.marker = url.marker;
+			storageScope.marker = url.marker;
 			break;
 		// the unique index created by older versions
 		case "legacyIndex":
-			queryExecute( "DROP INDEX ix_cf_session_data" );
-			queryExecute( "CREATE UNIQUE INDEX ix_cf_session_data ON cf_session_data (cfid, name, expires)" );
+			queryExecute( "DROP INDEX ix_#table#" );
+			queryExecute( "CREATE UNIQUE INDEX ix_#table# ON #table# (cfid, name, expires)" );
 			break;
 		case "duplicate":
-			row = queryExecute( "SELECT expires, data FROM cf_session_data WHERE cfid = :id AND name = :app", where );
+			row = queryExecute( "SELECT expires, data FROM #table# WHERE cfid = :id AND name = :app", where );
 			try {
 				queryExecute(
-					"INSERT INTO cf_session_data (expires, data, cfid, name) VALUES (:expires, :data, :id, :app)",
+					"INSERT INTO #table# (expires, data, cfid, name) VALUES (:expires, :data, :id, :app)",
 					{ expires: row.expires[ 1 ] + 60000, data: row.data[ 1 ], id: where.id, app: where.app }
 				);
 				result.inserted = true;
@@ -28,14 +34,19 @@
 				result.inserted = false;
 			}
 			break;
-		case "deleteRows":
-			queryExecute( "DELETE FROM cf_session_data WHERE cfid = :id AND name = :app", where );
+		// adds the stored data as a row of a session that is not in memory, like after a restart
+		case "copyTo":
+			queryExecute(
+				"INSERT INTO #table# (expires, data, cfid, name) SELECT CAST(expires AS BIGINT) + :offset, data, :target, name FROM #table# WHERE cfid = :id AND name = :app",
+				{ offset: { value: url.offset, type: "bigint" }, target: url.target, id: where.id, app: where.app }
+			);
 			break;
 	}
 
-	rows = queryExecute( "SELECT data FROM cf_session_data WHERE cfid = :id AND name = :app", where );
+	rows = queryExecute( "SELECT data FROM #table# WHERE cfid = :id AND name = :app", where );
+	result.marker = storageScope.marker ?: "";
 	result.rows = rows.recordCount;
-	// the data column holds the base64 encoded, serialized session
+	// the data column holds the base64 encoded, serialized scope
 	result.stored = rows.recordCount ? toString( toBinary( rows.data[ 1 ] ), "iso-8859-1" ) : "";
 	result.stored = reMatch( "marker-[0-9a-z]+-end", result.stored );
 

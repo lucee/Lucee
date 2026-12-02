@@ -10,4 +10,6 @@ component {
 	this.datasources[ "ldev6788" ] = variables.h2;
 	this.datasource = "ldev6788";
 	this.sessionStorage = "ldev6788";
+	this.clientManagement = true;
+	this.clientStorage = "ldev6788";
 }

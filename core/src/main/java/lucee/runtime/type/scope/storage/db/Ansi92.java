@@ -146,6 +146,14 @@ public final class Ansi92 extends SQLExecutorSupport {
 			query = new QueryImpl(pc, dc, sqlSelect, -1, -1, null, scopeName + "_storage");
 		}
 
+		// LDEV-6788: the first record is used, in case of duplicates this must be the latest one
+		if (query.getRecordcount() > 1) {
+			sqlSelect = new SQLImpl(sqlSelect.getSQLString() + " ORDER BY expires DESC", sqlSelect.getItems());
+			Query sorted = new QueryImpl(pc, dc, sqlSelect, -1, -1, null, scopeName + "_storage");
+			// a concurrent request could be replacing the duplicates right now
+			if (sorted.getRecordcount() > 0) query = sorted;
+		}
+
 		ScopeContext.trace(log, sqlSelect.toString());
 		return query;
 	}
