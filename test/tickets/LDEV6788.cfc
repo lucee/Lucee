@@ -1,4 +1,4 @@
-component extends="org.lucee.cfml.test.LuceeTestCase" labels="session,h2" {
+component extends="org.lucee.cfml.test.LuceeTestCase" labels="session" {
 
 	function beforeAll() {
 		variables.ds = server.getDatasource( "h2", server._getTempDir( "LDEV6788" ) );
