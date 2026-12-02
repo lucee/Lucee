@@ -111,7 +111,7 @@
 		} );
 	}
 	updateAllConfirm = replace( stText.ext.updateAllConfirm, { '{count}': arrayLen( updatable ) } );
-	loop array=updatable item="local.u" {
+	loop array=updatable item="u" {
 		updateAllConfirm &= chr( 10 ) & "- " & u.name & ": " & u.current & " > " & u.version;
 	}
 </cfscript>
