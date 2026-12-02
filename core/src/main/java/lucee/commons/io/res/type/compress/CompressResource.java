@@ -4,17 +4,17 @@
  *
  * This library is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either 
+ * License as published by the Free Software Foundation; either
  * version 2.1 of the License, or (at your option) any later version.
- * 
+ *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
  * Lesser General Public License for more details.
- * 
- * You should have received a copy of the GNU Lesser General Public 
+ *
+ * You should have received a copy of the GNU Lesser General Public
  * License along with this library.  If not, see <http://www.gnu.org/licenses/>.
- * 
+ *
  **/
 package lucee.commons.io.res.type.compress;
 
@@ -30,6 +30,8 @@ import lucee.commons.lang.StringUtil;
 
 public final class CompressResource extends ResourceSupport {
 
+	private static final long serialVersionUID = -6181392030253654811L;
+
 	private final CompressResourceProvider provider;
 	private final Compress zip;
 	private final String path;
@@ -39,7 +41,7 @@ public final class CompressResource extends ResourceSupport {
 
 	/**
 	 * Constructor of the class
-	 * 
+	 *
 	 * @param provider
 	 * @param zip
 	 * @param path
@@ -64,14 +66,6 @@ public final class CompressResource extends ResourceSupport {
 		this.caseSensitive = caseSensitive;
 	}
 
-	/**
-	 * @return return ram resource that contain the data
-	 * @throws IOException
-	 */
-	private Resource getRamResource() {
-		return zip.getRamProviderResource(path);
-	}
-
 	@Override
 	public boolean exists() {
 		try {
@@ -80,13 +74,13 @@ public final class CompressResource extends ResourceSupport {
 		catch (IOException e) {
 			return false;
 		}
-		return getRamResource().exists();
+		return zip.entryExists(path);
 	}
 
 	@Override
 	public InputStream getInputStream() throws IOException {
 		ResourceUtil.checkGetInputStreamOK(this);
-		return getRamResource().getInputStream();
+		return zip.getInputStream(path);
 	}
 
 	public Resource getCompressResource() {
@@ -133,37 +127,37 @@ public final class CompressResource extends ResourceSupport {
 
 	@Override
 	public boolean isAbsolute() {
-		return getRamResource().isAbsolute();
+		return true;
 	}
 
 	@Override
 	public boolean isDirectory() {
-		return getRamResource().isDirectory();
+		return zip.isDirectory(path);
 	}
 
 	@Override
 	public boolean isFile() {
-		return getRamResource().isFile();
+		return zip.isFile(path);
 	}
 
 	@Override
 	public boolean isReadable() {
-		return getRamResource().isReadable();
+		return zip.isReadable(path);
 	}
 
 	@Override
 	public boolean isWriteable() {
-		return getRamResource().isWriteable();
+		return zip.isWriteable(path);
 	}
 
 	@Override
 	public long lastModified() {
-		return getRamResource().lastModified();
+		return zip.lastModified(path);
 	}
 
 	@Override
 	public long length() {
-		return getRamResource().length();
+		return zip.length(path);
 	}
 
 	@Override
@@ -171,23 +165,23 @@ public final class CompressResource extends ResourceSupport {
 		String[] names = list();
 		if (names == null) return null;
 		Resource[] children = new Resource[names.length];
+		String base = "/".equals(path) ? "/" : path.concat("/");
 		for (int i = 0; i < children.length; i++) {
-			children[i] = new CompressResource(provider, zip, path.concat("/").concat(names[i]), caseSensitive);
+			children[i] = new CompressResource(provider, zip, base.concat(names[i]), caseSensitive);
 		}
 		return children;
 	}
 
 	@Override
 	public String[] list() {
-		return getRamResource().list();
+		return zip.list(path);
 	}
 
 	@Override
 	public void remove(boolean force) throws IOException {
-		Resource rr = getRamResource();
-		if (rr.getParent() == null) throw new IOException("Can't remove root resource [" + getPath() + "]");
+		if (getParent() == null) throw new IOException("Can't remove root resource [" + getPath() + "]");
 
-		if (!rr.exists()) throw new IOException("Can't remove resource [" + getPath() + "], resource does not exist");
+		if (!exists()) throw new IOException("Can't remove resource [" + getPath() + "], resource does not exist");
 
 		Resource[] children = listResources();
 		if (children != null && children.length > 0) {
@@ -198,12 +192,13 @@ public final class CompressResource extends ResourceSupport {
 				children[i].remove(true);
 			}
 		}
-		rr.remove(force);
+		zip.remove(path, force);
+		zip.synchronize(provider.async);
 	}
 
 	@Override
 	public boolean setLastModified(long time) {
-		boolean lm = getRamResource().setLastModified(time);
+		boolean lm = zip.setLastModified(path, time);
 		zip.synchronize(provider.async);
 		return lm;
 	}
@@ -211,57 +206,54 @@ public final class CompressResource extends ResourceSupport {
 	@Override
 	public void createDirectory(boolean createParentWhenNotExists) throws IOException {
 		ResourceUtil.checkCreateDirectoryOK(this, createParentWhenNotExists);
-		getRamResource().createDirectory(createParentWhenNotExists);
+		zip.createDirectory(path, createParentWhenNotExists);
 		zip.synchronize(provider.async);
 	}
 
 	@Override
 	public void createFile(boolean createParentWhenNotExists) throws IOException {
 		ResourceUtil.checkCreateFileOK(this, createParentWhenNotExists);
-		getRamResource().createFile(createParentWhenNotExists);
+		zip.createFile(path, createParentWhenNotExists);
 		zip.synchronize(provider.async);
 	}
 
 	@Override
 	public OutputStream getOutputStream() throws IOException {
 		ResourceUtil.checkGetOutputStreamOK(this);
-		// Resource res = getRamResource();
-		// Resource p = res.getParentResource();
-		// if(p!=null && !p.exists())p.mkdirs();
-		return new CompressOutputStreamSynchronizer(getRamResource().getOutputStream(), zip, provider.async);
+		return new CompressOutputStreamSynchronizer(zip.getOutputStream(path, false), zip, provider.async);
 	}
 
 	@Override
 	public OutputStream getOutputStream(boolean append) throws IOException {
-		return new CompressOutputStreamSynchronizer(getRamResource().getOutputStream(append), zip, provider.async);
+		ResourceUtil.checkGetOutputStreamOK(this);
+		return new CompressOutputStreamSynchronizer(zip.getOutputStream(path, append), zip, provider.async);
 	}
 
 	@Override
 	public int getMode() {
-		return getRamResource().getMode();
+		return zip.getMode(path);
 	}
 
 	@Override
 	public void setMode(int mode) throws IOException {
-		getRamResource().setMode(mode);
+		zip.setMode(path, mode);
 		zip.synchronize(provider.async);
-
 	}
 
 	@Override
 	public boolean setReadable(boolean value) {
 		if (!isFile()) return false;
-		getRamResource().setReadable(value);
+		boolean ok = zip.setReadable(path, value);
 		zip.synchronize(provider.async);
-		return true;
+		return ok;
 	}
 
 	@Override
 	public boolean setWritable(boolean value) {
 		if (!isFile()) return false;
-		getRamResource().setWritable(value);
+		boolean ok = zip.setWritable(path, value);
 		zip.synchronize(provider.async);
-		return true;
+		return ok;
 	}
 
 }
