@@ -447,12 +447,12 @@ Error Output --->
 						</tr>
 						<tr>
 							<td><b>#stText.setting.queued#</b></td>
-							<cfset nbr=systemInfo.activeThreads>
+							<cfset nbr=systemInfo.queueRequests>
 							<td align="right" <cfif nbr GTE 20> style="color:##cc0000"</cfif>>#nbr#</td>
 						</tr>
 						<tr>
 							<td><b>#stText.setting.thread#</b></td>
-							<cfset nbr=systemInfo.queueRequests>
+							<cfset nbr=systemInfo.activeThreads>
 							<td align="right" <cfif nbr GTE 50> style="color:##cc0000"</cfif>>#nbr#</td>
 						</tr>
 
