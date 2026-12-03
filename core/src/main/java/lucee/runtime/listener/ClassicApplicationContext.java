@@ -159,6 +159,7 @@ public class ClassicApplicationContext extends ApplicationContextSupport {
 
 	private boolean preciseMath;
 	private boolean formUrlAsStruct;
+	private Boolean variableNameExpressions;
 
 	private int returnFormat = UDF.RETURN_FORMAT_WDDX;
 
@@ -325,6 +326,7 @@ public class ClassicApplicationContext extends ApplicationContextSupport {
 		dbl.sessionCookie = sessionCookie;
 		dbl.authCookie = authCookie;
 		dbl.formUrlAsStruct = formUrlAsStruct;
+		dbl.variableNameExpressions = variableNameExpressions;
 		return dbl;
 	}
 
@@ -857,6 +859,17 @@ public class ClassicApplicationContext extends ApplicationContextSupport {
 	@Override
 	public boolean getFormUrlAsStruct() {
 		return formUrlAsStruct;
+	}
+
+	@Override
+	public boolean getVariableNameExpressions() {
+		if (variableNameExpressions == null) return ((ConfigPro) config).getVariableNameExpressions();
+		return variableNameExpressions;
+	}
+
+	@Override
+	public void setVariableNameExpressions(boolean variableNameExpressions) {
+		this.variableNameExpressions = variableNameExpressions;
 	}
 
 	@Override

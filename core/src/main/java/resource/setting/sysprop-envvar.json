@@ -463,5 +463,10 @@
         "sysprop": "lucee.query.floatasdouble",
         "envvar": "LUCEE_QUERY_FLOATASDOUBLE",
         "desc": "A boolean value that changes cfqueryparam binding for cfsqltype=\"cf_sql_float\" to use JDBC setDouble() instead of setFloat(), avoiding 32-bit precision loss that can cause WHERE-clause mismatches (e.g. with MSSQL). Default is false, preserving the old setFloat() behavior"
+    },
+    {
+        "sysprop": "lucee.variable.name.expressions",
+        "envvar": "LUCEE_VARIABLE_NAME_EXPRESSIONS",
+        "desc": "When false (the default), runtime variable-name strings such as the path argument of structGet, isDefined, empty, valueList, structSort, the variable attribute of cfsavecontent, and the name attribute of cfparam only accept literal keys inside square brackets (quoted strings, numbers including negatives and decimals, and booleans). When true, the previous behaviour is restored and the contents of the brackets are parsed as a CFML expression. Compiled CFML and evaluate() are not affected. Can also be set in Application.cfc as this.variableNameExpressions, or in .CFConfig.json as variableNameExpressions"
     }
 ]

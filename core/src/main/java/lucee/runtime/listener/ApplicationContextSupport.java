@@ -527,4 +527,11 @@ public abstract class ApplicationContextSupport implements ApplicationContext {
 	public abstract void setDebugOptions(int option);
 
 	public abstract void remDebugOptions(int option);
+
+	public boolean getVariableNameExpressions() {
+		return ((ConfigPro) config).getVariableNameExpressions();
+	}
+
+	public void setVariableNameExpressions(boolean variableNameExpressions) {
+	}
 }
