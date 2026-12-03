@@ -2041,6 +2041,11 @@ public final class ConfigWebImpl implements ConfigWebPro {
 	}
 
 	@Override
+	public boolean getVariableNameExpressions() {
+		return cs.getVariableNameExpressions();
+	}
+
+	@Override
 	public int getReturnFormat() {
 		return cs.getReturnFormat();
 	}

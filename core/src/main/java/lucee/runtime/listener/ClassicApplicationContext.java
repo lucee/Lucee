@@ -171,6 +171,7 @@ public final class ClassicApplicationContext extends ApplicationContextSupport {
 	private Boolean preciseMath;
 	private Short dateParser;
 	private Boolean formUrlAsStruct;
+	private Boolean variableNameExpressions;
 
 	private Integer returnFormat;
 
@@ -287,6 +288,7 @@ public final class ClassicApplicationContext extends ApplicationContextSupport {
 		dbl.sessionCookie = sessionCookie;
 		dbl.authCookie = authCookie;
 		dbl.formUrlAsStruct = formUrlAsStruct;
+		dbl.variableNameExpressions = variableNameExpressions;
 		return dbl;
 	}
 
@@ -862,6 +864,17 @@ public final class ClassicApplicationContext extends ApplicationContextSupport {
 	public boolean getFormUrlAsStruct() {
 		if (formUrlAsStruct == null) return cp.getFormUrlAsStruct();
 		return formUrlAsStruct;
+	}
+
+	@Override
+	public boolean getVariableNameExpressions() {
+		if (variableNameExpressions == null) return ((ConfigPro) config).getVariableNameExpressions();
+		return variableNameExpressions;
+	}
+
+	@Override
+	public void setVariableNameExpressions(boolean variableNameExpressions) {
+		this.variableNameExpressions = variableNameExpressions;
 	}
 
 	@Override

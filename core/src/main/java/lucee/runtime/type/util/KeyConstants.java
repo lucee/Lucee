@@ -3014,6 +3014,7 @@ public final class KeyConstants {
 	public static final Key _models = init("models");
 	public static final Key _role = init("role");
 	public static final Key _formUrlAsStruct = init("formUrlAsStruct");
+	public static final Key _variableNameExpressions = init("variableNameExpressions");
 	public static final Key _hasBody = init("hasBody");
 	public static final Key _issuer = init("issuer");
 	public static final Key _paramValue = init("paramValue");
