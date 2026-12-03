@@ -117,12 +117,17 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="zip" {
 				zipparam entrypath="../../invalidpath.txt" content="test an invalid path";
 			}
 
-			// unzip the created zip
-			zip action="unzip" file="#trg#test.zip" destination=trg2;
-
-			// is the file in the right place
-			assertTrue(fileExists("#trg2#invalidpath.txt"));
+			// unzip should reject an entry path that would land outside the destination
+			var unzipError = "";
+			try {
+				zip action="unzip" file="#trg#test.zip" destination=trg2;
+			}
+			catch (any e) {
+				unzipError = e.message;
+			}
+			assertTrue(len(unzipError) && findNoCase("outside the target directory", unzipError));
 			assertFalse(fileExists("#trg#invalidpath.txt"));
+			assertFalse(fileExists("#trg2#invalidpath.txt"));
 		}
 		finally {
 			if (directoryExists( trg ) ) 
