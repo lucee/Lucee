@@ -4431,8 +4431,24 @@ public final class ConfigAdmin {
 
 		if (!hasAccess) throw new SecurityException("Access Denied to update ORM Settings");
 
-		Struct orm = _getRootElement("orm");
-		if (root.containsKey("orm")) rem(root, "orm");
+		Object obj = root.get("orm", null);
+		if (!(obj instanceof Struct)) {
+			if (obj != null) rem(root, "orm");
+			return;
+		}
+		Struct orm = (Struct) obj;
+
+		// only the settings are reset, the engine definition installed by the ORM extension is kept
+		for (Key key: orm.keys()) {
+			if (!isORMEngineKey(key.getLowerString())) orm.removeEL(key);
+		}
+		if (orm.isEmpty()) rem(root, "orm");
+	}
+
+	private static boolean isORMEngineKey(String key) {
+		// "engine" prefix, or without prefix as written by older versions
+		return key.startsWith("engine") || key.equals("class") || key.equals("classname") || key.equals("class-name") || key.equals("maven") || key.equals("component")
+				|| key.equals("bundlename") || key.equals("bundle-name") || key.equals("bundleversion") || key.equals("bundle-version");
 	}
 
 	public void updateORMSetting(ORMConfiguration oc) throws SecurityException {
