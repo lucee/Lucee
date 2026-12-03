@@ -428,4 +428,12 @@ public abstract class ApplicationContextSupport implements ApplicationContext {
 	public Map<String, AIEngine> getAIEngines() {
 		return Collections.emptyMap();
 	}
+
+	public boolean getVariableNameExpressions() {
+		return ((ConfigPro) config).getVariableNameExpressions();
+	}
+
+	public void setVariableNameExpressions(boolean variableNameExpressions) {
+	}
+
 }
