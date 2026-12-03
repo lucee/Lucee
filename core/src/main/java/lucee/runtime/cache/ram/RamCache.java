@@ -219,7 +219,7 @@ public final class RamCache extends CacheSupport {
 			RamCacheEntry e = new RamCacheEntry(key, decouple(value), idleTime == null ? this.idleTime : idleTime.longValue(), until == null ? this.until : until.longValue());
 			entries.put(key, (pinned || outOfMemory) ? new HardRef<RamCacheEntry>(e) : new SoftRef<RamCacheEntry>(e));
 		}
-		else entry.update(value);
+		else entry.update(decouple(value));
 	}
 
 	@Override
