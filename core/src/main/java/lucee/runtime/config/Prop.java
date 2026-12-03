@@ -467,6 +467,12 @@ public class Prop<T> {
 	// the admin input is always a flat struct keyed by the config key(s), so the value is read flat
 	// (ignoring any parent), while it is stored under this prop's canonical parent + keys[0]
 	public void write(ConfigServerImpl config, Struct input) throws PageException {
+		write(config, input, false);
+	}
+
+	// keepDefault: store the value even when it equals the default, so it counts as explicitly defined
+	// (see isDefined) and overrides a legacy alias that would otherwise apply
+	public void write(ConfigServerImpl config, Struct input, boolean keepDefault) throws PageException {
 
 		Struct root = config.raw();
 
@@ -521,7 +527,7 @@ public class Prop<T> {
 		}
 
 		Key key = KeyImpl.init(keys[0]);
-		if (existing == defaultValue) {
+		if (existing == defaultValue && !keepDefault) {
 			data.removeEL(key);
 		}
 		else {
