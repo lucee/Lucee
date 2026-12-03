@@ -3236,14 +3236,14 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		admin.updateORMSetting(ORMConfigurationImpl.load(config, null, settings, null, oc));
 
 		store();
-
+		ConfigUtil.getConfigServerImpl(config).resetORMConfig();
 	}
 
 	private void doResetORMSetting() throws SecurityException, PageException {
 		config.getORMConfig();
 		admin.resetORMSetting();
 		store();
-
+		ConfigUtil.getConfigServerImpl(config).resetORMConfig();
 	}
 
 	private void doUpdatePerformanceSettings() throws SecurityException, PageException {
