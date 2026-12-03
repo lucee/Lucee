@@ -4470,10 +4470,12 @@ public final class ConfigAdmin {
 		orm.setEL("schema", Caster.toString(oc.getSchema(), ""));
 		orm.setEL("logSql", Caster.toString(oc.logSQL(), "false"));
 		orm.setEL("saveMapping", Caster.toString(oc.saveMapping(), "false"));
-		orm.setEL("secondaryCacheEnable", Caster.toString(oc.secondaryCacheEnabled(), "false"));
+		orm.setEL("secondaryCacheEnabled", Caster.toString(oc.secondaryCacheEnabled(), "false"));
 		orm.setEL("useDbForMapping", Caster.toString(oc.useDBForMapping(), "true"));
 		orm.setEL("ormConfig", Caster.toString(oc.getOrmConfig(), ""));
-		orm.setEL("sqlCcript", Caster.toString(oc.getSqlScript(), "true"));
+		// misspelled keys written by older versions, they were never read
+		rem(orm, "secondaryCacheEnable");
+		rem(orm, "sqlCcript");
 
 		if (oc.isDefaultCfcLocation()) {
 			rem(orm, "cfcLocation");

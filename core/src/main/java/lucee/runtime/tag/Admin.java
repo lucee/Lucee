@@ -3216,6 +3216,7 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		admin.updateORMSetting(ORMConfigurationImpl.load(config, null, settings, null, oc));
 
 		store();
+		ConfigUtil.getConfigServerImpl(config).resetORMConfig();
 		adminSync.broadcast(attributes, config);
 	}
 
@@ -3223,6 +3224,7 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		config.getORMConfig();
 		admin.resetORMSetting();
 		store();
+		ConfigUtil.getConfigServerImpl(config).resetORMConfig();
 		adminSync.broadcast(attributes, config);
 	}
 
