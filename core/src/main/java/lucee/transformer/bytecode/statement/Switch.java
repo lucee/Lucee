@@ -52,6 +52,8 @@ public final class Switch extends StatementBaseNoFinal implements FlowControlBre
 
 	private List<Case> cases = new ArrayList<Case>();
 	private Body defaultCase;
+	// number of cases in front of the default case (the default case does not have to be the last one)
+	private int defaultIndex = -1;
 	private Expression expr;
 
 	private NativeSwitch ns;
@@ -73,6 +75,7 @@ public final class Switch extends StatementBaseNoFinal implements FlowControlBre
 
 	public void setDefaultCase(Body body) {
 		defaultCase = body;
+		defaultIndex = cases.size();
 		body.setParent(this);
 	}
 
@@ -129,7 +132,7 @@ public final class Switch extends StatementBaseNoFinal implements FlowControlBre
 			c = it.next();
 			ns.addCase(count++, c.body, c.startPos, c.endPos, false);
 		}
-		if (defaultCase != null) ns.addDefaultCase(defaultCase);
+		if (defaultCase != null) ns.addDefaultCase(defaultCase, defaultIndex);
 
 		ns.writeOut(bc);
 
