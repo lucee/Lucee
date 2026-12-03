@@ -38,6 +38,15 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="xml" {
 					expect( xmlSearch( doc, "/*[namespace-uri()='#NS_A#']/*[namespace-uri()='#NS_B#' and @id='2']" )[ 1 ].xmlText ).toBe( "two" );
 				});
 
+				it( title="the examples of the ticket, with and without prefix, with unicode attributes", body = function( currentSpec ) {
+					var doc = xmlParse( xmlString="<test:Response xmlns:test='https://test.com' name='#chr( 252 )##chr( 8364 )#'> <test:Success> <test:user>testUser</test:user> </test:Success> </test:Response>", lenient=true );
+					expect( xmlSearch( doc, "test:Response/test:Success/test:user" ) ).toHaveLength( 1 );
+					expect( doc.xmlRoot.xmlAttributes.name ).toBe( chr( 252 ) & chr( 8364 ) );
+
+					doc = xmlParse( xmlString="<Response> <Success> <user>testUser</user> </Success> </Response>", lenient=true );
+					expect( xmlSearch( doc, "Response/Success/user" ) ).toHaveLength( 1 );
+				});
+
 				it( title="default namespace is kept and not replaced by the XHTML namespace", body = function( currentSpec ) {
 					var str = '<root xmlns="#NS_A#"><child>c</child></root>';
 					var doc = xmlParse( xmlString=str, lenient=true );
