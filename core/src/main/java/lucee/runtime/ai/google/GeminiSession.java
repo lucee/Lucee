@@ -178,6 +178,12 @@ public final class GeminiSession extends AISessionSupport {
 
 			String t = mt.getType() + "/" + mt.getSubtype();
 			String cs = mt.getCharset() != null ? mt.getCharset().toString() : geminiEngine.charset;
+			// reported before the mime branch, an error body is not always json
+			if (response.getStatusCode() >= 400) {
+				String errBody = response.getContentAsString(Util.isEmpty(cs, true) ? geminiEngine.charset : cs);
+				LogUtil.logx(null, Log.LEVEL_DEBUG, "ai", "error response send by [" + geminiEngine.getLabel() + "]: " + errBody, "ai", "application");
+				throw AIUtil.errorFromBody(this.getEngine(), errBody, response.getStatusCode(), response.getStatusText());
+			}
 
 			if ("text/event-stream".equals(t)) {
 				if (Util.isEmpty(cs, true)) cs = geminiEngine.charset;

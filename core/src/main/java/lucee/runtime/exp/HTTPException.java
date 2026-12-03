@@ -26,7 +26,7 @@ import lucee.runtime.type.util.KeyConstants;
 /**
  * Exception class for the HTTP Handling
  */
-public final class HTTPException extends ApplicationException {
+public class HTTPException extends ApplicationException {
 
 	private int statusCode;
 	private String statusText;

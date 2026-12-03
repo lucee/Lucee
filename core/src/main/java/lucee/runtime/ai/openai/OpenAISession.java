@@ -264,6 +264,29 @@ public final class OpenAISession extends AISessionSupport {
 				MimeType mt = MimeType.getInstance(AISessionSupport.contentType(response));
 				String t = mt.getType() + "/" + mt.getSubtype();
 				String cs = mt.getCharset() != null ? mt.getCharset().toString() : openaiEngine.charset;
+				// reported before the mime branch, an error body is not always json
+				if (response.getStatusCode() >= 400) {
+					String errBody = response.getContentAsString(Util.isEmpty(cs, true) ? openaiEngine.charset : cs);
+					LogUtil.logx(null, Log.LEVEL_DEBUG, "ai", "error response send by [" + openaiEngine.getLabel() + "]: " + errBody, "ai", "application");
+					String errMsg = AIUtil.errorMessage(errBody);
+					// the model does not accept temperature, retry once without it (LDEV-6618)
+					if (request.containsKey(KeyConstants._temperature) && AIEngineSupport.isTemperatureRejected(errMsg)) {
+						openaiEngine.rejectTemperature(Caster.toString(request.get(KeyConstants._model, null), null));
+						request.removeEL(KeyConstants._temperature);
+						IOUtil.closeEL(response);
+						response = null;
+						return executeRequest(request, messageText, parts, listener, start);
+					}
+					// the provider does not accept stream_options, retry once without it and remember it (LDEV-6527)
+					if (request.containsKey(STREAM_OPTIONS) && errMsg != null && errMsg.toLowerCase().indexOf("stream_options") != -1) {
+						openaiEngine.streamUsageRejected = true;
+						request.removeEL(STREAM_OPTIONS);
+						IOUtil.closeEL(response);
+						response = null;
+						return executeRequest(request, messageText, parts, listener, start);
+					}
+					throw AIUtil.errorFromBody(this.getEngine(), errBody, response.getStatusCode(), response.getStatusText());
+				}
 
 				// stream false
 				if ("application/json".equals(t)) {
@@ -274,23 +297,6 @@ public final class OpenAISession extends AISessionSupport {
 
 					Struct err = Caster.toStruct(raw.get(KeyConstants._error, null), null);
 					if (err != null) {
-						// the model does not accept temperature, retry once without it (LDEV-6618)
-						String errMsg = Caster.toString(err.get(KeyConstants._message, null), null);
-						if (request.containsKey(KeyConstants._temperature) && AIEngineSupport.isTemperatureRejected(errMsg)) {
-							openaiEngine.rejectTemperature(Caster.toString(request.get(KeyConstants._model, null), null));
-							request.removeEL(KeyConstants._temperature);
-							IOUtil.closeEL(response);
-							response = null;
-							return executeRequest(request, messageText, parts, listener, start);
-						}
-						// the provider does not accept stream_options, retry once without it and remember it (LDEV-6527)
-						if (request.containsKey(STREAM_OPTIONS) && errMsg != null && errMsg.toLowerCase().indexOf("stream_options") != -1) {
-							openaiEngine.streamUsageRejected = true;
-							request.removeEL(STREAM_OPTIONS);
-							IOUtil.closeEL(response);
-							response = null;
-							return executeRequest(request, messageText, parts, listener, start);
-						}
 						throw AIUtil.toException(this.getEngine(), Caster.toString(err.get(KeyConstants._message)), Caster.toString(err.get(KeyConstants._type, null), null),
 								Caster.toString(err.get(KeyConstants._code, null), null), response.getStatusCode());
 					}

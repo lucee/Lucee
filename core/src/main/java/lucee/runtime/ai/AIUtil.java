@@ -21,10 +21,12 @@ import lucee.runtime.PageContext;
 import lucee.runtime.coder.CoderException;
 import lucee.runtime.config.Config;
 import lucee.runtime.engine.ThreadLocalPageContext;
+import lucee.runtime.exp.AIException;
 import lucee.runtime.exp.ApplicationException;
 import lucee.runtime.exp.PageException;
 import lucee.runtime.net.proxy.ProxyData;
 import lucee.runtime.net.proxy.ProxyDataImpl;
+import lucee.runtime.interpreter.JSONExpressionInterpreter;
 import lucee.runtime.op.Caster;
 import lucee.runtime.type.Array;
 import lucee.runtime.type.ArrayImpl;
@@ -65,8 +67,12 @@ public final class AIUtil {
 	}
 
 	public static PageException toException(AIEngine engine, String msg, String type, String code, int statusCode) {
+		return toException(engine, msg, type, code, statusCode, null);
+	}
+
+	public static PageException toException(AIEngine engine, String msg, String type, String code, int statusCode, String statusText) {
 		String appendix = "";
-		if ("model_not_found".equals(code) || msg.equals("invalid_model") || msg.indexOf("models") != -1) {
+		if ("model_not_found".equals(code) || (msg != null && (msg.equals("invalid_model") || msg.indexOf("models") != -1))) {
 
 			String models = AIUtil.getModelNamesAsStringList(engine);
 			if (!StringUtil.isEmpty(models, true)) {
@@ -74,9 +80,53 @@ public final class AIUtil {
 			}
 		}
 
-		PageException ae = new ApplicationException(msg + appendix + "; type:" + type + "; code:" + code + "; status-code:" + statusCode);
+		String detail = "type:" + type + "; code:" + code + "; status-code:" + statusCode;
+		if (statusCode > 0) {
+			AIException ae = new AIException(engine, msg + appendix, detail, statusCode, statusText, null);
+			ae.setErrorCode(code);
+			return ae;
+		}
+
+		PageException ae = new ApplicationException(msg + appendix + "; " + detail);
 		ae.setErrorCode(code);
 		return ae;
+	}
+
+	/**
+	 * The {@code error} struct of a JSON error body, null when the body is not JSON or carries no error key.
+	 */
+	private static Struct errorStruct(String body) {
+		if (body == null || !body.trim().startsWith("{")) return null;
+		try {
+			Struct raw = Caster.toStruct(new JSONExpressionInterpreter().interpret(null, body));
+			return Caster.toStruct(raw.get(KeyConstants._error, null), null);
+		}
+		catch (Exception e) {
+			return null;
+		}
+	}
+
+	/**
+	 * The provider's own error message from a JSON error body, null when there is none. Sessions use it to decide
+	 * whether a rejected request parameter is worth retrying before the response is reported.
+	 */
+	public static String errorMessage(String body) {
+		Struct err = errorStruct(body);
+		if (err == null) return null;
+		return Caster.toString(err.get(KeyConstants._message, null), null);
+	}
+
+	/**
+	 * An error response is reported whatever content type it declares, so a plain text or html error page from a provider or
+	 * a proxy still reaches the caller. A JSON body with an error key reports that key.
+	 */
+	public static PageException errorFromBody(AIEngine engine, String body, int statusCode, String statusText) throws PageException {
+		Struct err = errorStruct(body);
+		if (err != null) {
+			return toException(engine, Caster.toString(err.get(KeyConstants._message)), Caster.toString(err.get(KeyConstants._type, null), null),
+					Caster.toString(err.get(KeyConstants._code, null), null), statusCode, statusText);
+		}
+		return toException(engine, body, null, null, statusCode, statusText);
 	}
 
 	public static void valdate(AIEngine aie, int connectTimeout, int socketTimeout) throws PageException {
