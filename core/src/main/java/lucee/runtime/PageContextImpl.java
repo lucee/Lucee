@@ -4972,6 +4972,14 @@ public final class PageContextImpl extends PageContext {
 		return getApplicationContext().getLimitEvaluation();
 	}
 
+	public boolean variableNameExpressions() {
+		ApplicationContext ac = getApplicationContext();
+		if (ac instanceof ApplicationContextSupport) {
+			return ((ApplicationContextSupport) ac).getVariableNameExpressions();
+		}
+		return ((ConfigPro) getConfig()).getVariableNameExpressions();
+	}
+
 	public long timeoutNoAction() {
 		long tmp = lastTimeoutNoAction;
 		lastTimeoutNoAction = System.currentTimeMillis();

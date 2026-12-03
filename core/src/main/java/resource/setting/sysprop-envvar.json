@@ -1517,6 +1517,28 @@
 		"default": null
 	},
 	{
+		"sysprop": "lucee.variable.name.expressions",
+		"envvar": "LUCEE_VARIABLE_NAME_EXPRESSIONS",
+		"desc": "When false (the default), runtime variable-name strings such as the path argument of structGet, isDefined, empty, valueList, structSort, the variable attribute of cfsavecontent, and the name attribute of cfparam only accept literal keys inside square brackets (quoted strings, numbers including negatives and decimals, and booleans). When true, the previous behaviour is restored and the contents of the brackets are parsed as a CFML expression. Compiled CFML and evaluate() are not affected. Can also be set in Application.cfc as this.variableNameExpressions, or in .CFConfig.json as variableNameExpressions",
+		"category": "language",
+		"tags": [
+			"cfsavecontent",
+			"cfparam"
+		],
+		"functions": [
+			"isDefined",
+			"structGet",
+			"structSort",
+			"empty",
+			"valueList",
+			"quotedValueList",
+			"getVariable",
+			"setVariable"
+		],
+		"type": "boolean",
+		"default": false
+	},
+	{
 		"sysprop": "lucee.vdirs.sharedkey",
 		"envvar": "LUCEE_VDIRS_SHAREDKEY",
 		"desc": "Shared secret key for validating x-vdirs header from mod_cfml. When set, enables automatic virtual directory mapping from Apache/IIS aliases. The x-vdirs-sharedkey header must match this value for virtual directories to be processed",

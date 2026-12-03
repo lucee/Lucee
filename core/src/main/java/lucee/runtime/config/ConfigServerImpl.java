@@ -1185,6 +1185,14 @@ public final class ConfigServerImpl implements ConfigServerPro {
 					+ "If disabled, it remains a flat key: URL['person.name'].");
 	private final ConfigValue<Boolean> formUrlAsStruct = new ConfigValue<>(metaFormUrlAsStruct);
 
+	public final static Prop<Boolean> metaVariableNameExpressions = Prop.bool().keys("variableNameExpressions").systemPropEnvVar("lucee.variable.name.expressions")
+			.defaultValue(false)
+			.description("When false (the default), runtime variable-name strings such as the path argument of structGet, isDefined, empty, valueList, structSort, "
+					+ "the variable attribute of cfsavecontent, and the name attribute of cfparam only accept literal keys inside square brackets "
+					+ "(quoted strings, numbers including negatives and decimals, and booleans). When true, the previous behaviour is restored and the contents "
+					+ "of the brackets are parsed as a CFML expression. Compiled CFML and evaluate() are not affected.");
+	private final ConfigValue<Boolean> variableNameExpressions = new ConfigValue<>(metaVariableNameExpressions);
+
 	public final static Prop<Boolean> metaMergeFormAndURL = Prop.bool().keys("mergeUrlForm").defaultValue(false).description(
 			"This setting defines if the scopes URL and Form will be merged together (CFML Default is false). If a key already exists in Form and URL Scopes, the value from the Form Scope is used.");
 	private final ConfigValue<Boolean> mergeUrlForm = new ConfigValue<>(metaMergeFormAndURL);
@@ -7998,6 +8006,16 @@ public final class ConfigServerImpl implements ConfigServerPro {
 	// = true
 	public ConfigServerImpl resetFormUrlAsStruct() {
 		formUrlAsStruct.reset();
+		return this;
+	}
+
+	@Override
+	public boolean getVariableNameExpressions() {
+		return variableNameExpressions.get(this, root);
+	}
+
+	public ConfigServerImpl resetVariableNameExpressions() {
+		variableNameExpressions.reset();
 		return this;
 	}
 

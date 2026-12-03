@@ -204,6 +204,7 @@ public final class GetApplicationSettings extends BIF {
 		sct.setEL("CGIReadOnly", Caster.toBoolean(ac.getCGIScopeReadonly()));
 		sct.setEL("dotNotationUpperCase", Caster.toBoolean(((ConfigPro) pc.getConfig()).getDotNotationUpperCase()));
 		sct.setEL("formUrlAsStruct", Caster.toBoolean(acs.getFormUrlAsStruct()));
+		sct.setEL("variableNameExpressions", Caster.toBoolean(acs.getVariableNameExpressions()));
 		sct.setEL("preciseMath", Caster.toBoolean(acs.getPreciseMath()));
 		sct.setEL("dateParser", DateCaster.toDateParserName(acs.getDateParser()));
 		sct.setEL("sameFormFieldsAsArray", Caster.toBoolean(ac.getSameFieldAsArray(Scope.SCOPE_FORM)));
