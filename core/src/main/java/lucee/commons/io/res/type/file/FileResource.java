@@ -483,6 +483,11 @@ public final class FileResource extends File implements Resource {
 			}
 		}
 		if (!done) {
+			// a directory cannot be streamed, move it child by child (e.g. to another resource provider)
+			if (isDirectory()) {
+				ResourceUtil.moveTo(this, dest, false);
+				return;
+			}
 			ResourceUtil.checkMoveToOK(this, dest);
 			IOUtil.copy(getInputStream(), dest, true);
 			if (!this.delete()) {
