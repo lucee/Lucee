@@ -274,6 +274,7 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 
 	private Boolean allowImplicidQueryCall;
 	private Boolean limitEvaluation;
+	private Boolean variableNameExpressions;
 	private Regex regex;
 
 	private boolean oldForm;
@@ -2233,6 +2234,21 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 	@Override
 	public void setLimitEvaluation(boolean limitEvaluation) {
 		this.limitEvaluation = limitEvaluation;
+	}
+
+	@Override
+	public boolean getVariableNameExpressions() {
+		if (variableNameExpressions == null) {
+			Object o = get(component, KeyConstants._variableNameExpressions, null);
+			if (o != null) variableNameExpressions = Caster.toBoolean(o, ((ConfigPro) config).getVariableNameExpressions());
+			else variableNameExpressions = ((ConfigPro) config).getVariableNameExpressions();
+		}
+		return variableNameExpressions;
+	}
+
+	@Override
+	public void setVariableNameExpressions(boolean variableNameExpressions) {
+		this.variableNameExpressions = variableNameExpressions;
 	}
 
 	@Override

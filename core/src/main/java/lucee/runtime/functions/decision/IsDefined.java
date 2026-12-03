@@ -23,6 +23,7 @@ package lucee.runtime.functions.decision;
 
 import lucee.commons.lang.ExceptionUtil;
 import lucee.runtime.PageContext;
+import lucee.runtime.exp.PageException;
 import lucee.runtime.config.NullSupportHelper;
 import lucee.runtime.ext.function.Function;
 import lucee.runtime.interpreter.SecurityInterpreterException;
@@ -38,7 +39,7 @@ public final class IsDefined implements Function {
 
 	private static final long serialVersionUID = -6477602189364145523L;
 
-	public static boolean call(PageContext pc, String varName) throws SecurityInterpreterException {
+	public static boolean call(PageContext pc, String varName) throws PageException {
 		return VariableInterpreter.isDefined(pc, varName);
 		// return pc.isDefined(varName);
 	}

@@ -2021,6 +2021,11 @@ public final class ConfigWebImpl extends ConfigBase implements ConfigWebPro {
 	}
 
 	@Override
+	public boolean getVariableNameExpressions() {
+		return cs.getVariableNameExpressions();
+	}
+
+	@Override
 	public int getReturnFormat() {
 		return cs.getReturnFormat();
 	}

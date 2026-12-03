@@ -96,7 +96,7 @@ public final class VariableInterpreter {
 		return null;
 	}
 
-	public static Object getVariableEL(PageContext pc, Collection collection, String var) throws SecurityInterpreterException {
+	public static Object getVariableEL(PageContext pc, Collection collection, String var) throws PageException {
 		StringList list = parse(pc, new ParserString(var), false, false);
 		if (list == null) return null;
 
@@ -220,7 +220,7 @@ public final class VariableInterpreter {
 	 * @return the value or default value if not found
 	 * @throws SecurityInterpreterException
 	 */
-	public static Object getVariableEL(PageContext pc, String var, Object defaultValue) throws SecurityInterpreterException {
+	public static Object getVariableEL(PageContext pc, String var, Object defaultValue) throws PageException {
 		StringList list = parse(pc, new ParserString(var), false, ((PageContextImpl) pc).limitEvaluation());
 		if (list == null) return defaultValue;
 		Object _null = NullSupportHelper.NULL(pc);
@@ -248,7 +248,7 @@ public final class VariableInterpreter {
 		return coll;
 	}
 
-	public static Object getVariableELAsCollection(PageContext pc, String var, Object defaultValue) throws SecurityInterpreterException {
+	public static Object getVariableELAsCollection(PageContext pc, String var, Object defaultValue) throws PageException {
 		StringList list = parse(pc, new ParserString(var), false, false);
 		if (list == null) return defaultValue;
 
@@ -426,7 +426,7 @@ public final class VariableInterpreter {
 	 * @return exists or not
 	 * @throws SecurityInterpreterException
 	 */
-	public static boolean isDefined(PageContext pc, String var) throws SecurityInterpreterException {
+	public static boolean isDefined(PageContext pc, String var) throws PageException {
 		StringList list = parse(pc, new ParserString(var), false, ((PageContextImpl) pc).limitEvaluation());
 		if (list == null) return false;
 		try {
@@ -474,11 +474,12 @@ public final class VariableInterpreter {
 	 * @return Variable Definition in a String List
 	 * @throws SecurityInterpreterException
 	 */
-	private static StringList parse(PageContext pc, ParserString ps, boolean doLowerCase, boolean limited) throws SecurityInterpreterException {
+	private static StringList parse(PageContext pc, ParserString ps, boolean doLowerCase, boolean limited) throws PageException {
 		String id = readIdentifier(ps, doLowerCase);
 		if (id == null) return null;
 		StringList list = new StringList(id);
 		CFMLExpressionInterpreter interpreter = null;
+		boolean allowExpressions = pc instanceof PageContextImpl && ((PageContextImpl) pc).variableNameExpressions();
 
 		while (true) {
 			if (ps.forwardIfCurrent('.')) {
@@ -487,24 +488,142 @@ public final class VariableInterpreter {
 				list.add(id);
 			}
 			else if (ps.forwardIfCurrent('[')) {
-				if (interpreter == null) interpreter = new CFMLExpressionInterpreter(limited);
-				try {
-					list.add(Caster.toString(interpreter.interpretPart(pc, ps)));
+				if (!allowExpressions) {
+					String key = readLiteralKey(ps);
+					if (key == null || !ps.forwardIfCurrent(']')) {
+						throw new InterpreterException("Only literal keys are allowed inside brackets in a variable name [" + ps.toString()
+								+ "]. Use a quoted string, a number or a boolean, or set lucee.variable.name.expressions=true to restore the previous behaviour.");
+					}
+					list.add(key);
+					ps.removeSpace();
 				}
-				catch (SecurityInterpreterException sie) {
-					throw sie;
+				else {
+					if (interpreter == null) interpreter = new CFMLExpressionInterpreter(limited);
+					try {
+						list.add(Caster.toString(interpreter.interpretPart(pc, ps)));
+					}
+					catch (SecurityInterpreterException sie) {
+						throw sie;
+					}
+					catch (PageException e) {
+						return null;
+					}
+					if (!ps.forwardIfCurrent(']')) return null;
+					ps.removeSpace();
 				}
-				catch (PageException e) {
-					return null;
-				}
-				if (!ps.forwardIfCurrent(']')) return null;
-				ps.removeSpace();
 			}
 			else break;
 		}
 		if (ps.isValidIndex()) return null;
 		list.reset();
 		return list;
+	}
+
+	/**
+	 * Reads a literal key from inside square brackets: a quoted string, a number (including a leading
+	 * minus or a decimal) or a boolean. Leading and trailing whitespace is allowed. Returns null when
+	 * the contents are not a literal. The parser is left after the literal, before the closing ']'.
+	 */
+	private static String readLiteralKey(ParserString ps) {
+		ps.removeSpace();
+		if (!ps.isValidIndex()) return null;
+
+		if (ps.isCurrentQuoter()) {
+			char quote = ps.getCurrent();
+			ps.next();
+			StringBuilder sb = new StringBuilder();
+			while (ps.isValidIndex()) {
+				char c = ps.getCurrent();
+				if (c == quote) {
+					if (ps.isNext(quote)) {
+						sb.append(quote);
+						ps.next();
+						ps.next();
+						continue;
+					}
+					ps.next();
+					ps.removeSpace();
+					return sb.toString();
+				}
+				if (c == '\\' && ps.hasNext()) {
+					ps.next();
+					if (!ps.isValidIndex()) return null;
+					sb.append(ps.getCurrent());
+					ps.next();
+					continue;
+				}
+				sb.append(c);
+				ps.next();
+			}
+			return null;
+		}
+
+		if (forwardIfWord(ps, "true")) {
+			ps.removeSpace();
+			return "true";
+		}
+		if (forwardIfWord(ps, "false")) {
+			ps.removeSpace();
+			return "false";
+		}
+
+		int start = ps.getPos();
+		if (ps.isCurrent('+') || ps.isCurrent('-')) ps.next();
+		boolean hasDigit = false;
+		while (ps.isValidIndex() && ps.isCurrentDigit()) {
+			hasDigit = true;
+			ps.next();
+		}
+		if (ps.isCurrent('.')) {
+			ps.next();
+			while (ps.isValidIndex() && ps.isCurrentDigit()) {
+				hasDigit = true;
+				ps.next();
+			}
+		}
+		if (hasDigit && ps.isValidIndex() && (ps.isCurrent('e') || ps.isCurrent('E'))) {
+			int expPos = ps.getPos();
+			ps.next();
+			if (ps.isCurrent('+') || ps.isCurrent('-')) ps.next();
+			boolean expDigit = false;
+			while (ps.isValidIndex() && ps.isCurrentDigit()) {
+				expDigit = true;
+				ps.next();
+			}
+			if (!expDigit) ps.setPos(expPos);
+		}
+		if (!hasDigit) {
+			ps.setPos(start);
+			return null;
+		}
+		String raw = ps.substring(start, ps.getPos() - start);
+		ps.removeSpace();
+		try {
+			return Caster.toString(Caster.toDoubleValue(raw));
+		}
+		catch (PageException e) {
+			ps.setPos(start);
+			return null;
+		}
+	}
+
+	private static boolean forwardIfWord(ParserString ps, String word) {
+		int start = ps.getPos();
+		for (int i = 0; i < word.length(); i++) {
+			if (!ps.isValidIndex() || ps.getCurrentLower() != word.charAt(i)) {
+				ps.setPos(start);
+				return false;
+			}
+			ps.next();
+		}
+		if (ps.isValidIndex()) {
+			char c = ps.getCurrent();
+			if (Character.isLetterOrDigit(c) || c == '_') {
+				ps.setPos(start);
+				return false;
+			}
+		}
+		return true;
 	}
 
 	public static StringList parse(String var, boolean doLowerCase) {
