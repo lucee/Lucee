@@ -770,7 +770,7 @@ Error Output --->
 						<tr>
 							<td>
 								<input type="hidden" name="hash_#rst.currentrow#" value="#rst.hash#"/>
-								<input type="text" style="width:99%" name="label_#rst.currentrow#" value="#rst.label#"/>
+								<input type="text" style="width:99%" name="label_#rst.currentrow#" value="#encodeForHTMLAttribute(rst.label)#"/>
 							</td>
 							<td><cfif len(rst.url)><a target="_blank" href="#rst.url#/lucee/admin/web.cfm">#rst.url#</a></cfif></td>
 							<td>#rst.path#</td>
