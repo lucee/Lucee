@@ -949,12 +949,25 @@ public final class Directory extends TagImpl {
 		}
 		catch (Throwable t) {
 			ExceptionUtil.rethrowIfNecessary(t);
-			throw new ApplicationException(t.getMessage());
+			throw toApplicationException("Failed to copy directory [" + directory + "] to [" + newdirectory + "]", t);
 		}
 
 		// set S3 ACL
 		setS3acl(pc, newdirectory, acl);
 
+	}
+
+	/**
+	 * wraps a failure of a file operation, keeping the reason (type and message) and the cause, a
+	 * PageException (thrown by our own checks) is returned as it is
+	 */
+	static PageException toApplicationException(String msg, Throwable t) {
+		if (t instanceof PageException) return (PageException) t;
+		String reason = t.getMessage();
+		reason = StringUtil.isEmpty(reason) ? t.getClass().getName() : t.getClass().getName() + ": " + reason;
+		ApplicationException ae = new ApplicationException(msg + ", " + reason);
+		ExceptionUtil.initCauseEL(ae, t);
+		return ae;
 	}
 
 	private static Resource toDestination(PageContext pageContext, String path, Resource source) {
