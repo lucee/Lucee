@@ -2985,6 +2985,7 @@ public class KeyConstants {
 	public static final Key _models = KeyImpl._const("models");
 	public static final Key _role = KeyImpl._const("role");
 	public static final Key _formUrlAsStruct = KeyImpl._const("formUrlAsStruct");
+	public static final Key _variableNameExpressions = KeyImpl._const("variableNameExpressions");
 	public static final Key _hasBody = KeyImpl._const("hasBody");
 	public static final Key _issuer = KeyImpl._const("issuer");
 	public static final Key _paramValue = KeyImpl._const("paramValue");

@@ -4345,6 +4345,15 @@ public final class ConfigWebFactory extends ConfigFactory {
 			}
 			else if (hasCS) config.setFormUrlAsStruct(configServer.getFormUrlAsStruct());
 
+			// VariableNameExpressions
+			Boolean variableNameExpressions = Caster.toBoolean(SystemUtil.getSystemPropOrEnvVar("lucee.variable.name.expressions", null), null);
+			if (variableNameExpressions == null) {
+				String strVariableNameExpressions = getAttr(root, "variableNameExpressions");
+				if (hasAccess && !StringUtil.isEmpty(strVariableNameExpressions, true)) variableNameExpressions = Caster.toBoolean(strVariableNameExpressions.trim(), null);
+				else if (hasCS) variableNameExpressions = configServer.getVariableNameExpressions();
+			}
+			config.setVariableNameExpressions(variableNameExpressions != null && variableNameExpressions.booleanValue());
+
 		}
 		catch (Throwable t) {
 			ExceptionUtil.rethrowIfNecessary(t);

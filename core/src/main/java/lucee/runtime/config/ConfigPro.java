@@ -380,6 +380,8 @@ public interface ConfigPro extends Config {
 
 	public boolean getFormUrlAsStruct();
 
+	public boolean getVariableNameExpressions();
+
 	public int getReturnFormat();
 
 	public PhysicalClassLoader getDirectClassLoader(boolean reload) throws IOException;

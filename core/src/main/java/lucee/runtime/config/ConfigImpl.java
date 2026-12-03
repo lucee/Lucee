@@ -430,6 +430,7 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 	private int inspectTemplateAutoIntervalFast = ConfigPro.INSPECT_INTERVAL_FAST;
 
 	private boolean formUrlAsStruct = true;
+	private boolean variableNameExpressions = false;
 
 	private boolean showDebug;
 
@@ -3986,6 +3987,15 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 
 	protected void setFormUrlAsStruct(boolean formUrlAsStruct) {
 		this.formUrlAsStruct = formUrlAsStruct;
+	}
+
+	@Override
+	public boolean getVariableNameExpressions() {
+		return variableNameExpressions;
+	}
+
+	protected void setVariableNameExpressions(boolean variableNameExpressions) {
+		this.variableNameExpressions = variableNameExpressions;
 	}
 
 	@Override
