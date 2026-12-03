@@ -618,6 +618,8 @@ Error Output --->
 											#stText.setting.inspectTemplateOnce#
 										<cfelseif performance.inspectTemplate EQ "always">
 											#stText.setting.inspectTemplateAlways#
+										<cfelseif performance.inspectTemplate EQ "auto">
+											#stText.setting.inspectTemplateAuto#
 										</cfif>
 									</td>
 								</tr>
