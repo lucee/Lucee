@@ -441,6 +441,7 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 	private int inspectTemplateAutoIntervalFast = ConfigPro.INSPECT_INTERVAL_UNDEFINED;
 
 	private Boolean formUrlAsStruct;
+	private Boolean variableNameExpressions;
 
 	private Boolean showDebug;
 	private Boolean showDoc;
@@ -6354,6 +6355,35 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 			synchronized (SystemUtil.createToken("ConfigImpl", "getFormUrlAsStruct")) {
 				if (formUrlAsStruct != null) {
 					formUrlAsStruct = null;
+				}
+			}
+		}
+		return this;
+	}
+
+	@Override
+	public boolean getVariableNameExpressions() {
+		if (variableNameExpressions == null) {
+			synchronized (SystemUtil.createToken("ConfigImpl", "getVariableNameExpressions")) {
+				if (variableNameExpressions == null) {
+					Boolean b = Caster.toBoolean(SystemUtil.getSystemPropOrEnvVar("lucee.variable.name.expressions", null), null);
+					if (b == null) {
+						String str = ConfigFactoryImpl.getAttr(this, root, "variableNameExpressions");
+						if (!StringUtil.isEmpty(str, true)) b = Caster.toBoolean(str.trim(), null);
+					}
+					if (b != null) variableNameExpressions = b;
+					else variableNameExpressions = Boolean.FALSE;
+				}
+			}
+		}
+		return variableNameExpressions;
+	}
+
+	public ConfigImpl resetVariableNameExpressions() {
+		if (variableNameExpressions != null) {
+			synchronized (SystemUtil.createToken("ConfigImpl", "getVariableNameExpressions")) {
+				if (variableNameExpressions != null) {
+					variableNameExpressions = null;
 				}
 			}
 		}

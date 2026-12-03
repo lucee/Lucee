@@ -20,6 +20,7 @@ package lucee.runtime.functions.system;
 
 import lucee.runtime.PageContext;
 import lucee.runtime.exp.FunctionException;
+import lucee.runtime.exp.PageException;
 import lucee.runtime.ext.function.Function;
 import lucee.runtime.functions.string.LenNumber;
 import lucee.runtime.interpreter.SecurityInterpreterException;
@@ -30,7 +31,7 @@ public final class Empty implements Function {
 
 	private static final long serialVersionUID = 3780957672985941192L;
 
-	public static boolean call(PageContext pc, String variableName) throws FunctionException, SecurityInterpreterException {
+	public static boolean call(PageContext pc, String variableName) throws FunctionException, PageException {
 		Object res = VariableInterpreter.getVariableEL(pc, variableName, null);
 
 		if (res == null) return true;
