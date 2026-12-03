@@ -410,4 +410,11 @@ public abstract class ApplicationContextSupport implements ApplicationContext {
 		return las;
 	}
 
+	public boolean getVariableNameExpressions() {
+		return ((ConfigPro) config).getVariableNameExpressions();
+	}
+
+	public void setVariableNameExpressions(boolean variableNameExpressions) {
+	}
+
 }
