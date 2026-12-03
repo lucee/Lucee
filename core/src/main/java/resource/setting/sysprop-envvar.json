@@ -706,15 +706,23 @@
 	{
 		"sysprop": "lucee.mvn.repo.releases",
 		"envvar": "LUCEE_MVN_REPO_RELEASES",
-		"desc": "Comma-separated Maven repository URLs used by Lucee to load release versions. When unset, defaults to Maven Central and the Google Cloud Maven Central mirror.",
+		"desc": "Comma-separated Maven repository URLs used by Lucee to load release versions. When unset, defaults to Maven Central.",
 		"category": "osgi",
 		"type": "string",
-		"default": "https://repo1.maven.org/maven2/,https://maven-central.storage-download.googleapis.com/maven2/"
+		"default": "https://repo1.maven.org/maven2/"
+	},
+	{
+		"sysprop": "lucee.mvn.repo.mixed",
+		"envvar": "LUCEE_MVN_REPO_MIXED",
+		"desc": "Comma-separated Maven repository URLs checked after the release/snapshot repositories, for artifacts provided by Lucee (e.g. RC/BETA versions not published to Maven Central).",
+		"category": "osgi",
+		"type": "string",
+		"default": "https://maven.lucee-services.com/"
 	},
 	{
 		"sysprop": "lucee.mvn.repo.snapshots",
 		"envvar": "LUCEE_MVN_REPO_SNAPSHOTS",
-		"desc": "Maven repository endpoint used by Lucee >= 6 to load snapshot versions",
+		"desc": "Comma-separated Maven repository URLs used by Lucee >= 6 to load snapshot versions. In earlier 7.0 releases this key also replaced the mixed repository list (the Lucee Maven repository) by mistake; since LDEV-7045 it only sets the snapshot repositories, as in 7.1. To change the mixed list, use lucee.mvn.repo.mixed.",
 		"category": "osgi",
 		"type": "string",
 		"default": "https://central.sonatype.com/repository/maven-snapshots/"
