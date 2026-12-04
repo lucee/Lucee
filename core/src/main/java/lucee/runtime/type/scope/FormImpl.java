@@ -54,6 +54,7 @@ import lucee.runtime.listener.ApplicationContext;
 import lucee.runtime.listener.ApplicationContextSupport;
 import lucee.runtime.net.http.ServletInputStreamDummy;
 import lucee.runtime.op.Caster;
+import lucee.runtime.type.CastableStruct;
 import lucee.runtime.type.Array;
 import lucee.runtime.type.Struct;
 import lucee.runtime.type.util.ArrayUtil;
@@ -535,4 +536,9 @@ public final class FormImpl extends ScopeSupport implements Form, ScriptProtecte
 		return barr;
 	}
 
+
+	@Override
+	protected CastableStruct createRequestStruct() {
+		return new FormStruct();
+	}
 }
