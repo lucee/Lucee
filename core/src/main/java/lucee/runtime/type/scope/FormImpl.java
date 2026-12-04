@@ -115,7 +115,7 @@ public final class FormImpl extends ScopeSupport implements Form, ScriptProtecte
 		this.encoding = encoding;
 		if (!isInitalized()) return;
 
-		fillDecoded(raw, encoding, isScriptProtected(), ac.getSameFieldAsArray(Scope.SCOPE_FORM), ac.getFormUrlAsStruct());
+		fillDecoded(raw, encoding, isScriptProtected(), ac.getSameFieldAsArray(Scope.SCOPE_FORM), ac.getFormUrlAsStruct(), ac);
 		setFieldNames();
 	}
 
@@ -154,7 +154,7 @@ public final class FormImpl extends ScopeSupport implements Form, ScriptProtecte
 			if (scriptProtected == ScriptProtected.UNDEFINED) {
 				scriptProtected = ((ac.getScriptProtect() & ApplicationContext.SCRIPT_PROTECT_FORM) > 0) ? ScriptProtected.YES : ScriptProtected.NO;
 			}
-			fillDecodedEL(raw, encoding, isScriptProtected(), ac.getSameFieldAsArray(SCOPE_FORM), ac.getFormUrlAsStruct());
+			fillDecodedEL(raw, encoding, isScriptProtected(), ac.getSameFieldAsArray(SCOPE_FORM), ac.getFormUrlAsStruct(), ac);
 			setFieldNames();
 		}
 	}
@@ -243,14 +243,14 @@ public final class FormImpl extends ScopeSupport implements Form, ScriptProtecte
 			}
 
 			raw = list.toArray(new URLItem[list.size()]);
-			fillDecoded(raw, encoding, scriptProteced, pc.getApplicationContext().getSameFieldAsArray(SCOPE_FORM), pc.getApplicationContext().getFormUrlAsStruct());
+			fillDecoded(raw, encoding, scriptProteced, pc.getApplicationContext().getSameFieldAsArray(SCOPE_FORM), pc.getApplicationContext().getFormUrlAsStruct(), pc.getApplicationContext());
 		}
 		catch (PageRuntimeException pre) {
 			throw pre;
 		}
 		catch (Exception e) {
 			LogUtil.log(pc, "application", "form.scope", e, Log.LEVEL_DEBUG);
-			fillDecodedEL(new URLItem[0], encoding, scriptProteced, pc.getApplicationContext().getSameFieldAsArray(SCOPE_FORM), pc.getApplicationContext().getFormUrlAsStruct());
+			fillDecodedEL(new URLItem[0], encoding, scriptProteced, pc.getApplicationContext().getSameFieldAsArray(SCOPE_FORM), pc.getApplicationContext().getFormUrlAsStruct(), pc.getApplicationContext());
 			initException = e;
 		}
 	}
@@ -302,14 +302,14 @@ public final class FormImpl extends ScopeSupport implements Form, ScriptProtecte
 		try {
 			reader = pc.getHttpServletRequest().getReader();
 			raw = setFrom___(IOUtil.toString(reader, false), delimiter);
-			fillDecoded(raw, encoding, scriptProteced, pc.getApplicationContext().getSameFieldAsArray(SCOPE_FORM), pc.getApplicationContext().getFormUrlAsStruct());
+			fillDecoded(raw, encoding, scriptProteced, pc.getApplicationContext().getSameFieldAsArray(SCOPE_FORM), pc.getApplicationContext().getFormUrlAsStruct(), pc.getApplicationContext());
 		}
 		catch (PageRuntimeException pre) {
 			throw pre;
 		}
 		catch (Exception e) {
 			LogUtil.log(pc, "application", "form.scope", e, Log.LEVEL_DEBUG);
-			fillDecodedEL(new URLItem[0], encoding, scriptProteced, pc.getApplicationContext().getSameFieldAsArray(SCOPE_FORM), pc.getApplicationContext().getFormUrlAsStruct());
+			fillDecodedEL(new URLItem[0], encoding, scriptProteced, pc.getApplicationContext().getSameFieldAsArray(SCOPE_FORM), pc.getApplicationContext().getFormUrlAsStruct(), pc.getApplicationContext());
 			initException = e;
 		}
 		finally {
@@ -409,7 +409,7 @@ public final class FormImpl extends ScopeSupport implements Form, ScriptProtecte
 	public void setScriptProtecting(ApplicationContext ac, boolean scriptProtected) {
 		int _scriptProtected = scriptProtected ? ScriptProtected.YES : ScriptProtected.NO;
 		if (isInitalized() && _scriptProtected != this.scriptProtected) {
-			fillDecodedEL(raw, encoding, scriptProtected, ac.getSameFieldAsArray(SCOPE_FORM), ac.getFormUrlAsStruct());
+			fillDecodedEL(raw, encoding, scriptProtected, ac.getSameFieldAsArray(SCOPE_FORM), ac.getFormUrlAsStruct(), ac);
 			setFieldNames();
 		}
 		this.scriptProtected = _scriptProtected;
@@ -438,7 +438,7 @@ public final class FormImpl extends ScopeSupport implements Form, ScriptProtecte
 		this.raw = nr;
 
 		if (!isInitalized()) return;
-		fillDecodedEL(this.raw, encoding, isScriptProtected(), ac != null ? ac.getSameFieldAsArray(SCOPE_FORM) : false, ac != null ? ac.getFormUrlAsStruct() : true);
+		fillDecodedEL(this.raw, encoding, isScriptProtected(), ac != null ? ac.getSameFieldAsArray(SCOPE_FORM) : false, ac != null ? ac.getFormUrlAsStruct() : true, ac);
 		setFieldNames();
 	}
 

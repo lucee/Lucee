@@ -160,7 +160,7 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 	 * Resolve the form/URL parameter cap. A value greater than 0 is the limit; 0 or less means no limit.
 	 * Application.cfc ({@code this.formMaxParameters}) and the server / {@code .CFConfig.json} setting
 	 * {@code formMaxParameters} win over the system property / environment variable
-	 * {@code lucee.form.maxParameters} / {@code LUCEE_FORM_MAX_PARAMETERS}. The default is
+	 * {@code lucee.form.maxParameters} / {@code LUCEE_FORM_MAXPARAMETERS}. The default is
 	 * {@link #DEFAULT_MAX_PARAMETERS}.
 	 */
 	protected static int resolveMaxParameters(ApplicationContext ac) {
@@ -180,20 +180,24 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 		int max = resolveMaxParameters(ac);
 		if (max > 0 && raw != null && raw.length > max) {
 			throw new PageRuntimeException(new ApplicationException("The request exceeds the maximum number of form or URL parameters (" + max
-					+ "). Increase lucee.form.maxParameters, LUCEE_FORM_MAX_PARAMETERS, this.formMaxParameters, or the formMaxParameters setting in .CFConfig.json if this request is intended. Set the value to 0 for no limit."));
+					+ "). Increase lucee.form.maxParameters, LUCEE_FORM_MAXPARAMETERS, this.formMaxParameters, or the formMaxParameters setting in .CFConfig.json if this request is intended. Set the value to 0 for no limit."));
 		}
 	}
 
 	protected void fillDecodedEL(URLItem[] raw, String encoding, boolean scriptProteced, boolean sameAsArray, boolean formUrlAsStruct) {
+		fillDecodedEL(raw, encoding, scriptProteced, sameAsArray, formUrlAsStruct, null);
+	}
+
+	protected void fillDecodedEL(URLItem[] raw, String encoding, boolean scriptProteced, boolean sameAsArray, boolean formUrlAsStruct, ApplicationContext ac) {
 		try {
-			fillDecoded(raw, encoding, scriptProteced, sameAsArray, formUrlAsStruct);
+			fillDecoded(raw, encoding, scriptProteced, sameAsArray, formUrlAsStruct, ac);
 		}
 		catch (PageRuntimeException pre) {
 			throw pre;
 		}
 		catch (UnsupportedEncodingException e) {
 			try {
-				fillDecoded(raw, "iso-8859-1", scriptProteced, sameAsArray, formUrlAsStruct);
+				fillDecoded(raw, "iso-8859-1", scriptProteced, sameAsArray, formUrlAsStruct, ac);
 			}
 			catch (PageRuntimeException pre) {
 				throw pre;
@@ -214,8 +218,13 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 	 * @throws ApplicationException
 	 */
 	protected void fillDecoded(URLItem[] raw, String encoding, boolean scriptProteced, boolean sameAsArray, boolean formUrlAsStruct) throws UnsupportedEncodingException {
+		fillDecoded(raw, encoding, scriptProteced, sameAsArray, formUrlAsStruct, null);
+	}
+
+	protected void fillDecoded(URLItem[] raw, String encoding, boolean scriptProteced, boolean sameAsArray, boolean formUrlAsStruct, ApplicationContext ac)
+			throws UnsupportedEncodingException {
 		clear();
-		checkParameterCount(raw, null);
+		checkParameterCount(raw, ac);
 		try {
 			String name, value;
 			// Object curr;
