@@ -26,6 +26,7 @@ import lucee.runtime.listener.ApplicationContext;
 import lucee.runtime.listener.ApplicationContextSupport;
 import lucee.runtime.net.http.ReqRspUtil;
 import lucee.runtime.op.Caster;
+import lucee.runtime.type.CastableStruct;
 import lucee.runtime.type.Collection;
 import lucee.runtime.type.Struct;
 import lucee.runtime.type.util.KeyConstants;
@@ -128,5 +129,10 @@ public final class URLImpl extends ScopeSupport implements URL, ScriptProtected 
 	 */
 	public URLItem[] getRaw() {
 		return raw;
+	}
+
+	@Override
+	protected CastableStruct createRequestStruct() {
+		return new URLStruct();
 	}
 }
