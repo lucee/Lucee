@@ -360,6 +360,8 @@ public interface ConfigPro extends Config {
 
 	public boolean getFormUrlAsStruct();
 
+	public int getFormMaxParameters();
+
 	public boolean getVariableNameExpressions();
 
 	public int getReturnFormat();

@@ -1314,7 +1314,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase"{
 					var props="allowImplicidQueryCall,applicationTimeout,applicationTimeout_day,applicationTimeout_hour,"
 						& "applicationTimeout_minute,applicationTimeout_second,cgiReadonly,clientCookies,clientManagement,"
 						& "clientStorage,clientTimeout,clientTimeout_day,clientTimeout_hour,clientTimeout_minute,"
-						& "clientTimeout_second,domainCookies,formUrlAsStruct,localmode,mergeFormAndUrl,scopeCascadingType,"
+						& "clientTimeout_second,domainCookies,formMaxParameters,formUrlAsStruct,localmode,mergeFormAndUrl,scopeCascadingType,"
 						& "sessionManagement,sessionStorage,sessionTimeout,sessionTimeout_day,sessionTimeout_hour,"
 						& "sessionTimeout_minute,sessionTimeout_second,sessiontype";
 					props = listToArray( props );

@@ -22,6 +22,7 @@ import java.io.UnsupportedEncodingException;
 
 import lucee.commons.net.URLItem;
 import lucee.runtime.PageContext;
+import lucee.runtime.exp.PageRuntimeException;
 import lucee.runtime.listener.ApplicationContext;
 import lucee.runtime.net.http.ReqRspUtil;
 import lucee.runtime.op.Caster;
@@ -81,7 +82,11 @@ public final class URLImpl extends ScopeSupport implements URL, ScriptProtected 
 				Caster.toDoubleValue(o, false, -1);
 			}
 		}
-		catch (Exception e) {}
+		catch (PageRuntimeException pre) {
+			throw pre;
+		}
+		catch (Exception e) {
+		}
 	}
 
 	@Override
