@@ -44,6 +44,7 @@ import lucee.runtime.type.Collection.Key;
 import lucee.runtime.type.Struct;
 import lucee.runtime.type.StructImpl;
 import lucee.runtime.type.scope.Argument;
+import lucee.runtime.type.scope.RequestStruct;
 import lucee.runtime.type.util.KeyConstants;
 import lucee.runtime.type.util.ListUtil;
 
@@ -82,7 +83,8 @@ public final class QueryParamConverter {
 		while (it.hasNext()) {
 			value = it.next();
 
-			if (Decision.isStruct(value)) {
+			// a struct created from a request field name with dots is a plain value, not a param definition
+			if (Decision.isStruct(value) && !(value instanceof RequestStruct)) {
 				Struct sct = (Struct) value;
 				// name (optional)
 				String name = null;
@@ -103,7 +105,7 @@ public final class QueryParamConverter {
 				}
 			}
 			else {
-				items.add(new SQLItems<SQLItem>(new SQLItemImpl(value)));
+				items.add(new SQLItems<SQLItem>(new SQLItemImpl(toPlainValue(value))));
 			}
 		}
 		return convert(sql, items, namedItems);
@@ -124,7 +126,8 @@ public final class QueryParamConverter {
 	}
 
 	private static SQLItems<NamedSQLItem> toNamedSQLItem(String name, Object value) throws PageException {
-		if (Decision.isStruct(value)) {
+		// a struct created from a request field name with dots is a plain value, not a param definition
+		if (Decision.isStruct(value) && !(value instanceof RequestStruct)) {
 			Struct sct = (Struct) value;
 			// value (required if not null)
 			value = isParamNull(sct) ? "" : sct.get(KeyConstants._value);
@@ -133,7 +136,12 @@ public final class QueryParamConverter {
 			return new SQLItems<NamedSQLItem>(new NamedSQLItem(name, value, Types.VARCHAR, maxlength, charset), sct); // extracting the type is not necessary, that will happen
 																														// inside SQLItems
 		}
-		return new SQLItems<NamedSQLItem>(new NamedSQLItem(name, value, Types.VARCHAR, -1, null));
+		return new SQLItems<NamedSQLItem>(new NamedSQLItem(name, toPlainValue(value), Types.VARCHAR, -1, null));
+	}
+
+	private static Object toPlainValue(Object value) throws PageException {
+		if (value instanceof RequestStruct) return Caster.toString(value);
+		return value;
 	}
 
 	private static SQL convert(String sql, List<SQLItems<SQLItem>> items, List<SQLItems<NamedSQLItem>> namedItems) throws ApplicationException, PageException {
