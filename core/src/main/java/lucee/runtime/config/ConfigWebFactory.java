@@ -1933,6 +1933,10 @@ public final class ConfigWebFactory extends ConfigFactory {
 								if (StringUtil.isEmpty(strListMode, true)) strListMode = "curr2root";
 								toplevel = true;
 							}
+							if ("/lucee-server/".equalsIgnoreCase(virtual) || "/lucee-server".equalsIgnoreCase(virtual) || "/lucee-server-context/".equalsIgnoreCase(virtual)
+									|| "/lucee-server-context".equalsIgnoreCase(virtual)) {
+								toplevel = false;
+							}
 
 							int listenerMode = ConfigWebUtil.toListenerMode(strListMode, -1);
 							int listenerType = ConfigWebUtil.toListenerType(strListType, -1);
@@ -1990,7 +1994,7 @@ public final class ConfigWebFactory extends ConfigFactory {
 				}
 				if (!hasDefaultServer) {
 					tmp = new MappingImpl(config, "/lucee-server/", "{lucee-server}/context/", "", ConfigPro.INSPECT_AUTO, ConfigPro.INSPECT_INTERVAL_UNDEFINED,
-							ConfigPro.INSPECT_INTERVAL_UNDEFINED, true, false, true, true, false, false, null, -1, -1);
+							ConfigPro.INSPECT_INTERVAL_UNDEFINED, true, false, true, false, false, false, null, -1, -1);
 					mappings.put(tmp.getVirtualLowerCase(), tmp);
 				}
 
@@ -2001,7 +2005,7 @@ public final class ConfigWebFactory extends ConfigFactory {
 						listener.setMode(ApplicationListener.MODE_CURRENT2ROOT);
 
 						tmp = new MappingImpl(config, "/lucee-server", "{lucee-server}/context/", null, ConfigPro.INSPECT_AUTO, ConfigPro.INSPECT_INTERVAL_UNDEFINED,
-								ConfigPro.INSPECT_INTERVAL_UNDEFINED, true, false, true, true, false, false, listener, ApplicationListener.MODE_CURRENT2ROOT,
+								ConfigPro.INSPECT_INTERVAL_UNDEFINED, true, false, true, false, false, false, listener, ApplicationListener.MODE_CURRENT2ROOT,
 								ApplicationListener.TYPE_MODERN);
 						mappings.put(tmp.getVirtualLowerCase(), tmp);
 					}
