@@ -402,9 +402,9 @@ public final class XMLUtil {
 	 * there is garbage in front of the root element), otherwise it can be a path to a file like in the
 	 * not lenient mode
 	 */
-	public static String toLenientText(PageContext pc, String xml) throws IOException, ExpressionException {
-		if (xml.indexOf('<') != -1 || !isPath(xml)) return xml;
-		return IOUtil.toString(toInputSource(pc, xml).getCharacterStream());
+	public static String toLenientText(PageContext pc, String xml, boolean canBePath) throws IOException, ExpressionException {
+		if (!canBePath || xml.indexOf('<') != -1 || !isPath(xml)) return xml;
+		return IOUtil.toString(toInputSource(pc, xml, true).getCharacterStream());
 	}
 
 	private static Document parseStrict(PageContext pc, InputSource xml, InputSource validator, Struct xmlFeatures, EntityResolver entRes) throws SAXException, IOException {
@@ -1711,7 +1711,7 @@ public final class XMLUtil {
 	}
 
 	public static InputSource toInputSource(PageContext pc, String xml) throws IOException, ExpressionException {
-		return toInputSource(pc, xml, true);
+		return toInputSource(pc, xml, false);
 	}
 
 	public static InputSource toInputSource(PageContext pc, String xml, boolean canBePath) throws IOException, ExpressionException {

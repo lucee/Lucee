@@ -55,14 +55,14 @@ public final class XmlParse extends BIF implements Function {
 		try {
 			if (lenient) {
 				// LDEV-4781: strict namespace aware parse first, repair only if that fails
-				return XMLCaster.toXMLStruct(XMLUtil.parseLenient(pc, XMLUtil.toLenientText(pc, StringUtil.trim(strXML, true, true, "")), Decision.isStruct(strValidator) ? Caster.toStruct(strValidator) : null),
+				return XMLCaster.toXMLStruct(XMLUtil.parseLenient(pc, XMLUtil.toLenientText(pc, StringUtil.trim(strXML, true, true, ""), true), Decision.isStruct(strValidator) ? Caster.toStruct(strValidator) : null),
 						caseSensitive);
 			}
-			InputSource xml = XMLUtil.toInputSource(pc, StringUtil.trim(strXML, true, true, ""));
+			InputSource xml = XMLUtil.toInputSource(pc, StringUtil.trim(strXML, true, true, ""), true);
 			if (Decision.isStruct(strValidator)) {
 				return XMLCaster.toXMLStruct(XMLUtil.parse(pc, xml, Caster.toStruct(strValidator), null, lenient), caseSensitive);
 			}
-			InputSource validator = StringUtil.isEmpty(Caster.toString(strValidator)) ? null : XMLUtil.toInputSource(pc, Caster.toString(strValidator).trim());
+			InputSource validator = StringUtil.isEmpty(Caster.toString(strValidator)) ? null : XMLUtil.toInputSource(pc, Caster.toString(strValidator).trim(), true);
 			return XMLCaster.toXMLStruct(XMLUtil.parse(pc, xml, validator, lenient), caseSensitive);
 		}
 		catch (Exception e) {
