@@ -21,7 +21,6 @@
  */
 package lucee.runtime.functions.system;
 
-import java.io.IOException;
 
 import lucee.commons.io.SystemUtil;
 import lucee.commons.io.res.Resource;
@@ -49,6 +48,10 @@ public final class ExpandPath implements Function {
 	public static String call(PageContext pc, String relPath) throws PageException {
 		ConfigWeb config = pc.getConfig();
 		relPath = prettifyPath(pc, relPath);
+
+		// a path with a resource scheme is computed from the string, the resource is not resolved
+		String scheme = ResourceUtil.getSchemeFromPath(config, relPath);
+		if (scheme != null) return ResourceUtil.normalizeSchemePath(scheme, relPath);
 
 		String contextPath = pc.getHttpServletRequest().getContextPath();
 		if (!StringUtil.isEmpty(contextPath) && relPath.startsWith(contextPath + "/")) {
@@ -134,7 +137,8 @@ public final class ExpandPath implements Function {
 			path = res.getCanonicalPath();
 			pathChar = ResourceUtil.FILE_SEPERATOR;
 		}
-		catch (IOException e) {
+		catch (Exception e) {
+			// for example InvalidPathException for a wildcard like "*.*" on Windows
 			path = res.getAbsolutePath();
 		}
 		boolean pathEndsWithSep = StringUtil.endsWith(path, pathChar);
