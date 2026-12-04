@@ -44,6 +44,10 @@ public final class GetCanonicalPath extends BIF {
 	private static String _call(PageContext pc, String path) {
 		// we only add a slash if there was already one (for FuseBox), otherwise we cannot know for sure it
 		// is a directory (when path not exists ....)
+		// a path with a resource scheme is computed from the string, the resource is not resolved
+		String scheme = ResourceUtil.getSchemeFromPath(pc.getConfig(), path);
+		if (scheme != null) return ResourceUtil.normalizeSchemePath(scheme, path);
+
 		boolean addEndSep = StringUtil.endsWith(path, '/', '\\');
 		Resource res = ResourceUtil.toResourceNotExisting(pc, path);
 		if (!addEndSep && res.isDirectory()) addEndSep = true;
