@@ -4,9 +4,12 @@ import java.util.List;
 
 import lucee.commons.io.log.Log;
 import lucee.commons.io.log.LogUtil;
+import lucee.runtime.Component;
 import lucee.runtime.PageContext;
 import lucee.runtime.ai.AISession;
+import lucee.runtime.ai.AIInquiryOptions;
 import lucee.runtime.ai.AISessionMultipart;
+import lucee.runtime.ai.AISessionSupport;
 import lucee.runtime.ai.AIUtil;
 import lucee.runtime.ai.ComplexAnswer;
 import lucee.runtime.ai.Part;
@@ -19,6 +22,7 @@ import lucee.runtime.exp.PageException;
 import lucee.runtime.ext.function.BIF;
 import lucee.runtime.op.Caster;
 import lucee.runtime.op.Decision;
+import lucee.runtime.type.Struct;
 import lucee.runtime.type.UDF;
 
 /**
@@ -38,12 +42,37 @@ public final class InquiryAISession extends BIF {
 		}
 		AISession ais = (AISession) oSession;
 
-		// listener
-		UDF listener = args.length > 2 ? Caster.toFunction(args[2]) : null;
+		// 3rd argument, a listener or a struct with the listener and the options of this call (LDEV-7087)
+		UDF listener = null;
+		AIInquiryOptions options = null;
+		if (args.length > 2) {
+			Object o = args[2];
+			if (!(o instanceof UDF) && o instanceof Struct && !(o instanceof Component)) {
+				options = AIInquiryOptions.toOptions(pc, (Struct) o);
+				listener = options.getListener();
+			}
+			else listener = Caster.toFunction(o);
+		}
 
+		if (options != null && options.hasRequestOptions()) {
+			if (!(ais instanceof AISessionSupport)) {
+				throw new FunctionException(pc, "InquiryAISession", 3, "options", "the AI session of type [" + ais.getClass().getName()
+						+ "] does not support the options model, temperature and maxTokens, only a listener can be passed");
+			}
+			((AISessionSupport) ais).setCallOptions(options);
+			try {
+				return inquire(pc, ais, args[1], listener);
+			}
+			finally {
+				((AISessionSupport) ais).setCallOptions(null);
+			}
+		}
+		return inquire(pc, ais, args[1], listener);
+	}
+
+	private Object inquire(PageContext pc, AISession ais, Object oQuestion, UDF listener) throws PageException {
 		Response rsp = null;
 
-		Object oQuestion = args[1];
 		// simple string question
 		if (Decision.isString(oQuestion)) {
 			String question = Caster.toString(oQuestion);
