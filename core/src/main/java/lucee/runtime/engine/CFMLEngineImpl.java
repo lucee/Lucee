@@ -2027,7 +2027,7 @@ public final class CFMLEngineImpl implements CFMLEngine {
 			String id = CreateUniqueId.invoke();
 			final String requestURI = (inWebRoot ? "" : ("/" + (isWeb ? "lucee" : "lucee-server"))) + "/" + context + "."
 					+ (lucee.runtime.config.Constants.getCFMLComponentExtension());
-			PageSource ps = config.getPageSourceExisting(null, null, requestURI, true, true, true, false);
+			PageSource ps = config.getPageSourceExisting(null, null, requestURI, false, true, true, false);
 			if (ps == null) return;
 
 			// PageContext oldPC = ThreadLocalPageContext.get();

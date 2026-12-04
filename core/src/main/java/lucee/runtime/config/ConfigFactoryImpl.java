@@ -1339,6 +1339,10 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 							if (StringUtil.isEmpty(strListMode, true)) strListMode = "curr2root";
 							toplevel = true;
 						}
+						if ("/lucee-server/".equalsIgnoreCase(virtual) || "/lucee-server".equalsIgnoreCase(virtual) || "/lucee-server-context/".equalsIgnoreCase(virtual)
+								|| "/lucee-server-context".equalsIgnoreCase(virtual)) {
+							toplevel = false;
+						}
 
 						int listenerMode = ConfigUtil.toListenerMode(strListMode, -1);
 						int listenerType = ConfigUtil.toListenerType(strListType, -1);
@@ -1394,7 +1398,7 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 					listener.setMode(ApplicationListener.MODE_CURRENT2ROOT);
 
 					tmp = new MappingImpl(config, "/lucee-server", "{lucee-server}/context/", null, ConfigPro.INSPECT_AUTO, ConfigPro.INSPECT_INTERVAL_UNDEFINED,
-							ConfigPro.INSPECT_INTERVAL_UNDEFINED, true, false, true, true, false, false, listener, ApplicationListener.MODE_CURRENT2ROOT,
+							ConfigPro.INSPECT_INTERVAL_UNDEFINED, true, false, true, false, false, false, listener, ApplicationListener.MODE_CURRENT2ROOT,
 							ApplicationListener.TYPE_MODERN);
 					mappings.put(tmp.getVirtualLowerCase(), tmp);
 				}
