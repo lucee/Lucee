@@ -48,7 +48,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="mappings" {
 		var cfg = toConfigProxy( toMappingArray( arguments.mappings ) );
 		return variables.configUtil.getPageSourceExisting(
 			nullValue(), cfg, nullValue(), "/lucee-server/" & variables.templateName,
-			true,  // onlyTopLevel
+			false, // onlyTopLevel (OnStart looks up Server.cfc with onlyTopLevel false)
 			true,  // useSpecialMappings
 			true,  // useDefaultMapping
 			false  // onlyPhysicalExisting

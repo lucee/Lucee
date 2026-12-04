@@ -1821,7 +1821,7 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 			mappingName = "/mapping-tag" + (isDefault ? "" : index) + "";
 
 			m = new MappingImpl(this, mappingName, path.isValidDirectory() ? path.res.getAbsolutePath() : path.str, null, ConfigPro.INSPECT_AUTO, 60000, 1000, true, true, true,
-					true, false, true, null, -1, -1);
+					false, false, true, null, -1, -1);
 			if (isDefault) defaultTagMapping = m;
 			tagMappings.put(mappingName, m);
 
@@ -1905,7 +1905,7 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 			isDefault = index == 0;
 			mappingName = "/mapping-function" + (isDefault ? "" : index) + "";
 			MappingImpl mapping = new MappingImpl(this, mappingName, (path.isValidDirectory() ? path.res.getAbsolutePath() : path.str), null, ConfigPro.INSPECT_AUTO, 60000, 1000,
-					true, true, true, true, false, true, null, -1, -1);
+					true, true, true, false, false, true, null, -1, -1);
 			if (isDefault) defaultFunctionMapping = mapping;
 			this.functionMappings.put(mappingName, mapping);
 
@@ -4482,7 +4482,7 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 			Resource physical = getConfigDir().getRealResource("jsr223");
 			if (!physical.exists()) physical.mkdirs();
 
-			this.scriptMapping = new MappingImpl(this, "/mapping-script/", physical.getAbsolutePath(), null, ConfigPro.INSPECT_AUTO, 60000, 1000, true, true, true, true, false,
+			this.scriptMapping = new MappingImpl(this, "/mapping-script/", physical.getAbsolutePath(), null, ConfigPro.INSPECT_AUTO, 60000, 1000, true, true, true, false, false,
 					true, null, -1, -1);
 		}
 		return scriptMapping;
