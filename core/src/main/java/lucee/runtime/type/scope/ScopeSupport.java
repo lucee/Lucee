@@ -173,35 +173,40 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 	 */
 	protected void fillDecoded(URLItem[] raw, String encoding, boolean scriptProteced, boolean sameAsArray, boolean formUrlAsStruct) throws UnsupportedEncodingException {
 		clear();
-		String name, value;
-		// Object curr;
-		for (int i = 0; i < raw.length; i++) {
-			name = raw[i].getName();
-			value = raw[i].getValue();
-			if (raw[i].isUrlEncoded()) {
-				try {
-					name = URLDecoder.decode(name, encoding, true);
-					value = URLDecoder.decode(value, encoding, true);
-				}
-				catch (ApplicationException ae) {
-					// invalid encoding comes from the client (e.g. bots), the value is kept as is and the request goes on
-					LogUtil.log(Log.LEVEL_DEBUG, "encoding", ae);
-				}
-			}
-
-			if (formUrlAsStruct && name.indexOf('.') != -1) {
-
-				StringList list = ListUtil.listToStringListRemoveEmpty(name, '.');
-				if (list.size() > 0) {
-					Struct parent = this;
-					while (list.hasNextNext()) {
-						parent = _fill(parent, list.next(), createRequestStruct(), false, scriptProteced, sameAsArray);
+		try {
+			String name, value;
+			// Object curr;
+			for (int i = 0; i < raw.length; i++) {
+				name = raw[i].getName();
+				value = raw[i].getValue();
+				if (raw[i].isUrlEncoded()) {
+					try {
+						name = URLDecoder.decode(name, encoding, true);
+						value = URLDecoder.decode(value, encoding, true);
 					}
-					_fill(parent, list.next(), value, true, scriptProteced, sameAsArray);
+					catch (ApplicationException ae) {
+						// invalid encoding comes from the client (e.g. bots), the value is kept as is and the request goes on
+						LogUtil.log(Log.LEVEL_DEBUG, "encoding", ae);
+					}
 				}
+
+				if (formUrlAsStruct && name.indexOf('.') != -1) {
+
+					StringList list = ListUtil.listToStringListRemoveEmpty(name, '.');
+					if (list.size() > 0) {
+						Struct parent = this;
+						while (list.hasNextNext()) {
+							parent = _fill(parent, list.next(), createRequestStruct(), false, scriptProteced, sameAsArray);
+						}
+						_fill(parent, list.next(), value, true, scriptProteced, sameAsArray);
+					}
+				}
+				// else
+				_fill(this, name, value, true, scriptProteced, sameAsArray);
 			}
-			// else
-			_fill(this, name, value, true, scriptProteced, sameAsArray);
+		}
+		finally {
+			freezeJoinedValues(this);
 		}
 	}
 
@@ -254,10 +259,10 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 			if (isLast) parent.setEL(key, value);
 			else return (Struct) curr;
 		}
-		else if (curr instanceof String) {
+		else if (curr instanceof CharSequence) { // String or StringBuilder used while joining repeats
 			if (isArrayDef) {
 				Array arr = new ArrayImpl();
-				arr.appendEL(curr);
+				arr.appendEL(curr.toString());
 				arr.appendEL(value);
 				parent.setEL(key, arr);
 			}
@@ -267,18 +272,27 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 			else {
 				if (sameAsArray) {
 					Array arr = new ArrayImpl();
-					arr.appendEL(curr);
+					arr.appendEL(curr.toString());
 					arr.appendEL(value);
 					parent.setEL(key, arr);
 				}
 				else {
-					String c = Caster.toString(curr, "");
 					String v = Caster.toString(value, "");
-					if (StringUtil.isEmpty(c)) {
-						parent.setEL(key, v);
+					if (curr instanceof StringBuilder) {
+						if (!StringUtil.isEmpty(v)) {
+							((StringBuilder) curr).append(',').append(v);
+						}
 					}
-					else if (!StringUtil.isEmpty(v)) {
-						parent.setEL(key, c + ',' + v);
+					else {
+						String c = curr.toString();
+						if (StringUtil.isEmpty(c)) {
+							parent.setEL(key, v);
+						}
+						else if (!StringUtil.isEmpty(v)) {
+							StringBuilder sb = new StringBuilder(c.length() + 1 + v.length());
+							sb.append(c).append(',').append(v);
+							parent.setEL(key, sb);
+						}
 					}
 				}
 			}
@@ -288,6 +302,24 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 		}
 		return null;
 	}
+
+	/**
+	 * Repeated form/URL values are collected in a StringBuilder during _fill() so the join is linear.
+	 * Replace those builders with the final comma-separated strings before the scope is visible.
+	 */
+	private void freezeJoinedValues(Struct s) {
+		Collection.Key[] keys = s.keys();
+		for (int i = 0; i < keys.length; i++) {
+			Object v = s.get(keys[i], null);
+			if (v instanceof StringBuilder) {
+				s.setEL(keys[i], v.toString());
+			}
+			else if (v instanceof Struct) {
+				freezeJoinedValues((Struct) v);
+			}
+		}
+	}
+
 
 	/*
 	 * private String decode(Object value,String encoding) throws UnsupportedEncodingException { return
