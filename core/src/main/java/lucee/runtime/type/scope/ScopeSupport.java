@@ -195,7 +195,7 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 				if (list.size() > 0) {
 					Struct parent = this;
 					while (list.hasNextNext()) {
-						parent = _fill(parent, list.next(), new CastableStruct(Struct.TYPE_LINKED), false, scriptProteced, sameAsArray);
+						parent = _fill(parent, list.next(), createRequestStruct(), false, scriptProteced, sameAsArray);
 					}
 					_fill(parent, list.next(), value, true, scriptProteced, sameAsArray);
 				}
@@ -203,6 +203,14 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 			// else
 			_fill(this, name, value, true, scriptProteced, sameAsArray);
 		}
+	}
+
+	/**
+	 * creates the struct used for a field name that contains dots (e.g. "user.name"), the URL and Form
+	 * scope return a struct that tracks the origin of the data
+	 */
+	protected CastableStruct createRequestStruct() {
+		return new CastableStruct(Struct.TYPE_LINKED);
 	}
 
 	private Struct _fill(final Struct parent, String name, Object value, boolean isLast, boolean scriptProteced, boolean sameAsArray) {

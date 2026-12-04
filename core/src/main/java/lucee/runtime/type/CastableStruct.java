@@ -34,7 +34,7 @@ import lucee.runtime.op.OpUtil;
 import lucee.runtime.op.date.DateCaster;
 import lucee.runtime.type.dt.DateTime;
 
-public final class CastableStruct extends StructImpl {
+public class CastableStruct extends StructImpl {
 
 	private Object value;
 
