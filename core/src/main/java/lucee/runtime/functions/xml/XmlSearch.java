@@ -61,6 +61,9 @@ public final class XmlSearch implements Function {
 	private static List<String> operators = new ArrayList<String>();
 
 	private static Map<String, SoftReference<Tmp>> exprs = new ConcurrentHashMap<String, SoftReference<Tmp>>(10, 0.75f);
+	// namespace prefixes an expression resolves at compile time (determined by the expression text only)
+	private static Map<String, String[]> exprPrefixes = new ConcurrentHashMap<String, String[]>(10, 0.75f);
+	private static final String[] NO_PREFIXES = new String[0];
 
 	private static class Tmp {
 		private XPathExpression expr;
@@ -93,15 +96,23 @@ public final class XmlSearch implements Function {
 			try {
 				if (factory == null) factory = XPathFactory.newInstance();
 				Document doc = XMLUtil.getDocument(node);
-				SoftReference<Tmp> t = exprs.get(strExpr);
+				// prefixes are resolved when the expression is compiled, so the cache key has to contain
+				// the prefix->uri bindings of the current document, not only the expression text
+				String[] prefixes = exprPrefixes.get(strExpr);
+				String key = prefixes == null ? null : createKey(strExpr, prefixes, doc);
+				SoftReference<Tmp> t = key == null ? null : exprs.get(key);
 				tmp = t == null ? null : t.get();
 				if (tmp == null) {
 					tmp = new Tmp();
 					XPath path = factory.newXPath();
 					path.setNamespaceContext(tmp.unr = new UniversalNamespaceResolver(doc));
 					tmp.expr = path.compile(strExpr);
+					prefixes = tmp.unr.getResolvedPrefixes();
+					key = createKey(strExpr, prefixes, doc);
 					if (exprs.size() > 100) exprs.clear();
-					exprs.put(strExpr, new SoftReference<XmlSearch.Tmp>(tmp));
+					if (exprPrefixes.size() > 100) exprPrefixes.clear();
+					exprPrefixes.put(strExpr, prefixes);
+					exprs.put(key, new SoftReference<XmlSearch.Tmp>(tmp));
 				}
 				else {
 					tmp.unr.setDocument(doc);
@@ -141,6 +152,17 @@ public final class XmlSearch implements Function {
 		}
 	}
 
+	private static String createKey(String strExpr, String[] prefixes, Document doc) {
+		if (prefixes.length == 0) return strExpr;
+		StringBuilder sb = new StringBuilder(strExpr);
+		String uri;
+		for (String prefix: prefixes) {
+			uri = UniversalNamespaceResolver.lookup(doc, prefix);
+			sb.append('\u0000').append(uri == null ? "\u0001" : uri);
+		}
+		return sb.toString();
+	}
+
 	private static Array nodelist(NodeList list, boolean caseSensitive) throws PageException {
 		// NodeList list = rs.nodelist();
 		int len = list.getLength();
@@ -155,6 +177,7 @@ public final class XmlSearch implements Function {
 	private static class UniversalNamespaceResolver implements NamespaceContext {
 		// the delegate
 		private Document sourceDocument;
+		private List<String> resolvedPrefixes = new ArrayList<String>();
 
 		/**
 		 * This constructor stores the source document to search the namespaces in it.
@@ -177,12 +200,26 @@ public final class XmlSearch implements Function {
 		 */
 		@Override
 		public String getNamespaceURI(String prefix) {
+			if (resolvedPrefixes != null && !resolvedPrefixes.contains(prefix)) resolvedPrefixes.add(prefix);
+			return lookup(sourceDocument, prefix);
+		}
+
+		static String lookup(Document doc, String prefix) {
+			if (doc == null) return null;
 			if (prefix.equals(XMLConstants.DEFAULT_NS_PREFIX)) {
-				return sourceDocument.lookupNamespaceURI(null);
+				return doc.lookupNamespaceURI(null);
 			}
-			else {
-				return sourceDocument.lookupNamespaceURI(prefix);
-			}
+			return doc.lookupNamespaceURI(prefix);
+		}
+
+		/**
+		 * returns the prefixes looked up so far (during compilation) and stops recording
+		 */
+		public String[] getResolvedPrefixes() {
+			List<String> list = resolvedPrefixes;
+			resolvedPrefixes = null;
+			if (list == null || list.isEmpty()) return NO_PREFIXES;
+			return list.toArray(new String[list.size()]);
 		}
 
 		/**
