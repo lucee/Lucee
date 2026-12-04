@@ -39,6 +39,7 @@ public abstract class AISessionSupport implements AISessionMultipart {
 	private boolean warningLogged;
 
 	private volatile AISessionListener listener;
+	private final ThreadLocal<AIInquiryOptions> callOptions = new ThreadLocal<>();
 
 	public AISessionSupport(AIEngine engine, Conversation[] history, int limit, double temp, int connectTimeout, int socketTimeout) {
 		this.engine = engine;
@@ -134,6 +135,54 @@ public abstract class AISessionSupport implements AISessionMultipart {
 
 	public final AISessionListener getListener() {
 		return listener;
+	}
+
+	/**
+	 * sets the options of the inquiry running in the current thread (LDEV-7087), they apply to that call only and have to be removed
+	 * with null when the call is done
+	 */
+	public final void setCallOptions(AIInquiryOptions options) {
+		if (options == null) callOptions.remove();
+		else callOptions.set(options);
+	}
+
+	/**
+	 * the model of the current call, the per-call model if there is one, otherwise the given model of the connection
+	 */
+	protected final String getCallModel(String connectionModel) {
+		AIInquiryOptions o = callOptions.get();
+		return o != null && o.getModel() != null ? o.getModel() : connectionModel;
+	}
+
+	/**
+	 * the temperature of the current call, the per-call temperature if there is one, otherwise the one of the session
+	 */
+	protected final Double getCallTemperature() {
+		AIInquiryOptions o = callOptions.get();
+		return o != null && o.getTemperature() != null ? o.getTemperature() : getTemperature();
+	}
+
+	/**
+	 * the maximum number of tokens of the answer for the current call. A per-call value is limited by maxTokensPerRequest of the
+	 * connection, without a per-call value the default is used, also limited by maxTokensPerRequest. 0 means nothing has to be sent.
+	 * 
+	 * @param defaultValue what the provider needs when nothing is set, 0 if the provider does not need a value
+	 */
+	protected final long getCallMaxTokens(long defaultValue) {
+		long limit = AITokenLimits.get(getEngine()).getMaxTokensPerRequest();
+		AIInquiryOptions o = callOptions.get();
+		long call = o != null ? o.getMaxTokens() : 0L;
+		if (call > 0L) return limit > 0L ? Math.min(call, limit) : call;
+		if (limit > 0L) return defaultValue > 0L ? Math.min(limit, defaultValue) : limit;
+		return defaultValue;
+	}
+
+	/**
+	 * true if the current call has a per-call maximum number of tokens for the answer
+	 */
+	protected final boolean hasCallMaxTokens() {
+		AIInquiryOptions o = callOptions.get();
+		return o != null && o.getMaxTokens() > 0L;
 	}
 
 	protected final Struct beforePromptSent(String provider, String model, boolean stream, Struct request) {

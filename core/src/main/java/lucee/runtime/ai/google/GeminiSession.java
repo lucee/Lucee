@@ -21,7 +21,6 @@ import lucee.commons.net.http.HTTPResponse;
 import lucee.runtime.ai.AIListenerCancelException;
 import lucee.runtime.ai.AIResponseListener;
 import lucee.runtime.ai.AISessionSupport;
-import lucee.runtime.ai.AITokenLimits;
 import lucee.runtime.ai.AIUtil;
 import lucee.runtime.ai.Conversation;
 import lucee.runtime.ai.ConversationImpl;
@@ -58,14 +57,14 @@ public final class GeminiSession extends AISessionSupport {
 		checkTokenLimits();
 		long start = System.nanoTime();
 		try {
-			Struct root = beforePromptSent(PROVIDER, geminiEngine.getModel(), listener != null, buildRequestRoot(message, null));
+			Struct root = beforePromptSent(PROVIDER, model(), listener != null, buildRequestRoot(message, null));
 			return executeRequest(root, message, null, listener, start);
 		}
 		catch (AIListenerCancelException e) {
 			throw e.getPageException();
 		}
 		catch (Exception e) {
-			AIUtil.addFailedInquiry(this, PROVIDER, geminiEngine.getModel(), start, listener != null, e);
+			AIUtil.addFailedInquiry(this, PROVIDER, model(), start, listener != null, e);
 			throw Caster.toPageException(e);
 		}
 	}
@@ -75,16 +74,20 @@ public final class GeminiSession extends AISessionSupport {
 		checkTokenLimits();
 		long start = System.nanoTime();
 		try {
-			Struct root = beforePromptSent(PROVIDER, geminiEngine.getModel(), listener != null, buildRequestRoot(null, parts));
+			Struct root = beforePromptSent(PROVIDER, model(), listener != null, buildRequestRoot(null, parts));
 			return executeRequest(root, null, parts, listener, start);
 		}
 		catch (AIListenerCancelException e) {
 			throw e.getPageException();
 		}
 		catch (Exception e) {
-			AIUtil.addFailedInquiry(this, PROVIDER, geminiEngine.getModel(), start, listener != null, e);
+			AIUtil.addFailedInquiry(this, PROVIDER, model(), start, listener != null, e);
 			throw Caster.toPageException(e);
 		}
+	}
+
+	private String model() {
+		return getCallModel(geminiEngine.getModel());
 	}
 
 	private Struct buildRequestRoot(String message, List<Part> parts) throws PageException {
@@ -99,15 +102,15 @@ public final class GeminiSession extends AISessionSupport {
 		}
 
 		// Add temperature
-		Double temperature = getTemperature();
+		Double temperature = getCallTemperature();
 		if (temperature != null) {
 			if (generationConfig == null) generationConfig = new StructImpl();
 			generationConfig.set(KeyConstants._temperature, temperature);
 		}
 
-		// maxTokensPerRequest also limits the answer, LDEV-6528
-		long maxPerRequest = AITokenLimits.get(geminiEngine).getMaxTokensPerRequest();
-		if (maxPerRequest > 0L && (generationConfig == null || !generationConfig.containsKey("maxOutputTokens"))) {
+		// the per-call maxTokens (LDEV-7087) and maxTokensPerRequest (LDEV-6528) also limit the answer
+		long maxPerRequest = getCallMaxTokens(0L);
+		if (maxPerRequest > 0L && (hasCallMaxTokens() || generationConfig == null || !generationConfig.containsKey("maxOutputTokens"))) {
 			if (generationConfig == null) generationConfig = new StructImpl();
 			generationConfig.set("maxOutputTokens", maxPerRequest);
 		}
@@ -153,7 +156,7 @@ public final class GeminiSession extends AISessionSupport {
 	}
 
 	private Response executeRequest(Struct root, String messageText, List<Part> parts, AIResponseListener listener, long start) throws Exception {
-		URL url = geminiEngine.toURL(geminiEngine.baseURL, GeminiEngine.CHAT, listener != null ? GeminiEngine.TYPE_STREAM : GeminiEngine.TYPE_REG);
+		URL url = geminiEngine.toURL(geminiEngine.baseURL, GeminiEngine.CHAT, listener != null ? GeminiEngine.TYPE_STREAM : GeminiEngine.TYPE_REG, model());
 		HTTPRequest post = AISessionSupport.newRequest(HTTPRequest.POST, url);
 		post.setHeader("Content-Type", AIUtil.createJsonContentType(geminiEngine.charset));
 
@@ -207,14 +210,14 @@ public final class GeminiSession extends AISessionSupport {
 						if (!line.startsWith("data: ")) continue;
 						line = line.substring(6);
 						LogUtil.logx(null, Log.LEVEL_DEBUG, "ai", "response chunk recieved send by [" + geminiEngine.getLabel() + "]: " + line, "ai", "application");
-						prev = chunkReceived(PROVIDER, geminiEngine.getModel(), ++chunks, Caster.toStruct(interpreter.interpret(null, line)));
+						prev = chunkReceived(PROVIDER, model(), ++chunks, Caster.toStruct(interpreter.interpret(null, line)));
 					}
 					if (prev != null && !r.isCancelled()) {
 						r.addPart(prev, index, true);
 					}
 				}
 
-				AIUtil.addConversation(this, getHistoryAsList(), new ConversationImpl(RequestSupport.getInstance(messageText, parts), r), PROVIDER, geminiEngine.getModel(), start, true);
+				AIUtil.addConversation(this, getHistoryAsList(), new ConversationImpl(RequestSupport.getInstance(messageText, parts), r), PROVIDER, model(), start, true);
 				return r;
 			}
 			else if ("application/json".equals(t)) {
@@ -229,10 +232,10 @@ public final class GeminiSession extends AISessionSupport {
 							Caster.toString(err.get(KeyConstants._code, null), null), AIUtil.getStatusCode(response));
 				}
 
-				raw = responseReceived(PROVIDER, geminiEngine.getModel(), raw);
+				raw = responseReceived(PROVIDER, model(), raw);
 
 				GeminiResponse r = new GeminiResponse(raw, cs);
-				AIUtil.addConversation(this, getHistoryAsList(), new ConversationImpl(RequestSupport.getInstance(messageText, parts), r), PROVIDER, geminiEngine.getModel(), start, false);
+				AIUtil.addConversation(this, getHistoryAsList(), new ConversationImpl(RequestSupport.getInstance(messageText, parts), r), PROVIDER, model(), start, false);
 				return r;
 			}
 			else {
