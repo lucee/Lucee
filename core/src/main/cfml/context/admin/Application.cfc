@@ -30,7 +30,7 @@ this.localmode=false;
 this.web.charset="utf-8";
 this.sessionCookie.httpOnly = true; // prevent access to session cookies from javascript
 this.sessionCookie.sameSite = "strict";
-this.sessionCookie.path = getAppFolderPath();  // the admin is always in a folder nested two directories deep
+this.sessionCookie.path = getContextFolderPath();  // the admin is always in a folder nested two directories deep, the session cookie covers the parent folder so the docs next to the admin can see the admin login
 this.tag.cookie.sameSite = "strict";
 this.tag.cookie.path = getAppFolderPath();
 this.tag.cookie.httpOnly = true; // prevent access to session cookies from javascript
@@ -85,6 +85,11 @@ public function onApplicationStart(){
 		cfheader(statuscode="404" statustext="Invalid access");
 		abort;
 	}
+}
+
+private function getContextFolderPath() cachedwithin="request"{
+	var folder = listToArray( cgi.SCRIPT_NAME , "/" );
+	return "/#folder[1]#/";
 }
 
 private function getAppFolderPath() cachedwithin="request"{
