@@ -34,6 +34,31 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="zip" {
 				expect(tempHasFile(unused)).toBeFalse("an entry that was not read should not be copied to the temp directory");
 			});
 
+			it(title="reading entries streams them and does not copy them to the temp directory", body=function() {
+				var a = uniqueName() & "-a.txt";
+				var big = uniqueName() & "-big.txt";
+				var bigContent = repeatString("0123456789abcdef", 1024 * 128); // 2 MB
+				var zip = createArchive("stream", { "#a#": "content-a", "dir/#big#": bigContent });
+				expect(fileRead("zip://" & zip & "!/" & a)).toBe("content-a");
+				expect(hash(fileRead("zip://" & zip & "!/dir/" & big))).toBe(hash(bigContent));
+				expect(fileInfo("zip://" & zip & "!/dir/" & big).size).toBe(len(bigContent));
+				// repeated reads of the same entry
+				for (var i = 1; i <= 20; i++) {
+					expect(fileRead("zip://" & zip & "!/" & a)).toBe("content-a");
+				}
+				expect(tempHasFile(a)).toBeFalse("a read entry should not be copied to the temp directory");
+				expect(tempHasFile(big)).toBeFalse("a read entry should not be copied to the temp directory");
+			});
+
+			it(title="entries can still be read after the archive was written to", body=function() {
+				var zip = createArchive("readafterwrite", { "a.txt": "A", "b.txt": "B" });
+				expect(fileRead("zip://" & zip & "!/a.txt")).toBe("A");
+				fileWrite("zip://" & zip & "!/c.txt", "C");
+				expect(fileRead("zip://" & zip & "!/c.txt")).toBe("C");
+				expect(fileRead("zip://" & zip & "!/a.txt")).toBe("A");
+				expect(fileRead("zip://" & zip & "!/b.txt")).toBe("B");
+			});
+
 			it(title="a missing archive is not created when it is only looked up", body=function() {
 				var missing = variables.dir & "/missing-" & uniqueName() & ".zip";
 				expect(fileExists(missing)).toBeFalse();
