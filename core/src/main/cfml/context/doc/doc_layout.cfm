@@ -71,9 +71,11 @@
 										<i class="icon icon-add menu-collapse-toggle-default"></i>
 									</span>
 									<ul class="menu-collapse collapse" id="reference">
-										<cfloop array="#request.componentDetails.cfcs#" index="currComp">
-											<li><a href="components.cfm?item=#currComp#" title="#currComp#">#currComp#</a></li>
-										</cfloop>
+										<cfif structKeyExists( request, "componentDetails" )>
+											<cfloop array="#request.componentDetails.cfcs#" index="currComp">
+												<li><a href="components.cfm?item=#currComp#" title="#currComp#">#currComp#</a></li>
+											</cfloop>
+										</cfif>
 									</ul>
 								</li>
 							</ul>
