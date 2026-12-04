@@ -82,6 +82,10 @@ public class MappingFactory implements PropFactory<Mapping> {
 				if (StringUtil.isEmpty(strListMode, true)) strListMode = "curr2root";
 				toplevel = true;
 			}
+			if ("/lucee-server/".equalsIgnoreCase(virtual) || "/lucee-server".equalsIgnoreCase(virtual) || "/lucee-server-context/".equalsIgnoreCase(virtual)
+					|| "/lucee-server-context".equalsIgnoreCase(virtual)) {
+				toplevel = false;
+			}
 		}
 		else if (TYPE_COMPONENT == type) {
 			if ("{lucee-web}/components/".equals(physical) || "{lucee-server}/components/".equals(physical)) return null;

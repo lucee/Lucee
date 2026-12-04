@@ -2900,7 +2900,9 @@ public final class PageContextImpl extends PageContext {
 		}
 
 		// convert realpath to a PageSource
-		if (realPath.startsWith("/mapping-")) {
+		// onlyTopLevel is true for incoming HTTP requests; /mapping-tag and /mapping-customtag
+		// stay available for internal includes (onlyTopLevel false)
+		if (!onlyTopLevel && realPath.startsWith("/mapping-")) {
 			base = null;
 			int index = realPath.indexOf('/', 9);
 			if (index > -1) {
