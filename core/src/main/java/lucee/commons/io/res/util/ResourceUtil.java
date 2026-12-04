@@ -57,6 +57,7 @@ import lucee.runtime.PageContextImpl;
 import lucee.runtime.PageSource;
 import lucee.runtime.PageSourceImpl;
 import lucee.runtime.config.Config;
+import lucee.runtime.config.ConfigPro;
 import lucee.runtime.config.ConfigServer;
 import lucee.runtime.config.ConfigServerPro;
 import lucee.runtime.config.ConfigUtil;
@@ -732,6 +733,83 @@ public final class ResourceUtil {
 	public static String removeScheme(String scheme, String path) {
 		if (path.indexOf("://") == scheme.length() && StringUtil.startsWithIgnoreCase(path, scheme)) path = path.substring(3 + scheme.length());
 		return path;
+	}
+
+	/**
+	 * returns the scheme (lower case) when the path starts with a registered resource scheme other
+	 * than "file" (for example "s3://", "http://", "zip://", "ram://"), otherwise null. Only the string
+	 * is inspected, no resource provider is loaded.
+	 */
+	public static String getSchemeFromPath(Config config, String path) {
+		if (path == null) return null;
+		int index = path.indexOf("://");
+		if (index < 2) return null;
+		String scheme = path.substring(0, index).trim();
+		if (!ResourcesImpl.onlyAlphaNumeric(scheme)) return null;
+		scheme = scheme.toLowerCase();
+		if ("file".equals(scheme)) return null;
+		if (!(config instanceof ConfigPro) || !((ConfigPro) config).hasResourceProvider(scheme)) return null;
+		return scheme;
+	}
+
+	/**
+	 * normalizes a path that starts with a resource scheme by string handling only: backslashes become
+	 * slashes, doubled slashes are collapsed, "." and ".." segments are resolved and a trailing slash
+	 * is kept. The resource itself is never built.
+	 */
+	public static String normalizeSchemePath(String scheme, String path) {
+		path = path.replace('\\', '/');
+		String sub = path.substring(path.indexOf("://") + 3);
+
+		// keep query string and fragment as they are
+		String suffix = "";
+		int qi = sub.indexOf('?');
+		int hi = sub.indexOf('#');
+		if (hi != -1 && (qi == -1 || hi < qi)) qi = hi;
+		if (qi != -1) {
+			suffix = sub.substring(qi);
+			sub = sub.substring(0, qi);
+		}
+
+		// ram has no host part, its paths always start with a slash
+		boolean leadingSlash = StringUtil.startsWith(sub, '/') || "ram".equals(scheme);
+		boolean trailingSlash = sub.length() > 1 && StringUtil.endsWith(sub, '/');
+		boolean dirEnd = sub.endsWith("/.") || sub.endsWith("/..") || sub.equals(".") || sub.equals("..");
+
+		List<String> segments = new ArrayList<>();
+		int start = 0, len = sub.length();
+		for (int i = 0; i <= len; i++) {
+			if (i == len || sub.charAt(i) == '/') {
+				if (i > start) {
+					String seg = sub.substring(start, i);
+					if ("..".equals(seg)) {
+						if (!segments.isEmpty()) segments.remove(segments.size() - 1);
+					}
+					else if (!".".equals(seg)) segments.add(seg);
+				}
+				start = i + 1;
+			}
+		}
+
+		StringBuilder sb = new StringBuilder(path.length());
+		sb.append(scheme).append("://");
+		if (leadingSlash) sb.append('/');
+		for (int i = 0; i < segments.size(); i++) {
+			if (i > 0) sb.append('/');
+			sb.append(segments.get(i));
+		}
+		if ((trailingSlash || dirEnd) && !segments.isEmpty()) sb.append('/');
+
+		// archive schemes: the archive itself is a local path, use the local separator as the provider does
+		if (IS_WINDOWS && ("zip".equals(scheme) || "tar".equals(scheme) || "tgz".equals(scheme))) {
+			int prefix = scheme.length() + 3;
+			int excl = sb.indexOf("!");
+			String archive = sb.substring(prefix, excl == -1 ? sb.length() : excl);
+			if (archive.indexOf("://") == -1 && archive.indexOf(':') == 1) {
+				sb.replace(prefix, prefix + archive.length(), archive.replace('/', File.separatorChar));
+			}
+		}
+		return sb.append(suffix).toString();
 	}
 
 	/**
