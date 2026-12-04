@@ -47,11 +47,15 @@ import lucee.runtime.op.Caster;
 import lucee.runtime.type.Array;
 import lucee.runtime.type.ArrayImpl;
 import lucee.runtime.type.Collection.Key;
+import lucee.runtime.type.KeyImpl;
 import lucee.runtime.type.Struct;
 import lucee.runtime.type.StructImpl;
 import lucee.runtime.type.util.KeyConstants;
 
 public final class OpenAISession extends AISessionSupport {
+
+	private static final Key MAX_TOKENS = KeyImpl.init("max_tokens");
+	private static final Key MAX_COMPLETION_TOKENS = KeyImpl.init("max_completion_tokens");
 
 	private OpenAIEngine openaiEngine;
 	private String systemMessage;
@@ -97,6 +101,10 @@ public final class OpenAISession extends AISessionSupport {
 		}
 	}
 
+	private String model() {
+		return getCallModel(openaiEngine.getModel());
+	}
+
 	private Struct buildRequest(String message, List<Part> parts, boolean stream) throws PageException {
 		Array messages = new ArrayImpl();
 
@@ -140,14 +148,21 @@ public final class OpenAISession extends AISessionSupport {
 
 		// Build request
 		Struct request = new StructImpl(StructImpl.TYPE_LINKED);
-		request.set(KeyConstants._model, openaiEngine.getModel());
+		request.set(KeyConstants._model, model());
 		request.set(KeyConstants._messages, messages);
 		request.set(KeyConstants._stream, stream);
 
 		// Add temperature if set
-		Double temperature = getTemperature();
+		Double temperature = getCallTemperature();
 		if (temperature != null) {
 			request.set(KeyConstants._temperature, temperature);
+		}
+
+		// the per-call maxTokens limits the answer (LDEV-7087), it replaces the one of the connection
+		long callMax = getCallMaxTokens(0L);
+		if (callMax > 0L) {
+			// OpenAI itself does not accept max_tokens for all models any more, other providers only know max_tokens
+			request.set(openaiEngine.isOpenAI() ? MAX_COMPLETION_TOKENS : MAX_TOKENS, callMax);
 		}
 
 		// custom
@@ -156,6 +171,7 @@ public final class OpenAISession extends AISessionSupport {
 			Entry<Key, Object> e;
 			while (it.hasNext()) {
 				e = it.next();
+				if (callMax > 0L && (e.getKey().equals(MAX_TOKENS) || e.getKey().equals(MAX_COMPLETION_TOKENS))) continue;
 				if (!request.containsKey(e.getKey())) {
 					request.set(e.getKey(), e.getValue());
 				}
