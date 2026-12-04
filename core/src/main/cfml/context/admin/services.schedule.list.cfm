@@ -144,7 +144,10 @@ Redirtect to entry --->
 
 <cfschedule action="list" returnvariable="tasks">
 <cfif len(session.st.sortName) and len(session.st.sortOrder)>
-	<cfset querysort(tasks, session.st.sortName,session.st.sortOrder)>
+	<cfset querySort(tasks,function(l,r) {
+		var result=compareNoCase(arguments.l[session.st.sortName]?:"",arguments.r[session.st.sortName]?:"");
+		return session.st.sortOrder EQ "desc" ? -result : result;
+	})>
 </cfif>
 
 

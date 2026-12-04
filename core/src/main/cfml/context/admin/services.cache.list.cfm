@@ -78,7 +78,9 @@ Redirtect to entry --->
 	<cflocation url="#request.self#?action=#url.action#" addtoken="no">
 </cfif>
 	
-<cfset querySort(connections,"name")>
+<cfset querySort(connections,function(l,r) {
+	return compareNoCase(arguments.l.name,arguments.r.name);
+})>
 <cfset srcLocal=queryNew("name,class,custom,default,readonly,storage")>
 <cfset srcGlobal=queryNew("name,class,custom,default,readonly,storage")>
 

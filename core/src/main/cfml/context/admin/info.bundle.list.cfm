@@ -25,7 +25,14 @@
 				querySetCell(bundles,"created",0,bundles.currentrow);
 		}
 	}
-	querySort(bundles,url.col,url.dir);
+	// text columns are sorted case-insensitive
+	if(listFindNoCase("title,vendor,usedBy,state",url.col)) {
+		querySort(bundles,function(l,r) {
+			var result=compareNoCase(arguments.l[url.col]?:"",arguments.r[url.col]?:"");
+			return url.dir=="desc" ? -result : result;
+		});
+	}
+	else querySort(bundles,url.col,url.dir);
 	
 </cfscript>
 <cfoutput>
