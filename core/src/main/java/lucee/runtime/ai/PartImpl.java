@@ -1,9 +1,11 @@
 package lucee.runtime.ai;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
 import lucee.commons.io.IOUtil;
+import lucee.commons.io.res.Resource;
 import lucee.commons.io.res.util.ResourceUtil;
 import lucee.commons.lang.StringUtil;
 import lucee.runtime.PageContext;
@@ -152,7 +154,15 @@ public class PartImpl implements Part {
 			String path = Caster.toString(sct.get(KeyConstants._path, null), null);
 			byte[] bin = null;
 			if (path != null) {
-				bin = Caster.toBinary(ResourceUtil.toResourceExisting(pc, path, null), null);
+				Resource res = ResourceUtil.toResourceExisting(pc, path, null);
+				if (res != null) {
+					try {
+						bin = Caster.toBinary(res);
+					}
+					catch (IOException e) {
+						throw Caster.toPageException(e);
+					}
+				}
 			}
 			if (bin == null) {
 				bin = Caster.toBinary(sct.get(KeyConstants._binary, null), null);
