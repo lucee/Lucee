@@ -35,21 +35,17 @@ import lucee.runtime.type.util.KeyConstants;
 
 public final class XMLValidator extends XMLEntityResolverDefaultHandler {
 
-	@Override
-	public InputSource resolveEntity(String publicID, String systemID) throws SAXException {
-		// print.out(publicID+":"+systemID);
-		return super.resolveEntity(publicID, systemID);
-	}
-
 	private Array warnings;
 	private Array errors;
 	private Array fatals;
 	private boolean hasErrors;
 	private String strSchema;
+	private final boolean hasValidator;
 
 	public XMLValidator(InputSource validator, String strSchema) {
 		super(validator);
 		this.strSchema = strSchema;
+		this.hasValidator = validator != null;
 	}
 
 	private void release() {
@@ -114,7 +110,8 @@ public final class XMLValidator extends XMLEntityResolverDefaultHandler {
 		}
 
 		try {
-			XMLReader parser = XMLUtil.createXMLReader();
+			// without a validator, the document itself names its grammar, so the parser settings apply
+			XMLReader parser = hasValidator ? XMLUtil.createXMLReader() : XMLUtil.createXMLReaderWithFeatures();
 			parser.setContentHandler(this);
 			parser.setErrorHandler(this);
 			parser.setEntityResolver(this);
