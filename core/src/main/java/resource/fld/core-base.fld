@@ -17262,7 +17262,7 @@ For optimal results, ensure the input string contains valid URL encoding.
 			<type>boolean</type>
 			<required>No</required>
 			<default>false</default>
-			<description>if set to true, the parser is more lenient and forgives invalid XML and does the best to interpret it.</description>
+			<description>if set to true, the parser is more lenient: the input is parsed as XML first (namespaces and prefixes are kept), and only if that fails, common problems like unescaped ampersands, HTML entities, unclosed or mismatched tags, a missing root element or garbage before the XML declaration are repaired and the result is parsed again. Input that is HTML (DOCTYPE html or root element html) is parsed with the HTML parser. Before 8.0 the HTML parser was used for all input, which changed the namespaces and prefixes. The validator is ignored in lenient mode.</description>
 			<introduced>5.3.8.135</introduced>
 		</argument>
 		<return>
