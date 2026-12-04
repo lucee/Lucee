@@ -91,10 +91,10 @@ public final class Xml extends BodyTagImpl {
 		try {
 			if (lenient) {
 				// LDEV-4781: strict namespace aware parse first, repair only if that fails
-				pageContext.setVariable(variable, XMLCaster.toXMLStruct(XMLUtil.parseLenient(pageContext, XMLUtil.toLenientText(pageContext, strXML), null), casesensitive));
+				pageContext.setVariable(variable, XMLCaster.toXMLStruct(XMLUtil.parseLenient(pageContext, XMLUtil.toLenientText(pageContext, strXML, false), null), casesensitive));
 				return EVAL_PAGE;
 			}
-			InputSource vis = StringUtil.isEmpty(validator) ? null : XMLUtil.toInputSource(pageContext, validator);
+			InputSource vis = StringUtil.isEmpty(validator) ? null : XMLUtil.toInputSource(pageContext, validator, true);
 			pageContext.setVariable(variable, XMLCaster.toXMLStruct(XMLUtil.parse(pageContext, new InputSource(new StringReader(strXML)), vis, lenient), casesensitive));
 		}
 		catch (Exception e) {
