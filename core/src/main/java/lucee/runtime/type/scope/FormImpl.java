@@ -50,6 +50,7 @@ import lucee.commons.lang.StringUtil;
 import lucee.commons.net.URLItem;
 import lucee.runtime.PageContext;
 import lucee.runtime.exp.PageException;
+import lucee.runtime.exp.PageRuntimeException;
 import lucee.runtime.listener.ApplicationContext;
 import lucee.runtime.net.http.ServletInputStreamDummy;
 import lucee.runtime.op.Caster;
@@ -244,6 +245,9 @@ public final class FormImpl extends ScopeSupport implements Form, ScriptProtecte
 			raw = list.toArray(new URLItem[list.size()]);
 			fillDecoded(raw, encoding, scriptProteced, pc.getApplicationContext().getSameFieldAsArray(SCOPE_FORM), pc.getApplicationContext().getFormUrlAsStruct());
 		}
+		catch (PageRuntimeException pre) {
+			throw pre;
+		}
 		catch (Exception e) {
 			LogUtil.log(pc, "application", "form.scope", e, Log.LEVEL_DEBUG);
 			fillDecodedEL(new URLItem[0], encoding, scriptProteced, pc.getApplicationContext().getSameFieldAsArray(SCOPE_FORM), pc.getApplicationContext().getFormUrlAsStruct());
@@ -299,6 +303,9 @@ public final class FormImpl extends ScopeSupport implements Form, ScriptProtecte
 			reader = pc.getHttpServletRequest().getReader();
 			raw = setFrom___(IOUtil.toString(reader, false), delimiter);
 			fillDecoded(raw, encoding, scriptProteced, pc.getApplicationContext().getSameFieldAsArray(SCOPE_FORM), pc.getApplicationContext().getFormUrlAsStruct());
+		}
+		catch (PageRuntimeException pre) {
+			throw pre;
 		}
 		catch (Exception e) {
 			LogUtil.log(pc, "application", "form.scope", e, Log.LEVEL_DEBUG);

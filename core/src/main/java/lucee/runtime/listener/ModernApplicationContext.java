@@ -155,6 +155,7 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 	private Boolean sameFormFieldAsArray;
 	private Boolean sameURLFieldAsArray;
 	private boolean formUrlAsStruct;
+	private int formMaxParameters;
 	private Map<String, CustomType> customTypes;
 	private boolean cgiScopeReadonly;
 	private boolean preciseMath;
@@ -286,6 +287,7 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 	private boolean oldForm;
 	private boolean oldURL;
 	private boolean oldMerge;
+	private int oldMaxParameters;
 
 	public static boolean hasCustomNullSupportSetting = false;
 	public static boolean hasCustomPreciseMath = false;
@@ -300,6 +302,7 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 		oldForm = ac.getSameFieldAsArray(Scope.SCOPE_FORM);
 		oldURL = ac.getSameFieldAsArray(Scope.SCOPE_URL);
 		oldMerge = ac.getFormUrlAsStruct();
+		oldMaxParameters = ac.getFormMaxParameters();
 		initSameFieldAsArray(pc); // this needs to happen here because it reinit the scope if needed
 		initContext(pc);
 		getFullNullSupport();
@@ -776,11 +779,15 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 		}
 		else formUrlAsStruct = ((ConfigPro) config).getFormUrlAsStruct();
 
-		if (oldForm != sameFormFieldAsArray || oldMerge != formUrlAsStruct) {
+		o = get(component, KeyConstants._formMaxParameters, null);
+		if (o != null) formMaxParameters = Caster.toIntValue(o, ((ConfigPro) config).getFormMaxParameters());
+		else formMaxParameters = ((ConfigPro) config).getFormMaxParameters();
+
+		if (oldForm != sameFormFieldAsArray || oldMerge != formUrlAsStruct || oldMaxParameters != formMaxParameters) {
 			pc = ThreadLocalPageContext.get(pc);
 			if (pc != null) pc.formScope().reinitialize(this);
 		}
-		if (oldURL != sameURLFieldAsArray || oldMerge != formUrlAsStruct) {
+		if (oldURL != sameURLFieldAsArray || oldMerge != formUrlAsStruct || oldMaxParameters != formMaxParameters) {
 			pc = ThreadLocalPageContext.get(pc);
 			if (pc != null) pc.urlScope().reinitialize(this);
 		}
@@ -789,6 +796,11 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 	@Override
 	public boolean getFormUrlAsStruct() {
 		return formUrlAsStruct;
+	}
+
+	@Override
+	public int getFormMaxParameters() {
+		return formMaxParameters;
 	}
 
 	public void initContext(PageContext pc) {

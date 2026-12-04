@@ -416,6 +416,8 @@ public interface ApplicationContext extends Serializable {
 
 	public abstract boolean getFormUrlAsStruct();
 
+	public abstract int getFormMaxParameters();
+
 	public abstract int getReturnFormat();
 
 	public abstract void setReturnFormat(int rf);
