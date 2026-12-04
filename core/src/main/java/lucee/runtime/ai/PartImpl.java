@@ -146,7 +146,7 @@ public class PartImpl implements Part {
 		if (Decision.isStruct(obj)) {
 			Struct sct = Caster.toStruct(obj);
 
-			Struct metadata = Caster.toStruct(sct.get(KeyConstants._metadata, null));
+			Struct metadata = Caster.toStruct(sct.get(KeyConstants._metadata, null), null);
 			String contenttype = Caster.toString(sct.get(KeyConstants._contenttype, null), null);
 
 			String path = Caster.toString(sct.get(KeyConstants._path, null), null);
