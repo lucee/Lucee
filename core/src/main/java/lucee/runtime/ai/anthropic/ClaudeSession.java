@@ -74,14 +74,19 @@ public final class ClaudeSession extends AISessionSupport {
 		}
 	}
 
+	private String model() {
+		return getCallModel(engine.getModel());
+	}
+
 	private Struct buildRequest(String message, List<Part> parts, boolean stream) throws PageException {
 		Struct requestBody = new StructImpl();
-		requestBody.set(KeyConstants._model, engine.getModel());
-		requestBody.set("max_tokens", 4096);
+		requestBody.set(KeyConstants._model, model());
+		// the per-call maxTokens or a default that fits the model (LDEV-7087)
+		requestBody.set("max_tokens", getCallMaxTokens(ClaudeEngine.getDefaultMaxTokens(model())));
 		requestBody.set("stream", stream);
 
 		// Add temperature if set
-		Double temperature = getTemperature();
+		Double temperature = getCallTemperature();
 		if (temperature != null) {
 			requestBody.set("temperature", temperature);
 		}

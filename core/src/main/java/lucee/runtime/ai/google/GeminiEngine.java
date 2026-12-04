@@ -156,9 +156,16 @@ public final class GeminiEngine extends AIEngineSupport {
 	}
 
 	public URL toURL(String base, String scriptName, String cttype) throws PageException {
+		return toURL(base, scriptName, cttype, null);
+	}
+
+	/**
+	 * @param model the model for the URL, null for the model of the connection
+	 */
+	public URL toURL(String base, String scriptName, String cttype, String model) throws PageException {
 		scriptName = StringUtil.replace(scriptName, "{location}", location, false);
 		scriptName = StringUtil.replace(scriptName, "{apikey}", apikey, false);
-		scriptName = StringUtil.replace(scriptName, "{model}", model, false);
+		scriptName = StringUtil.replace(scriptName, "{model}", model != null ? model : this.model, false);
 		if (cttype != null) scriptName = StringUtil.replace(scriptName, "{cttype}", cttype, false);
 		try {
 			return new URL(base + scriptName);

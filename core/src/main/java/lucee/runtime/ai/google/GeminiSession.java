@@ -88,10 +88,17 @@ public final class GeminiSession extends AISessionSupport {
 		}
 
 		// Add temperature
-		Double temperature = getTemperature();
+		Double temperature = getCallTemperature();
 		if (temperature != null) {
 			if (generationConfig == null) generationConfig = new StructImpl();
 			generationConfig.set(KeyConstants._temperature, temperature);
+		}
+
+		// the per-call maxTokens limits the answer (LDEV-7087)
+		long callMax = getCallMaxTokens(0L);
+		if (callMax > 0L) {
+			if (generationConfig == null) generationConfig = new StructImpl();
+			generationConfig.set("maxOutputTokens", callMax);
 		}
 
 		// generationConfig
@@ -135,7 +142,7 @@ public final class GeminiSession extends AISessionSupport {
 	}
 
 	private Response executeRequest(Struct root, String messageText, List<Part> parts, AIResponseListener listener) throws Exception {
-		URL url = geminiEngine.toURL(geminiEngine.baseURL, GeminiEngine.CHAT, listener != null ? GeminiEngine.TYPE_STREAM : GeminiEngine.TYPE_REG);
+		URL url = geminiEngine.toURL(geminiEngine.baseURL, GeminiEngine.CHAT, listener != null ? GeminiEngine.TYPE_STREAM : GeminiEngine.TYPE_REG, getCallModel(geminiEngine.getModel()));
 		HttpPost post = new HttpPost(url.toExternalForm());
 		post.setHeader("Content-Type", AIUtil.createJsonContentType(geminiEngine.charset));
 

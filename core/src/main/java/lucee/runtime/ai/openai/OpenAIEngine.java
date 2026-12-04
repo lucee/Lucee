@@ -296,6 +296,13 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 		return connectTimeout;
 	}
 
+	/**
+	 * true if this is the OpenAI API itself, other providers that are compatible with it can have a different set of parameters
+	 */
+	boolean isOpenAI() {
+		return baseURL != null && "api.openai.com".equalsIgnoreCase(baseURL.getHost());
+	}
+
 	public URL getBaseURL() {
 		return baseURL;
 	}
