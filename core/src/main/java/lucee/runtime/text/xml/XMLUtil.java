@@ -343,25 +343,18 @@ public final class XMLUtil {
 	public static final Document parse(PageContext pc, InputSource xml, Object validator, EntityResolver entRes, boolean isHtml) throws SAXException, IOException {
 
 		if (!isHtml) {
-			DocumentBuilderFactory factory = (validator instanceof InputSource) ? newDocumentBuilderFactory(pc, (InputSource) validator, null, false)
-					: newDocumentBuilderFactory(pc, null, (Struct) validator, false);
-
-			try {
-				DocumentBuilder builder = factory.newDocumentBuilder();
-				if (entRes != null) builder.setEntityResolver(entRes);
-				builder.setErrorHandler(new ThrowingErrorHandler(true, true, false));
-				return builder.parse(xml);
-			}
-			catch (ParserConfigurationException e) {
-				throw new SAXException(e);
-			}
+			return parseStrict(pc, xml, (validator instanceof InputSource) ? (InputSource) validator : null, (validator instanceof InputSource) ? null : (Struct) validator, entRes);
 		}
 
-		XMLReader reader = new Parser();
-		reader.setFeature(Parser.namespacesFeature, true);
-		reader.setFeature(Parser.namespacePrefixesFeature, true);
+		return parseHTML(xml);
+	}
 
+	private static Document parseHTML(InputSource xml) throws SAXException {
 		try {
+			XMLReader reader = new Parser();
+			reader.setFeature(Parser.namespacesFeature, true);
+			reader.setFeature(Parser.namespacePrefixesFeature, true);
+
 			Transformer transformer = TransformerFactory.newInstance().newTransformer();
 
 			DOMResult result = new DOMResult();
@@ -369,6 +362,60 @@ public final class XMLUtil {
 			return XMLUtil.getDocument(result.getNode());
 		}
 		catch (Exception e) {
+			throw new SAXException(e);
+		}
+	}
+
+	/**
+	 * Lenient XML parsing (xmlParse(lenient=true), cfxml lenient=true), LDEV-4781. The input is first
+	 * parsed with the normal namespace aware XML parser, that is all it costs for valid XML. Only if
+	 * that fails, the text is repaired (see {@link XMLRecovery}) and parsed again with the same parser,
+	 * so namespaces and prefixes are kept. Input that is HTML (DOCTYPE html or a root element html
+	 * without a namespace) is handed to the HTML parser as last resort.
+	 * 
+	 * @param xml the XML text
+	 * @param xmlFeatures optional xml features (a validator is not supported in lenient mode)
+	 */
+	public static Document parseLenient(PageContext pc, String xml, Struct xmlFeatures) throws SAXException, IOException {
+		SAXException strict;
+		try {
+			return parseStrict(pc, new InputSource(new StringReader(xml)), null, xmlFeatures, new XMLEntityResolverDefaultHandler((InputSource) null));
+		}
+		catch (SAXException se) {
+			strict = se;
+		}
+		if (xml.trim().isEmpty()) throw strict;
+
+		if (XMLRecovery.looksLikeHTML(xml)) return parseHTML(new InputSource(new StringReader(xml)));
+
+		try {
+			return parseStrict(pc, new InputSource(new StringReader(XMLRecovery.repair(xml))), null, xmlFeatures, new XMLEntityResolverDefaultHandler((InputSource) null));
+		}
+		catch (SAXException se) {
+			strict.addSuppressed(se);
+			throw strict;
+		}
+	}
+
+	/**
+	 * the text to parse in lenient mode: a string that contains a "<" is always XML text (also if
+	 * there is garbage in front of the root element), otherwise it can be a path to a file like in the
+	 * not lenient mode
+	 */
+	public static String toLenientText(PageContext pc, String xml) throws IOException, ExpressionException {
+		if (xml.indexOf('<') != -1 || !isPath(xml)) return xml;
+		return IOUtil.toString(toInputSource(pc, xml).getCharacterStream());
+	}
+
+	private static Document parseStrict(PageContext pc, InputSource xml, InputSource validator, Struct xmlFeatures, EntityResolver entRes) throws SAXException, IOException {
+		DocumentBuilderFactory factory = validator != null ? newDocumentBuilderFactory(pc, validator, null, false) : newDocumentBuilderFactory(pc, null, xmlFeatures, false);
+		try {
+			DocumentBuilder builder = factory.newDocumentBuilder();
+			if (entRes != null) builder.setEntityResolver(entRes);
+			builder.setErrorHandler(new ThrowingErrorHandler(true, true, false));
+			return builder.parse(xml);
+		}
+		catch (ParserConfigurationException e) {
 			throw new SAXException(e);
 		}
 	}

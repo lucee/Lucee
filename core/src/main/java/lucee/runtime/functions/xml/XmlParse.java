@@ -53,6 +53,11 @@ public final class XmlParse extends BIF implements Function {
 
 	public static Node call(PageContext pc, String strXML, boolean caseSensitive, Object strValidator, boolean lenient) throws PageException {
 		try {
+			if (lenient) {
+				// LDEV-4781: strict namespace aware parse first, repair only if that fails
+				return XMLCaster.toXMLStruct(XMLUtil.parseLenient(pc, XMLUtil.toLenientText(pc, StringUtil.trim(strXML, true, true, "")), Decision.isStruct(strValidator) ? Caster.toStruct(strValidator) : null),
+						caseSensitive);
+			}
 			InputSource xml = XMLUtil.toInputSource(pc, StringUtil.trim(strXML, true, true, ""));
 			if (Decision.isStruct(strValidator)) {
 				return XMLCaster.toXMLStruct(XMLUtil.parse(pc, xml, Caster.toStruct(strValidator), null, lenient), caseSensitive);
