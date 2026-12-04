@@ -2103,7 +2103,7 @@ public final class CFMLEngineImpl implements CFMLEngine {
 					+ (lucee.runtime.config.Constants.getCFMLComponentExtension());
 			LogUtil.log(config, Log.LEVEL_INFO, "application",
 					"on-start: resolving page source for [" + methodName + "] listener via request uri [" + requestURI + "] (inWebRoot=" + inWebRoot + ")");
-			PageSource ps = config.getPageSourceExisting(null, null, requestURI, true, true, true, false);
+			PageSource ps = config.getPageSourceExisting(null, null, requestURI, false, true, true, false);
 			if (ps == null) {
 				LogUtil.log(config, Log.LEVEL_INFO, "application",
 						"on-start: page source for [" + methodName + "] listener not found for request uri [" + requestURI + "], skipping invocation");

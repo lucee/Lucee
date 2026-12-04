@@ -2601,7 +2601,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 						listener.setMode(ApplicationListener.MODE_CURRENT2ROOT);
 
 						MappingImpl tmp = new MappingImpl(this, "/lucee-server", "{lucee-server}/context/", null, ConfigPro.INSPECT_AUTO, ConfigPro.INSPECT_INTERVAL_UNDEFINED,
-								ConfigPro.INSPECT_INTERVAL_UNDEFINED, true, false, true, true, false, false, listener, ApplicationListener.MODE_CURRENT2ROOT,
+								ConfigPro.INSPECT_INTERVAL_UNDEFINED, true, false, true, false, false, false, listener, ApplicationListener.MODE_CURRENT2ROOT,
 								ApplicationListener.TYPE_MODERN);
 						tmpMappings.put(tmp.getVirtualLowerCase(), tmp);
 					}
@@ -2934,7 +2934,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 			mappingName = "/mapping-tag" + (isDefault ? "" : index) + "";
 
 			m = new MappingImpl(this, mappingName, path.isValidDirectory() ? path.res.getAbsolutePath() : path.str, null, ConfigPro.INSPECT_AUTO, 60000, 1000, true, true, true,
-					true, false, true, null, -1, -1);
+					false, false, true, null, -1, -1);
 			if (isDefault) defaultTagMapping = m;
 			tagMappings.put(mappingName, m);
 
@@ -3018,7 +3018,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 			isDefault = index == 0;
 			mappingName = "/mapping-function" + (isDefault ? "" : index) + "";
 			MappingImpl mapping = new MappingImpl(this, mappingName, (path.isValidDirectory() ? path.res.getAbsolutePath() : path.str), null, ConfigPro.INSPECT_AUTO, 60000, 1000,
-					true, true, true, true, false, true, null, -1, -1);
+					true, true, true, false, false, true, null, -1, -1);
 			if (isDefault) defaultFunctionMapping = mapping;
 			this.functionMappings.put(mappingName, mapping);
 
@@ -5701,7 +5701,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 			Resource physical = getConfigDir().getRealResource("jsr223");
 			if (!physical.exists()) physical.mkdirs();
 
-			this.scriptMapping = new MappingImpl(this, "/mapping-script/", physical.getAbsolutePath(), null, ConfigPro.INSPECT_AUTO, 60000, 1000, true, true, true, true, false,
+			this.scriptMapping = new MappingImpl(this, "/mapping-script/", physical.getAbsolutePath(), null, ConfigPro.INSPECT_AUTO, 60000, 1000, true, true, true, false, false,
 					true, null, -1, -1);
 		}
 		return scriptMapping;
