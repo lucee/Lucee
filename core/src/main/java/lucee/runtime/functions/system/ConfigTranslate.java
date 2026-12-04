@@ -49,7 +49,7 @@ public final class ConfigTranslate extends BIF {
 					src = XMLUtil.toInputSource(pc, res);
 				}
 			}
-			if (src == null) src = XMLUtil.toInputSource(pc, StringUtil.trim(source, true, true, ""));
+			if (src == null) src = XMLUtil.toInputSource(pc, StringUtil.trim(source, true, true, ""), true);
 
 			// target
 			Resource trg = null;

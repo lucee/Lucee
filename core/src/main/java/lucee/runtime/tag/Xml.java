@@ -89,7 +89,7 @@ public final class Xml extends BodyTagImpl {
 	@Override
 	public int doEndTag() throws PageException {
 		try {
-			InputSource vis = StringUtil.isEmpty(validator) ? null : XMLUtil.toInputSource(pageContext, validator);
+			InputSource vis = StringUtil.isEmpty(validator) ? null : XMLUtil.toInputSource(pageContext, validator, true);
 			pageContext.setVariable(variable, XMLCaster.toXMLStruct(XMLUtil.parse(new InputSource(new StringReader(strXML)), vis, lenient), casesensitive));
 		}
 		catch (Exception e) {

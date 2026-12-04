@@ -1644,7 +1644,7 @@ public final class XMLUtil {
 	}
 
 	public static InputSource toInputSource(PageContext pc, String xml) throws IOException, ExpressionException {
-		return toInputSource(pc, xml, true);
+		return toInputSource(pc, xml, false);
 	}
 
 	public static InputSource toInputSource(PageContext pc, String xml, boolean canBePath) throws IOException, ExpressionException {

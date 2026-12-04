@@ -51,7 +51,7 @@ public final class XmlValidate implements Function {
 			if (!Decision.isArray(objValidator)) {
 				InputSource xml = XMLUtil.toInputSource(pc, strXml.trim());
 				String strValidator = Caster.toString(objValidator);
-				return XMLUtil.validate(xml, XMLUtil.toInputSource(pc, strValidator), strValidator, null);
+				return XMLUtil.validate(xml, XMLUtil.toInputSource(pc, strValidator, true), strValidator, null);
 			}
 
 			// multiple validators
@@ -59,7 +59,7 @@ public final class XmlValidate implements Function {
 			String[] strValidators = ListUtil.toStringArray(Caster.toArray(objValidator));
 			for (String strValidator: strValidators) {
 				InputSource xml = XMLUtil.toInputSource(pc, strXml.trim());
-				result = XMLUtil.validate(xml, XMLUtil.toInputSource(pc, strValidator), strValidator, result);
+				result = XMLUtil.validate(xml, XMLUtil.toInputSource(pc, strValidator, true), strValidator, result);
 			}
 			return result;
 		}
