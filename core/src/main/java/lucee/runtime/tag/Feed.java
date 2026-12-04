@@ -18,9 +18,14 @@
  **/
 package lucee.runtime.tag;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.Reader;
 import java.io.StringReader;
+import java.net.MalformedURLException;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 
 import org.xml.sax.InputSource;
@@ -32,6 +37,8 @@ import lucee.commons.io.res.type.http.HTTPResource;
 import lucee.commons.io.res.util.ResourceUtil;
 import lucee.commons.lang.Pair;
 import lucee.commons.lang.StringUtil;
+import lucee.commons.net.HTTPUtil;
+import lucee.commons.net.http.HTTPEngine;
 import lucee.runtime.PageContextImpl;
 import lucee.runtime.exp.ApplicationException;
 import lucee.runtime.exp.ExpressionException;
@@ -59,6 +66,9 @@ public final class Feed extends TagImpl {
 	private static final int TYPE_AUTO = 0;
 	private static final int TYPE_RSS = 1;
 	private static final int TYPE_ATOM = 2;
+
+	// default timeout (ms) of an enclosure download, same as the one of the http resource provider
+	private static final long ENCLOSURE_TIMEOUT = 20000;
 
 	private int action = ACTION_READ;
 	private Struct columnMap = null;
@@ -703,19 +713,27 @@ public final class Feed extends TagImpl {
 			if (enclosureDir != null) {
 				int rows = qry.getRowCount();
 				String strUrl = null;
-				Resource src, dest;
+				URL url;
+				String fileName;
+				Resource dest;
 				for (int row = 1; row <= rows; row++) {
 					strUrl = Caster.toString(qry.getAt(FeedQuery.LINKHREF, row, null), null);
-					if (!StringUtil.isEmpty(strUrl)) {
-						src = ResourceUtil.toResourceNotExisting(pageContext, strUrl);
-						dest = enclosureDir.getRealResource(src.getName());
-						if (!ignoreEnclosureError && !overwriteEnclosure && dest.exists()) throw new ApplicationException("enclosure file [" + dest + "] already exists");
-						try {
-							IOUtil.copy(src, dest);
-						}
-						catch (IOException ioe) {
-							if (!ignoreEnclosureError) throw ioe;
-						}
+					if (StringUtil.isEmpty(strUrl, true)) continue;
+
+					// only http and https enclosures are downloaded, anything else (local or relative path, another
+					// scheme/resource provider) is skipped
+					url = toEnclosureURL(strUrl);
+					if (url == null) continue;
+					fileName = toEnclosureFileName(url);
+					if (fileName == null) continue;
+
+					dest = enclosureDir.getRealResource(fileName);
+					if (!ignoreEnclosureError && !overwriteEnclosure && dest.exists()) throw new ApplicationException("enclosure file [" + dest + "] already exists");
+					try {
+						downloadEnclosure(url, dest);
+					}
+					catch (IOException ioe) {
+						if (!ignoreEnclosureError) throw ioe;
 					}
 				}
 			}
@@ -731,5 +749,90 @@ public final class Feed extends TagImpl {
 		finally {
 			IOUtil.close(r);
 		}
+	}
+
+	/**
+	 * @return the URL of the enclosure when it is an absolute http or https URL, otherwise null
+	 */
+	private static URL toEnclosureURL(String strUrl) {
+		strUrl = strUrl.trim();
+		if (!StringUtil.startsWithIgnoreCase(strUrl, "http://") && !StringUtil.startsWithIgnoreCase(strUrl, "https://")) return null;
+		try {
+			URL url = new URL(strUrl);
+			if (StringUtil.isEmpty(url.getHost(), true)) return null;
+			return HTTPUtil.encodeURL(url, true);
+		}
+		catch (MalformedURLException e) {
+			return null;
+		}
+	}
+
+	/**
+	 * the name of the file in enclosureDir: the last segment of the URL path, without path separators,
+	 * control characters or other characters not allowed in a file name
+	 * 
+	 * @return the name or null when there is no usable name
+	 */
+	private static String toEnclosureFileName(URL url) {
+		String path = url.getPath();
+		if (path == null) return null;
+		int index = path.lastIndexOf('/');
+		String name = index == -1 ? path : path.substring(index + 1);
+		// decode percent-encoded characters (but not +), the result is cleaned below
+		name = decodePercent(name);
+
+		StringBuilder sb = new StringBuilder(name.length());
+		char c;
+		for (int i = 0; i < name.length(); i++) {
+			c = name.charAt(i);
+			if (c < 32 || c == 127 || "/\\:*?\"<>|".indexOf(c) != -1) c = '_';
+			sb.append(c);
+		}
+		name = sb.toString().trim();
+		if (name.length() > 255) name = name.substring(0, 255);
+		// empty or only dots ("." and "..")
+		if (StringUtil.isEmpty(name) || name.replace(".", "").isEmpty()) return null;
+		return name;
+	}
+
+	private static String decodePercent(String str) {
+		if (str.indexOf('%') == -1) return str;
+		ByteArrayOutputStream baos = new ByteArrayOutputStream(str.length());
+		char c;
+		for (int i = 0; i < str.length(); i++) {
+			c = str.charAt(i);
+			if (c == '%' && i + 2 < str.length() && Character.digit(str.charAt(i + 1), 16) != -1 && Character.digit(str.charAt(i + 2), 16) != -1) {
+				baos.write((Character.digit(str.charAt(i + 1), 16) << 4) + Character.digit(str.charAt(i + 2), 16));
+				i += 2;
+			}
+			else {
+				int cp = str.codePointAt(i);
+				if (Character.charCount(cp) == 2) i++;
+				byte[] b = new String(Character.toChars(cp)).getBytes(StandardCharsets.UTF_8);
+				baos.write(b, 0, b.length);
+			}
+		}
+		return new String(baos.toByteArray(), StandardCharsets.UTF_8);
+	}
+
+	private void downloadEnclosure(URL url, Resource dest) throws IOException {
+		ProxyData pd = ProxyDataImpl.NO_PROXY;
+		if (!StringUtil.isEmpty(proxyServer, true)) {
+			ProxyData data = new ProxyDataImpl(proxyServer, proxyPort, proxyUser, proxyPassword);
+			if (ProxyDataImpl.isValid(data, url.getHost())) pd = data;
+		}
+		String username = null, password = null;
+		String userInfo = url.getUserInfo();
+		if (!StringUtil.isEmpty(userInfo)) {
+			int idx = userInfo.indexOf(':');
+			if (idx == -1) username = userInfo;
+			else {
+				username = userInfo.substring(0, idx);
+				password = userInfo.substring(idx + 1);
+			}
+		}
+		// throws an IOException for a status code outside of 2xx
+		InputStream is = HTTPEngine.get(url, username, password, HTTPEngine.DEFAULT_CONNECT_TIMEOUT, timeout > -1 ? timeout * 1000L : ENCLOSURE_TIMEOUT, userAgent, pd);
+		IOUtil.copy(is, dest, true);
 	}
 }
