@@ -200,7 +200,7 @@ millisecond:"ms"
 		</tr>
 		<cfif StructKeyExists(server.os,"archModel") and StructKeyExists(server.java,"archModel")><tr>
 			<td class="cfdebug" nowrap> Architecture</td>
-			<td class="cfdebug"><cfif server.os.archModel NEQ server.os.archModel>OS #server.os.archModel#bit/JRE #server.java.archModel#bit<cfelse>#server.os.archModel#bit</cfif></td>
+			<td class="cfdebug"><cfif server.os.archModel NEQ server.java.archModel>OS #server.os.archModel#bit/JRE #server.java.archModel#bit<cfelse>#server.os.archModel#bit</cfif></td>
 		</tr></cfif>
 		</table>
 		</p>

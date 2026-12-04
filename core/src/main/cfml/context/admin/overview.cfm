@@ -590,7 +590,7 @@ Error Output --->
 									<th scope="row">Architecture</th>
 									<td>
 									<cfif StructKeyExists(server.os,"archModel") and StructKeyExists(server.java,"archModel")>
-									<cfif server.os.archModel NEQ server.os.archModel>OS #server.os.archModel#bit/JRE #server.java.archModel#bit<cfelse>#server.os.archModel#bit</cfif>
+									<cfif server.os.archModel NEQ server.java.archModel>OS #server.os.archModel#bit/JRE #server.java.archModel#bit<cfelse>#server.os.archModel#bit</cfif>
 									</cfif>
 									</td>
 								</tr>
