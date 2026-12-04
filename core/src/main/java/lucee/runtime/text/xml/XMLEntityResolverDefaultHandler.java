@@ -22,10 +22,6 @@ import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
 
-import lucee.commons.io.IOUtil;
-import lucee.commons.lang.ExceptionUtil;
-import lucee.commons.net.HTTPUtil;
-
 public class XMLEntityResolverDefaultHandler extends DefaultHandler {
 
 	private InputSource entity;
@@ -36,14 +32,7 @@ public class XMLEntityResolverDefaultHandler extends DefaultHandler {
 
 	@Override
 	public InputSource resolveEntity(String publicID, String systemID) throws SAXException {
-		if (entity != null) return entity;
-		try {
-			// TODO user resources
-			return new InputSource(IOUtil.toBufferedInputStream(HTTPUtil.toURL(systemID, HTTPUtil.ENCODED_AUTO).openStream()));
-		}
-		catch (Throwable t) {
-			ExceptionUtil.rethrowIfNecessary(t);
-			return null;
-		}
+		// without an explicit entity, leave resolving to the parser, so the parser settings apply
+		return entity;
 	}
 }
