@@ -17383,7 +17383,9 @@ For optimal results, ensure the input string contains valid URL encoding.
 			<description>Any of the following:
  - A string containing a DTD or Schema.
  - The name of a DTD, Schema file or an array containing multiple schema file names.
- - The URL of a DTD or Schema file or an array containing multiple schema URLs; valid protocol identifiers include http, https, ftp, and file.</description>
+ - The URL of a DTD or Schema file or an array containing multiple schema URLs; valid protocol identifiers include http, https, ftp, and file.
+
+Without a validator, the document is read with the same parser settings as xmlParse() (default or this.xmlFeatures), so a DOCTYPE is rejected and a DTD or schema named in the document itself (DOCTYPE, xsi:schemaLocation, xsi:noNamespaceSchemaLocation) is not loaded. To load the schemas named in the document, set this.xmlFeatures = { secure: false } in Application.cfc (also disallowDoctypeDecl: false to allow a DOCTYPE).</description>
 		</argument>
 		<return>
 			<type>struct</type>
