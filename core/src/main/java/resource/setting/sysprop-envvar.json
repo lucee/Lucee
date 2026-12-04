@@ -909,7 +909,7 @@
 	{
 		"sysprop": "lucee.monitoring.showDoc",
 		"envvar": "LUCEE_MONITORING_SHOWDOC",
-		"desc": "Show the documentation endpoint (/lucee/doc/). Overrides the admin setting when set.",
+		"desc": "Show the documentation (reference) panel in the debugging/monitoring output at the bottom of the page. Does not control /lucee/doc/. Overrides the admin setting when set.",
 		"category": "monitoring",
 		"type": "boolean",
 		"default": false,
