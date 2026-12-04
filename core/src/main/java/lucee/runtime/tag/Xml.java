@@ -89,6 +89,11 @@ public final class Xml extends BodyTagImpl {
 	@Override
 	public int doEndTag() throws PageException {
 		try {
+			if (lenient) {
+				// LDEV-4781: strict namespace aware parse first, repair only if that fails
+				pageContext.setVariable(variable, XMLCaster.toXMLStruct(XMLUtil.parseLenient(pageContext, XMLUtil.toLenientText(pageContext, strXML), null), casesensitive));
+				return EVAL_PAGE;
+			}
 			InputSource vis = StringUtil.isEmpty(validator) ? null : XMLUtil.toInputSource(pageContext, validator);
 			pageContext.setVariable(variable, XMLCaster.toXMLStruct(XMLUtil.parse(pageContext, new InputSource(new StringReader(strXML)), vis, lenient), casesensitive));
 		}
