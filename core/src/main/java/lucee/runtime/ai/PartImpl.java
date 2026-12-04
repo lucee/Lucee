@@ -1,7 +1,6 @@
 package lucee.runtime.ai;
 
 import java.io.IOException;
-import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,13 +8,11 @@ import lucee.commons.io.IOUtil;
 import lucee.commons.io.res.Resource;
 import lucee.commons.io.res.util.ResourceUtil;
 import lucee.commons.lang.StringUtil;
-import lucee.commons.net.HTTPUtil;
 import lucee.runtime.PageContext;
 import lucee.runtime.exp.ApplicationException;
 import lucee.runtime.exp.PageException;
 import lucee.runtime.op.Caster;
 import lucee.runtime.op.Decision;
-import lucee.runtime.security.SecurityManagerImpl;
 import lucee.runtime.type.Struct;
 import lucee.runtime.type.util.KeyConstants;
 
@@ -151,13 +148,21 @@ public class PartImpl implements Part {
 		if (Decision.isStruct(obj)) {
 			Struct sct = Caster.toStruct(obj);
 
-			Struct metadata = Caster.toStruct(sct.get(KeyConstants._metadata, null));
+			Struct metadata = Caster.toStruct(sct.get(KeyConstants._metadata, null), null);
 			String contenttype = Caster.toString(sct.get(KeyConstants._contenttype, null), null);
 
 			String path = Caster.toString(sct.get(KeyConstants._path, null), null);
 			byte[] bin = null;
 			if (path != null) {
-				bin = Caster.toBinary(ResourceUtil.toResourceExisting(pc, path, null), null);
+				Resource res = ResourceUtil.toResourceExisting(pc, path, null);
+				if (res != null) {
+					try {
+						bin = Caster.toBinary(res);
+					}
+					catch (IOException e) {
+						throw Caster.toPageException(e);
+					}
+				}
 			}
 			if (bin == null) {
 				bin = Caster.toBinary(sct.get(KeyConstants._binary, null), null);
@@ -169,39 +174,12 @@ public class PartImpl implements Part {
 
 		}
 
+		// A string is always text. Attach a file with {path: "..."} or {binary: ...}.
 		if (obj instanceof CharSequence) {
-			return toPart(pc, obj.toString(), index);
+			return new PartImpl(obj.toString(), index);
 		}
 
 		return new PartImpl(Caster.toBinary(obj), index);
-	}
-
-	private static Part toPart(PageContext pc, String str, int index) throws PageException {
-		// is the string maybe a path?
-		// file
-		if (str.length() < 4000) {
-			Resource res = ResourceUtil.toResourceExisting(pc, str, (Resource) null);
-			if (res != null) {
-				SecurityManagerImpl.checkFileLocation(pc, res);
-				try {
-
-					return toPartImpl(res, index);
-				}
-				catch (IOException e) {
-					throw Caster.toPageException(e);
-				}
-			}
-		}
-		return new PartImpl(str, index);
-	}
-
-	public static PartImpl toPartImpl(Resource res, int index) throws IOException {
-		String mt = IOUtil.getMimeType(res, null);
-		// text
-		if (mt != null && HTTPUtil.isTextMimeType(mt)) {
-			return new PartImpl(null, index, IOUtil.toString(res, (Charset) null), mt);
-		}
-		return new PartImpl(null, index, IOUtil.toBytes(res), mt);
 	}
 
 	public static String getFileName(Part part) {

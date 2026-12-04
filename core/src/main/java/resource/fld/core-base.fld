@@ -11226,15 +11226,15 @@ An optional listener function receives response chunks as they arrive for real-t
 - A string: Plain text question
 - An array: Multipart content with text and binary data (images, PDFs, audio, etc.)
   Array elements can be:
-  * String: Text content or file path (if path exists, file is read automatically)
+  * String: Text content (always sent as text, even when the string is the path of an existing file)
   * Binary: File content as binary
   * Struct: Part object with content and metadata
-  
+
 Examples:
 - Simple: "What is the capital of France?"
 - Multipart: ["Analyze this image", imageBytes]
-- With paths: ["Summarize this PDF", "/path/to/document.pdf"]
-- Mixed: ["Compare these", image1Bytes, "/path/to/image2.jpg"]
+- With a file: ["Summarize this PDF", {path: "/path/to/document.pdf"}]
+- Mixed: ["Compare these", image1Bytes, {path: "/path/to/image2.jpg"}]
 - Struct: ["do you like these", {"contenttype":"audio/mpeg","path":"/path/to/music.mp3"}]
 - Struct: ["do you like these", {"contenttype":"audio/mpeg","binary":bin,"metadata":metadata}]
 
