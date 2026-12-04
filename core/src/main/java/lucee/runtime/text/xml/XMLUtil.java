@@ -464,57 +464,11 @@ public final class XMLUtil {
 			factory.setValidating(false);
 		}
 
-		// secure by default LDEV-3451
-		boolean featureSecure = true;
-		boolean disallowDocType = true;
-		boolean externalGeneralEntities = false;
-		Struct features = null;
-
-		// can be overriden per application
-		pc = ThreadLocalPageContext.get(pc);
-		if (pc != null || xmlFeatures != null) {
-			if (xmlFeatures != null) {
-				features = xmlFeatures;
-			}
-			else {
-				ApplicationContextSupport ac = ((ApplicationContextSupport) pc.getApplicationContext());
-				features = ac == null ? null : ac.getXmlFeatures();
-			}
-			if (features != null) {
-				try { // handle feature aliases, e.g. secure
-					if (disableXmlFeatureOverride) throw new ExpressionException("xmlFeatures override has been disabled by lucee.xmlfeatures.override.disable");
-					features = StructUtil.duplicate(features, true);
-					Object obj;
-
-					obj = features.get(KEY_FEATURE_SECURE, null);
-					if (obj != null) featureSecure = Caster.toBoolean(obj);
-					features.remove(KEY_FEATURE_SECURE, null);
-
-					obj = features.get(KEY_FEATURE_DISALLOW_DOCTYPE_DECL, null);
-					if (obj != null) disallowDocType = Caster.toBoolean(obj);
-					features.remove(KEY_FEATURE_DISALLOW_DOCTYPE_DECL, null);
-
-					obj = features.get(KEY_FEATURE_EXTERNAL_GENERAL_ENTITIES, null);
-					Object obj2 = features.get(KEY_FEATURE_EXTERNAL_GENERAL_ENTITIES_ACF, null);
-					if (obj != null && obj2 != null) {
-						if (Caster.toBooleanValue(obj) != Caster.toBooleanValue(obj2))
-							throw new ExpressionException("When both externalGeneralEntities and allowExternalEntities are set, they must match ");
-						externalGeneralEntities = Caster.toBoolean(obj);
-					}
-					else if (obj != null) {
-						externalGeneralEntities = Caster.toBoolean(obj);
-					}
-					else if (obj2 != null) {
-						externalGeneralEntities = Caster.toBoolean(obj2);
-					}
-					features.remove(KEY_FEATURE_EXTERNAL_GENERAL_ENTITIES, null);
-					features.remove(KEY_FEATURE_EXTERNAL_GENERAL_ENTITIES_ACF, null);
-				}
-				catch (PageException ex) {
-					throw new RuntimeException(ex);
-				}
-			}
-		}
+		XmlFeatures f = readXmlFeatures(xmlFeatures);
+		boolean featureSecure = f.secure;
+		boolean disallowDocType = f.disallowDocType;
+		boolean externalGeneralEntities = f.externalGeneralEntities;
+		Struct features = f.others;
 
 		setSecurityFeatures(factory, featureSecure, disallowDocType, externalGeneralEntities);
 		// pass thru any additional feature directives
@@ -565,6 +519,67 @@ public final class XMLUtil {
 			throw new RuntimeException(ex);
 		}
 	}
+
+	private static final class XmlFeatures {
+		// secure by default LDEV-3451
+		private boolean secure = true;
+		private boolean disallowDocType = true;
+		private boolean externalGeneralEntities = false;
+		private Struct others;
+	}
+
+	/**
+	 * resolves the xml features to use, either the given ones or the ones defined for the current
+	 * application (this.xmlFeatures)
+	 */
+	private static XmlFeatures readXmlFeatures(Struct xmlFeatures) {
+		XmlFeatures f = new XmlFeatures();
+		Struct features = xmlFeatures;
+		if (features == null) {
+			PageContext pc = ThreadLocalPageContext.get();
+			if (pc != null) {
+				ApplicationContextSupport ac = ((ApplicationContextSupport) pc.getApplicationContext());
+				features = ac == null ? null : ac.getXmlFeatures();
+			}
+		}
+		if (features == null) return f;
+
+		try { // handle feature aliases, e.g. secure
+			if (disableXmlFeatureOverride) throw new ExpressionException("xmlFeatures override has been disabled by lucee.xmlfeatures.override.disable");
+			features = StructUtil.duplicate(features, true);
+			Object obj;
+
+			obj = features.get(KEY_FEATURE_SECURE, null);
+			if (obj != null) f.secure = Caster.toBoolean(obj);
+			features.remove(KEY_FEATURE_SECURE, null);
+
+			obj = features.get(KEY_FEATURE_DISALLOW_DOCTYPE_DECL, null);
+			if (obj != null) f.disallowDocType = Caster.toBoolean(obj);
+			features.remove(KEY_FEATURE_DISALLOW_DOCTYPE_DECL, null);
+
+			obj = features.get(KEY_FEATURE_EXTERNAL_GENERAL_ENTITIES, null);
+			Object obj2 = features.get(KEY_FEATURE_EXTERNAL_GENERAL_ENTITIES_ACF, null);
+			if (obj != null && obj2 != null) {
+				if (Caster.toBooleanValue(obj) != Caster.toBooleanValue(obj2))
+					throw new ExpressionException("When both externalGeneralEntities and allowExternalEntities are set, they must match ");
+				f.externalGeneralEntities = Caster.toBoolean(obj);
+			}
+			else if (obj != null) {
+				f.externalGeneralEntities = Caster.toBoolean(obj);
+			}
+			else if (obj2 != null) {
+				f.externalGeneralEntities = Caster.toBoolean(obj2);
+			}
+			features.remove(KEY_FEATURE_EXTERNAL_GENERAL_ENTITIES, null);
+			features.remove(KEY_FEATURE_EXTERNAL_GENERAL_ENTITIES_ACF, null);
+		}
+		catch (PageException ex) {
+			throw new RuntimeException(ex);
+		}
+		f.others = features;
+		return f;
+	}
+
 
 	public static String getXMLParserConfigurationName() {
 		String value = "org.apache.xerces.parsers.XIncludeAwareParserConfiguration";
@@ -668,6 +683,62 @@ public final class XMLUtil {
 		}
 		return saxParserFactoryResource;
 	}
+
+	/**
+	 * creates a SAX reader for reading user supplied XML, configured with the same settings as the DOM
+	 * parser (default or this.xmlFeatures)
+	 */
+	public static XMLReader createXMLReaderWithFeatures() throws SAXException {
+		return createXMLReaderWithFeatures(null);
+	}
+
+	public static XMLReader createXMLReaderWithFeatures(Struct xmlFeatures) throws SAXException {
+		XMLReader reader = createXMLReader();
+		XmlFeatures f = readXmlFeatures(xmlFeatures);
+		if (f.secure) {
+			setFeatureEL(reader, XMLConstants.FEATURE_DISALLOW_DOCTYPE_DECL, true);
+			setFeatureEL(reader, XMLConstants.FEATURE_EXTERNAL_GENERAL_ENTITIES, false);
+			setFeatureEL(reader, XMLConstants.FEATURE_EXTERNAL_PARAMETER_ENTITIES, false);
+			setFeatureEL(reader, XMLConstants.FEATURE_NONVALIDATING_LOAD_EXTERNAL_DTD, false);
+			setPropertyEL(reader, XMLConstants.ACCESS_EXTERNAL_DTD, "");
+			setPropertyEL(reader, XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+		}
+		setFeatureEL(reader, XMLConstants.FEATURE_DISALLOW_DOCTYPE_DECL, f.disallowDocType);
+		setFeatureEL(reader, XMLConstants.FEATURE_EXTERNAL_GENERAL_ENTITIES, f.externalGeneralEntities);
+		if (f.others != null) {
+			Iterator<Entry<Key, Object>> it = f.others.entryIterator();
+			Entry<Key, Object> e;
+			while (it.hasNext()) {
+				e = it.next();
+				try {
+					reader.setFeature(e.getKey().getString().toLowerCase(), Caster.toBooleanValue(e.getValue()));
+				}
+				catch (PageException ex) {
+					throw new RuntimeException(ex);
+				}
+			}
+		}
+		return reader;
+	}
+
+	private static void setFeatureEL(XMLReader reader, String name, boolean value) {
+		try {
+			reader.setFeature(name, value);
+		}
+		catch (SAXException e) {
+			// not supported by this parser implementation
+		}
+	}
+
+	private static void setPropertyEL(XMLReader reader, String name, Object value) {
+		try {
+			reader.setProperty(name, value);
+		}
+		catch (SAXException e) {
+			// not supported by this parser implementation
+		}
+	}
+
 
 	public static XMLReader createXMLReader() throws SAXException {
 		Thread.currentThread().setContextClassLoader(EnvClassLoader.getInstance(ThreadLocalPageContext.getConfigServer()));
