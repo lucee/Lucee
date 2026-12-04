@@ -64,7 +64,15 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="xml" {
 	function run( testResults , testBox ) {
 		describe( "test case for LDEV-2113", function() {
 			it(title = "checkingXMLValidate (schema via Element in XML)", body = function( currentSpec ) {
-				local.res=xmlValidate(variables.xml);
+				// schemas named in the document are only loaded when secure is disabled (LDEV-7079)
+				local.before = getApplicationSettings().xmlFeatures ?: {};
+				application action="update" xmlFeatures={ "secure": false };
+				try {
+					local.res=xmlValidate(variables.xml);
+				}
+				finally {
+					application action="update" xmlFeatures=local.before;
+				}
 				expect(local.res.errors.len()).toBe(0);
 				expect(local.res.fatalerrors.len()).toBe(0);
 				expect(local.res.warnings.len()).toBe(0);
