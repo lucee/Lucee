@@ -30,6 +30,15 @@ public final class GetFileFromPath implements Function {
 		// get file name
 		if (path.endsWith("..")) return ".";
 		if (path.endsWith(".") || path.endsWith("/")) return "";
-		return pc.getConfig().getResource(path).getName();
+		return invoke(path);
+	}
+
+	// string handling only, the path is never resolved
+	private static String invoke(String path) {
+		int index = path.lastIndexOf('/');
+		if (index != -1) return path.substring(index + 1);
+		// drive relative windows path like "c:file.txt"
+		if (path.length() > 2 && path.charAt(1) == ':' && Character.isLetter(path.charAt(0))) return path.substring(2);
+		return path;
 	}
 }
