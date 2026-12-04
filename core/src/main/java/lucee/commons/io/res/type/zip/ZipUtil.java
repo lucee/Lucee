@@ -50,8 +50,8 @@ import lucee.runtime.engine.ThreadLocalPageContext;
 import lucee.runtime.op.Caster;
 
 /**
- * Reads a zip archive through its central directory and only copies an entry to a temporary
- * directory when that entry's content is read or the archive is written to.
+ * Reads a zip archive through its central directory. Entry content is streamed directly from the
+ * archive, entries are only copied to a temporary directory when the archive is written to.
  */
 final class ZipUtil {
 
@@ -161,7 +161,7 @@ final class ZipUtil {
 
 		Charset charset = charsetForLocalZip(local);
 		zipFile = new ZipFile(local, charset);
-		zipHandle.zf = zipFile;
+		zipHandle.open(zipFile);
 		Map<String, ZipNode> nodes = new HashMap<>();
 		Enumeration<? extends ZipEntry> entries = zipFile.entries();
 		while (entries.hasMoreElements()) {
@@ -405,12 +405,11 @@ final class ZipUtil {
 		}
 		ZipNode node = find(path);
 		if (node == null || !node.file) throw new IOException("resource [" + path + "] does not exist or is not a file");
-		Resource cached = lazyExtract(node);
-		if (cached != null) return cached.getInputStream();
-		if (zipFile == null || node.entryName == null) throw new IOException("can't read entry [" + path + "]");
-		ZipEntry entry = zipFile.getEntry(node.entryName);
-		if (entry == null) throw new IOException("can't read entry [" + path + "]");
-		return zipFile.getInputStream(entry);
+		if (node.entryName == null) throw new IOException("can't read entry [" + path + "]");
+		// stream the entry directly from the archive, nothing is copied to the temp directory
+		InputStream is = zipHandle.getInputStream(node.entryName);
+		if (is == null) throw new IOException("can't read entry [" + path + "]");
+		return is;
 	}
 
 	private Resource lazyExtract(ZipNode node) throws IOException {
@@ -711,22 +710,96 @@ final class ZipUtil {
 		zipFile = null;
 	}
 
+	/**
+	 * holds the open ZipFile of the archive. A ZipFile that is replaced or released stays open until
+	 * all streams that are still reading from it are closed.
+	 */
 	private static final class ZipHandle implements Runnable {
-		private volatile ZipFile zf;
+		private Shared current;
+
+		synchronized void open(ZipFile zf) {
+			if (current != null) current.release();
+			current = new Shared(zf);
+		}
+
+		InputStream getInputStream(String entryName) throws IOException {
+			Shared sh;
+			synchronized (this) {
+				sh = current;
+				if (sh == null) return null;
+				if (!sh.acquire()) return null;
+			}
+			try {
+				ZipEntry entry = sh.zf.getEntry(entryName);
+				if (entry == null) {
+					sh.done();
+					return null;
+				}
+				return new EntryInputStream(sh.zf.getInputStream(entry), sh);
+			}
+			catch (IOException | RuntimeException e) {
+				sh.done();
+				throw e;
+			}
+		}
 
 		@Override
 		public void run() {
-			closeQuiet();
+			close();
 		}
 
-		private void close() {
-			closeQuiet();
-			zf = null;
+		synchronized void close() {
+			if (current != null) current.release();
+			current = null;
+		}
+	}
+
+	private static final class Shared {
+		private final ZipFile zf;
+		private int readers;
+		private boolean released;
+
+		Shared(ZipFile zf) {
+			this.zf = zf;
 		}
 
-		private void closeQuiet() {
-			ZipFile file = zf;
-			if (file != null) lucee.commons.io.compress.ZipUtil.close(file);
+		synchronized boolean acquire() {
+			if (released) return false;
+			readers++;
+			return true;
+		}
+
+		synchronized void done() {
+			readers--;
+			if (released && readers <= 0) lucee.commons.io.compress.ZipUtil.close(zf);
+		}
+
+		synchronized void release() {
+			if (released) return;
+			released = true;
+			if (readers <= 0) lucee.commons.io.compress.ZipUtil.close(zf);
+		}
+	}
+
+	private static final class EntryInputStream extends java.io.FilterInputStream {
+		private final Shared shared;
+		private boolean closed;
+
+		EntryInputStream(InputStream in, Shared shared) {
+			super(in);
+			this.shared = shared;
+		}
+
+		@Override
+		public void close() throws IOException {
+			if (closed) return;
+			closed = true;
+			try {
+				super.close();
+			}
+			finally {
+				shared.done();
+			}
 		}
 	}
 
