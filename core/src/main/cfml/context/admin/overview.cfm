@@ -272,6 +272,8 @@ Error Output --->
 	type="#request.adminType#"
 	password="#session["password"&request.adminType]#"
 	returnVariable="info">
+<!--- getInfo does not return the label and hash of the web context for the server admin --->
+<cfset webConfig=getPageContext().getConfig()>
 <cfadmin
 	action="getAPIKey"
 	type="#request.adminType#"
@@ -533,7 +535,7 @@ Error Output --->
 								</tr>
 								<tr>
 									<th nowrap="nowrap" scope="row">#stText.Overview.label#</th>
-									<td>#info.label?:""#</td>
+									<td>#encodeForHTML(webConfig.getLabel())#</td>
 								</tr>
 								
 								<tr>
@@ -597,7 +599,7 @@ Error Output --->
 								<cfif request.singleMode or request.adminType EQ "web">
 									<tr>
 										<th scope="row">#stText.Overview.hash#</th>
-										<td>#info.hash?:""#</td>
+										<td>#webConfig.getHash()#</td>
 									</tr>
 								</cfif>
 
