@@ -208,7 +208,7 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 						// Process segments into nested structure
 						Struct parent = this;
 						for (int j = 0; j < segments.size() - 1; j++) {
-							parent = _fill(parent, segments.get(j), new CastableStruct(Struct.TYPE_LINKED), false, scriptProteced, sameAsArray);
+							parent = _fill(parent, segments.get(j), createRequestStruct(), false, scriptProteced, sameAsArray);
 						}
 						_fill(parent, segments.get(segments.size() - 1), value, true, scriptProteced, sameAsArray);
 					}
@@ -294,6 +294,14 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 		}
 
 		return segments;
+	}
+
+	/**
+	 * creates the struct used for a field name that contains dots (e.g. "user.name"), the URL and Form
+	 * scope return a struct that tracks the origin of the data
+	 */
+	protected CastableStruct createRequestStruct() {
+		return new CastableStruct(Struct.TYPE_LINKED);
 	}
 
 	private Struct _fill(final Struct parent, String name, Object value, boolean isLast, boolean scriptProteced, boolean sameAsArray) {
