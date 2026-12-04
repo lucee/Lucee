@@ -20,6 +20,7 @@ Defaults --->
 <cfparam name="url.action2" default="list">
 <cfparam name="form.mainAction" default="none">
 <cfparam name="form.subAction" default="none">
+<cfparam name="form.formMaxParameters" default="#scope.formMaxParameters#">
 
 <cfif hasAccess>
 	<cftry>
