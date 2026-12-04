@@ -27,7 +27,6 @@ import lucee.runtime.ai.AIEngineSupport;
 import lucee.runtime.ai.AIListenerCancelException;
 import lucee.runtime.ai.AIResponseListener;
 import lucee.runtime.ai.AISessionSupport;
-import lucee.runtime.ai.AITokenLimits;
 import lucee.runtime.ai.AIUtil;
 import lucee.runtime.ai.Conversation;
 import lucee.runtime.ai.ConversationImpl;
@@ -71,7 +70,7 @@ public final class OpenAISession extends AISessionSupport {
 		checkTokenLimits();
 		long start = System.nanoTime();
 		try {
-			Struct request = beforePromptSent(PROVIDER, openaiEngine.getModel(), listener != null, buildRequest(message, null, listener != null));
+			Struct request = beforePromptSent(PROVIDER, model(), listener != null, buildRequest(message, null, listener != null));
 			String messageText = message;
 			return executeRequest(request, messageText, null, listener, start);
 		}
@@ -82,11 +81,11 @@ public final class OpenAISession extends AISessionSupport {
 			ApplicationException ae = new ApplicationException(
 					"A socket timeout occurred while querying the AI Engine [" + openaiEngine.getLabel() + "]. The configured timeout was " + getSocketTimeout() + " ms.");
 			ExceptionUtil.initCauseEL(ae, ste);
-			AIUtil.addFailedInquiry(this, PROVIDER, openaiEngine.getModel(), start, listener != null, ae);
+			AIUtil.addFailedInquiry(this, PROVIDER, model(), start, listener != null, ae);
 			throw ae;
 		}
 		catch (Exception e) {
-			AIUtil.addFailedInquiry(this, PROVIDER, openaiEngine.getModel(), start, listener != null, e);
+			AIUtil.addFailedInquiry(this, PROVIDER, model(), start, listener != null, e);
 			throw Caster.toPageException(e);
 		}
 	}
@@ -96,7 +95,7 @@ public final class OpenAISession extends AISessionSupport {
 		checkTokenLimits();
 		long start = System.nanoTime();
 		try {
-			Struct request = beforePromptSent(PROVIDER, openaiEngine.getModel(), listener != null, buildRequest(null, parts, listener != null));
+			Struct request = beforePromptSent(PROVIDER, model(), listener != null, buildRequest(null, parts, listener != null));
 			return executeRequest(request, null, parts, listener, start);
 		}
 		catch (AIListenerCancelException e) {
@@ -106,13 +105,17 @@ public final class OpenAISession extends AISessionSupport {
 			ApplicationException ae = new ApplicationException(
 					"A socket timeout occurred while querying the AI Engine [" + openaiEngine.getLabel() + "]. The configured timeout was " + getSocketTimeout() + " ms.");
 			ExceptionUtil.initCauseEL(ae, ste);
-			AIUtil.addFailedInquiry(this, PROVIDER, openaiEngine.getModel(), start, listener != null, ae);
+			AIUtil.addFailedInquiry(this, PROVIDER, model(), start, listener != null, ae);
 			throw ae;
 		}
 		catch (Exception e) {
-			AIUtil.addFailedInquiry(this, PROVIDER, openaiEngine.getModel(), start, listener != null, e);
+			AIUtil.addFailedInquiry(this, PROVIDER, model(), start, listener != null, e);
 			throw Caster.toPageException(e);
 		}
+	}
+
+	private String model() {
+		return getCallModel(openaiEngine.getModel());
 	}
 
 	private Struct buildRequest(String message, List<Part> parts, boolean stream) throws PageException {
@@ -158,7 +161,7 @@ public final class OpenAISession extends AISessionSupport {
 
 		// Build request
 		Struct request = new StructImpl(StructImpl.TYPE_LINKED);
-		request.set(KeyConstants._model, openaiEngine.getModel());
+		request.set(KeyConstants._model, model());
 		request.set(KeyConstants._messages, messages);
 		request.set(KeyConstants._stream, stream);
 
@@ -170,14 +173,16 @@ public final class OpenAISession extends AISessionSupport {
 		}
 
 		// Add temperature if set
-		Double temperature = getTemperature();
+		Double temperature = getCallTemperature();
 		if (temperature != null && openaiEngine.acceptsTemperature(Caster.toString(request.get(KeyConstants._model, null), null))) {
 			request.set(KeyConstants._temperature, temperature);
 		}
 
-		// maxTokensPerRequest also limits the answer, LDEV-6528
-		long maxPerRequest = AITokenLimits.get(openaiEngine).getMaxTokensPerRequest();
-		if (maxPerRequest > 0L && (openaiEngine.custom == null || (!openaiEngine.custom.containsKey(MAX_TOKENS) && !openaiEngine.custom.containsKey(MAX_COMPLETION_TOKENS)))) {
+		// the per-call maxTokens (LDEV-7087) and maxTokensPerRequest (LDEV-6528) also limit the answer
+		boolean callMax = hasCallMaxTokens();
+		long maxPerRequest = getCallMaxTokens(0L);
+		if (maxPerRequest > 0L
+				&& (callMax || openaiEngine.custom == null || (!openaiEngine.custom.containsKey(MAX_TOKENS) && !openaiEngine.custom.containsKey(MAX_COMPLETION_TOKENS)))) {
 			// OpenAI itself does not accept max_tokens for all models any more, other providers only know max_tokens
 			request.set(openaiEngine.isOpenAI() ? MAX_COMPLETION_TOKENS : MAX_TOKENS, maxPerRequest);
 		}
@@ -188,6 +193,8 @@ public final class OpenAISession extends AISessionSupport {
 			Entry<Key, Object> e;
 			while (it.hasNext()) {
 				e = it.next();
+				// the per-call maxTokens replaces the one of the connection
+				if (callMax && (e.getKey().equals(MAX_TOKENS) || e.getKey().equals(MAX_COMPLETION_TOKENS))) continue;
 				if (!request.containsKey(e.getKey())) {
 					request.set(e.getKey(), e.getValue());
 				}
@@ -301,10 +308,10 @@ public final class OpenAISession extends AISessionSupport {
 								Caster.toString(err.get(KeyConstants._code, null), null), response.getStatusCode());
 					}
 
-					raw = responseReceived(PROVIDER, openaiEngine.getModel(), raw);
+					raw = responseReceived(PROVIDER, model(), raw);
 
 					OpenAIResponse r = new OpenAIResponse(raw, cs);
-					AIUtil.addConversation(this, getHistoryAsList(), new ConversationImpl(RequestSupport.getInstance(messageText, parts), r), PROVIDER, openaiEngine.getModel(), start,
+					AIUtil.addConversation(this, getHistoryAsList(), new ConversationImpl(RequestSupport.getInstance(messageText, parts), r), PROVIDER, model(), start,
 							false);
 					return r;
 				}
@@ -331,7 +338,7 @@ public final class OpenAISession extends AISessionSupport {
 							line = line.substring(6);
 							if ("[DONE]".equals(line)) break;
 							LogUtil.logx(null, Log.LEVEL_DEBUG, "ai", "response chunk recieved send by [" + openaiEngine.getLabel() + "]: " + line, "ai", "application");
-							Struct chunk = chunkReceived(PROVIDER, openaiEngine.getModel(), ++chunks, Caster.toStruct(interpreter.interpret(null, line)));
+							Struct chunk = chunkReceived(PROVIDER, model(), ++chunks, Caster.toStruct(interpreter.interpret(null, line)));
 							r.setUsage(chunk);
 							// the last chunk only carries the usage and has no choices, it must not be the held chunk
 							if (chunk.get("usage", null) != null && isEmpty(Caster.toArray(chunk.get("choices", null), null))) continue;
@@ -342,7 +349,7 @@ public final class OpenAISession extends AISessionSupport {
 						}
 					}
 
-					AIUtil.addConversation(this, getHistoryAsList(), new ConversationImpl(RequestSupport.getInstance(messageText, parts), r), PROVIDER, openaiEngine.getModel(), start,
+					AIUtil.addConversation(this, getHistoryAsList(), new ConversationImpl(RequestSupport.getInstance(messageText, parts), r), PROVIDER, model(), start,
 							true);
 					return r;
 				}

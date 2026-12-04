@@ -21,7 +21,6 @@ import lucee.runtime.ai.AIEngineSupport;
 import lucee.runtime.ai.AIListenerCancelException;
 import lucee.runtime.ai.AIResponseListener;
 import lucee.runtime.ai.AISessionSupport;
-import lucee.runtime.ai.AITokenLimits;
 import lucee.runtime.ai.AIUtil;
 import lucee.runtime.ai.Conversation;
 import lucee.runtime.ai.ConversationImpl;
@@ -57,14 +56,14 @@ public final class ClaudeSession extends AISessionSupport {
 		checkTokenLimits();
 		long start = System.nanoTime();
 		try {
-			Struct requestBody = beforePromptSent(PROVIDER, engine.getModel(), listener != null, buildRequest(message, null, listener != null));
+			Struct requestBody = beforePromptSent(PROVIDER, model(), listener != null, buildRequest(message, null, listener != null));
 			return executeRequest(requestBody, message, null, listener, start);
 		}
 		catch (AIListenerCancelException e) {
 			throw e.getPageException();
 		}
 		catch (Exception e) {
-			AIUtil.addFailedInquiry(this, PROVIDER, engine.getModel(), start, listener != null, e);
+			AIUtil.addFailedInquiry(this, PROVIDER, model(), start, listener != null, e);
 			throw Caster.toPageException(e);
 		}
 	}
@@ -74,28 +73,31 @@ public final class ClaudeSession extends AISessionSupport {
 		checkTokenLimits();
 		long start = System.nanoTime();
 		try {
-			Struct requestBody = beforePromptSent(PROVIDER, engine.getModel(), listener != null, buildRequest(null, parts, listener != null));
+			Struct requestBody = beforePromptSent(PROVIDER, model(), listener != null, buildRequest(null, parts, listener != null));
 			return executeRequest(requestBody, null, parts, listener, start);
 		}
 		catch (AIListenerCancelException e) {
 			throw e.getPageException();
 		}
 		catch (Exception e) {
-			AIUtil.addFailedInquiry(this, PROVIDER, engine.getModel(), start, listener != null, e);
+			AIUtil.addFailedInquiry(this, PROVIDER, model(), start, listener != null, e);
 			throw Caster.toPageException(e);
 		}
 	}
 
+	private String model() {
+		return getCallModel(engine.getModel());
+	}
+
 	private Struct buildRequest(String message, List<Part> parts, boolean stream) throws PageException {
 		Struct requestBody = new StructImpl();
-		requestBody.set(KeyConstants._model, engine.getModel());
-		// maxTokensPerRequest also limits the answer, LDEV-6528
-		long maxPerRequest = AITokenLimits.get(engine).getMaxTokensPerRequest();
-		requestBody.set("max_tokens", maxPerRequest > 0L && maxPerRequest < 4096L ? maxPerRequest : 4096L);
+		requestBody.set(KeyConstants._model, model());
+		// the answer is limited by the per-call maxTokens, then by maxTokensPerRequest (LDEV-6528), the default depends on the model (LDEV-7087)
+		requestBody.set("max_tokens", getCallMaxTokens(ClaudeEngine.getDefaultMaxTokens(model())));
 		requestBody.set("stream", stream);
 
 		// Add temperature if set and the model accepts it
-		Double temperature = getTemperature();
+		Double temperature = getCallTemperature();
 		if (temperature != null && engine.acceptsTemperature(Caster.toString(requestBody.get(KeyConstants._model, null), null))) {
 			requestBody.set(KeyConstants._temperature, temperature);
 		}
@@ -258,11 +260,11 @@ public final class ClaudeSession extends AISessionSupport {
 							Caster.toString(err.get(KeyConstants._code, null), null), AIUtil.getStatusCode(response));
 				}
 
-				raw = responseReceived(PROVIDER, engine.getModel(), raw);
+				raw = responseReceived(PROVIDER, model(), raw);
 
 				// Create response object
 				ClaudeResponse r = new ClaudeResponse(raw, cs);
-				AIUtil.addConversation(this, getHistoryAsList(), new ConversationImpl(RequestSupport.getInstance(message, parts), r), PROVIDER, engine.getModel(), start, false);
+				AIUtil.addConversation(this, getHistoryAsList(), new ConversationImpl(RequestSupport.getInstance(message, parts), r), PROVIDER, model(), start, false);
 				return r;
 			}
 			// Handle streaming response
@@ -288,14 +290,14 @@ public final class ClaudeSession extends AISessionSupport {
 						line = line.substring(6);
 						if ("[DONE]".equals(line)) break;
 						LogUtil.logx(null, Log.LEVEL_DEBUG, "ai", "response chunk recieved send by [" + engine.getLabel() + "]: " + line, "ai", "application");
-						prev = chunkReceived(PROVIDER, engine.getModel(), ++chunks, Caster.toStruct(interpreter.interpret(null, line)));
+						prev = chunkReceived(PROVIDER, model(), ++chunks, Caster.toStruct(interpreter.interpret(null, line)));
 					}
 					if (prev != null && !r.isCancelled()) {
 						r.addPart(prev, index, true);
 					}
 				}
 
-				AIUtil.addConversation(this, getHistoryAsList(), new ConversationImpl(RequestSupport.getInstance(message, parts), r), PROVIDER, engine.getModel(), start, true);
+				AIUtil.addConversation(this, getHistoryAsList(), new ConversationImpl(RequestSupport.getInstance(message, parts), r), PROVIDER, model(), start, true);
 				return r;
 			}
 			else {

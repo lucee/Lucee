@@ -142,6 +142,21 @@ public final class ClaudeEngine extends AIEngineSupport {
 		return getModel(model);
 	}
 
+	/**
+	 * The maximum number of tokens of an answer (max_tokens, which Claude requires with every request) that is used when neither the
+	 * call nor the connection sets one (LDEV-7087). It is the output limit of the model, but at most 16000: requests that are not
+	 * streamed run into time limits of the provider and its gateways with higher values, a call that needs more can set maxTokens.
+	 */
+	public static long getDefaultMaxTokens(String model) {
+		if (model == null) return 8192L;
+		String m = model.toLowerCase();
+		if (!m.startsWith("claude-")) return 8192L;
+		// older models, with a lower limit
+		if (m.startsWith("claude-instant") || m.startsWith("claude-2") || m.startsWith("claude-3-opus") || m.startsWith("claude-3-sonnet") || m.startsWith("claude-3-haiku")) return 4096L;
+		if (m.startsWith("claude-3-5-") || m.startsWith("claude-3.5-")) return 8192L;
+		return 16000L;
+	}
+
 	@Override
 	public List<String> getFallbackModels() {
 		List<String> list = new ArrayList<>();

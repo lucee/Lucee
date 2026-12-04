@@ -11209,7 +11209,7 @@ For exception analysis and debugging, lower temperatures (0.2-0.3) are recommend
 	
 The response is returned as a string when it contains only plain text parts. When the AI returns structured data (such as tool calls), binary content (such as images), or a mix of part types, the function returns an array-like object where each element is a struct with `type`, `contenttype`, and `content` keys. That object can also be used as a string containing the concatenated plain text parts.
 
-An optional listener function receives response chunks as they arrive for real-time processing.</description>
+An optional listener function receives response chunks as they arrive for real-time processing. Instead of a listener, a struct with the listener and options for this call only (model, temperature, maxTokens) can be passed.</description>
 		<argument>
 			<name>session</name>
 			<alias>aiSession</alias>
@@ -11242,9 +11242,12 @@ The question becomes part of the conversation history and provides context for f
 		</argument>
 		<argument>
 			<name>listener</name>
-			<type>function</type>
+			<alias>options</alias>
+			<type>any</type>
 			<required>no</required>
-			<description>A user-defined function that receives the response in chunks as they arrive from the AI. This enables real-time processing or display of the response.
+			<description>A user-defined function, or a struct with options for this call.
+
+A function receives the response in chunks as they arrive from the AI. This enables real-time processing or display of the response.
 	
 The listener is called with six arguments:
 1. `part` - the chunk content (string for text, binary for non-text parts)
@@ -11254,7 +11257,15 @@ The listener is called with six arguments:
 5. `contentType` - MIME type of the chunk (for example `"text/plain"` or `"image/png"`)
 6. `partIndex` - the 1-based index of the content part in a multipart response
 	
-When a listener is provided, the function still returns the complete response using the same rules as without a listener.</description>
+When a listener is provided, the function still returns the complete response using the same rules as without a listener.
+
+Instead of a function, a struct can be passed. All keys are optional and apply to this call only, the session keeps its own settings:
+- `listener` - the listener function described above
+- `model` - the model to use for this call instead of the model of the AI connection
+- `temperature` - a number between 0.0 and 1.0 (inclusive) for this call instead of the temperature of the session
+- `maxTokens` - the maximum number of tokens of the answer for this call. It is limited by `maxTokensPerRequest` of the AI connection if that is set. Without it Claude connections use a default that fits the model.
+
+Example: `inquiryAISession( session, "Summarize this", { model: "gpt-4o-mini", temperature: 0.2, maxTokens: 2000 } )`</description>
 		</argument>
 		<return>
 			<type>any</type>
