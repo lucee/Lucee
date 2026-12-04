@@ -1537,6 +1537,8 @@ Example:
 			The path can be absolute or relative to the CFML file.
 			If the directory does not exist, Lucee generates an error.
 			If you omit this attribute, Lucee does not save enclosures.
+			Only enclosures with an http or https URL are downloaded (with the same HTTP client as cfhttp), any other value (a local or relative path, another scheme) is skipped without an error.
+			The file is saved under the last segment of the URL path.
 			To specify the directory that contains the current page, set this attribute to .(period). </description>
 	</attribute>
 		<attribute>
