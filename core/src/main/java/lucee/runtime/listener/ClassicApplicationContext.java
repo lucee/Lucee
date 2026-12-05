@@ -857,13 +857,8 @@ public final class ClassicApplicationContext extends ApplicationContextSupport {
 		return formUrlAsStruct;
 	}
 
-	public void setFormMaxParameters(PageContext pc, int formMaxParameters) {
-		boolean changed = this.formMaxParameters == null || this.formMaxParameters.intValue() != formMaxParameters;
+	public void setFormMaxParameters(int formMaxParameters) {
 		this.formMaxParameters = formMaxParameters;
-		if (changed) {
-			pc.urlScope().reinitialize(this);
-			pc.formScope().reinitialize(this);
-		}
 	}
 
 	@Override

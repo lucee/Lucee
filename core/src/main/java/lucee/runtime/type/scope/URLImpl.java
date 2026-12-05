@@ -22,7 +22,6 @@ import java.io.UnsupportedEncodingException;
 
 import lucee.commons.net.URLItem;
 import lucee.runtime.PageContext;
-import lucee.runtime.exp.PageRuntimeException;
 import lucee.runtime.listener.ApplicationContext;
 import lucee.runtime.net.http.ReqRspUtil;
 import lucee.runtime.op.Caster;
@@ -57,7 +56,7 @@ public final class URLImpl extends ScopeSupport implements URL, ScriptProtected 
 		encoding = encoding.trim().toUpperCase();
 		if (encoding.equals(this.encoding)) return;
 		this.encoding = encoding;
-		if (isInitalized()) fillDecoded(raw, encoding, isScriptProtected(), ac.getSameFieldAsArray(SCOPE_URL), ac.getFormUrlAsStruct(), ac);
+		if (isInitalized()) fillDecoded(raw, encoding, isScriptProtected(), ac.getSameFieldAsArray(SCOPE_URL), ac.getFormUrlAsStruct());
 	}
 
 	@Override
@@ -71,7 +70,7 @@ public final class URLImpl extends ScopeSupport implements URL, ScriptProtected 
 			super.initialize(pc);
 			raw = setFromQueryString(ReqRspUtil.getQueryString(pc.getHttpServletRequest()));
 
-			fillDecoded(raw, encoding, isScriptProtected(), pc.getApplicationContext().getSameFieldAsArray(SCOPE_URL), pc.getApplicationContext().getFormUrlAsStruct(), pc.getApplicationContext());
+			fillDecoded(raw, encoding, isScriptProtected(), pc.getApplicationContext().getSameFieldAsArray(SCOPE_URL), pc.getApplicationContext().getFormUrlAsStruct());
 
 			if (raw.length > 0 && pc.getConfig().isAllowURLRequestTimeout()) {
 				Object o = get(KeyConstants._RequestTimeout, null);
@@ -82,11 +81,7 @@ public final class URLImpl extends ScopeSupport implements URL, ScriptProtected 
 				Caster.toDoubleValue(o, false, -1);
 			}
 		}
-		catch (PageRuntimeException pre) {
-			throw pre;
-		}
-		catch (Exception e) {
-		}
+		catch (Exception e) {}
 	}
 
 	@Override
@@ -96,7 +91,7 @@ public final class URLImpl extends ScopeSupport implements URL, ScriptProtected 
 				scriptProtected = ((ac.getScriptProtect() & ApplicationContext.SCRIPT_PROTECT_URL) > 0) ? ScriptProtected.YES : ScriptProtected.NO;
 			}
 
-			fillDecodedEL(raw, encoding, isScriptProtected(), ac.getSameFieldAsArray(SCOPE_URL), ac.getFormUrlAsStruct(), ac);
+			fillDecodedEL(raw, encoding, isScriptProtected(), ac.getSameFieldAsArray(SCOPE_URL), ac.getFormUrlAsStruct());
 		}
 	}
 
@@ -114,7 +109,7 @@ public final class URLImpl extends ScopeSupport implements URL, ScriptProtected 
 		int _scriptProtected = scriptProtected ? ScriptProtected.YES : ScriptProtected.NO;
 		// print.out(isInitalized()+"x"+(_scriptProtected+"!="+this.scriptProtected));
 		if (isInitalized() && _scriptProtected != this.scriptProtected) {
-			fillDecodedEL(raw, encoding, scriptProtected, ac.getSameFieldAsArray(SCOPE_URL), ac.getFormUrlAsStruct(), ac);
+			fillDecodedEL(raw, encoding, scriptProtected, ac.getSameFieldAsArray(SCOPE_URL), ac.getFormUrlAsStruct());
 		}
 		this.scriptProtected = _scriptProtected;
 	}

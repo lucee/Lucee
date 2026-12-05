@@ -31,7 +31,6 @@ import lucee.commons.net.URLItem;
 import lucee.runtime.PageContext;
 import lucee.runtime.dump.DumpData;
 import lucee.runtime.dump.DumpProperties;
-import lucee.runtime.engine.ThreadLocalPageContext;
 import lucee.runtime.exp.ApplicationException;
 import lucee.runtime.exp.ExpressionException;
 import lucee.runtime.exp.PageRuntimeException;
@@ -59,10 +58,11 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 	private String dspName;
 	private static int _id = 0;
 	private int id = 0;
+	/** number of form/URL parameters of the last fill, recorded for the deferred limit check */
+	private int parameterCount;
+	private boolean parameterLimitChecked;
 	private static final byte[] EMPTY = "".getBytes();
 	private static final boolean BRACKET_NOTATION_ENABLED = Caster.toBooleanValue(SystemUtil.getSystemPropOrEnvVar("lucee.formUrlAsStruct.bracket.notation", null), true);
-	/** Default cap on form or URL parameters in one request (each repeated name counts). 0 means no limit. */
-	public static final int DEFAULT_MAX_PARAMETERS = 10000;
 
 	/**
 	 * Field <code>isInit</code>
@@ -156,51 +156,13 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 		}
 	}
 
-	/**
-	 * Resolve the form/URL parameter cap. A value greater than 0 is the limit; 0 or less means no limit.
-	 * Application.cfc ({@code this.formMaxParameters}) and the server / {@code .CFConfig.json} setting
-	 * {@code formMaxParameters} win over the system property / environment variable
-	 * {@code lucee.form.maxParameters} / {@code LUCEE_FORM_MAXPARAMETERS}. The default is
-	 * {@link #DEFAULT_MAX_PARAMETERS}.
-	 */
-	protected static int resolveMaxParameters(ApplicationContext ac) {
-		if (ac == null) {
-			PageContext pc = ThreadLocalPageContext.get();
-			if (pc != null) ac = pc.getApplicationContext();
-		}
-		if (ac != null) return ac.getFormMaxParameters();
-		return Caster.toIntValue(SystemUtil.getSystemPropOrEnvVar("lucee.form.maxParameters", null), DEFAULT_MAX_PARAMETERS);
-	}
-
-	/**
-	 * Fail the request when {@code raw} has more entries than the configured limit. Each repeated name
-	 * counts as one parameter. Does nothing when the limit is 0 or less.
-	 */
-	protected static void checkParameterCount(URLItem[] raw, ApplicationContext ac) {
-		int max = resolveMaxParameters(ac);
-		if (max > 0 && raw != null && raw.length > max) {
-			throw new PageRuntimeException(new ApplicationException("The request exceeds the maximum number of form or URL parameters (" + max
-					+ "). Increase lucee.form.maxParameters, LUCEE_FORM_MAXPARAMETERS, this.formMaxParameters, or the formMaxParameters setting in .CFConfig.json if this request is intended. Set the value to 0 for no limit."));
-		}
-	}
-
 	protected void fillDecodedEL(URLItem[] raw, String encoding, boolean scriptProteced, boolean sameAsArray, boolean formUrlAsStruct) {
-		fillDecodedEL(raw, encoding, scriptProteced, sameAsArray, formUrlAsStruct, null);
-	}
-
-	protected void fillDecodedEL(URLItem[] raw, String encoding, boolean scriptProteced, boolean sameAsArray, boolean formUrlAsStruct, ApplicationContext ac) {
 		try {
-			fillDecoded(raw, encoding, scriptProteced, sameAsArray, formUrlAsStruct, ac);
-		}
-		catch (PageRuntimeException pre) {
-			throw pre;
+			fillDecoded(raw, encoding, scriptProteced, sameAsArray, formUrlAsStruct);
 		}
 		catch (UnsupportedEncodingException e) {
 			try {
-				fillDecoded(raw, "iso-8859-1", scriptProteced, sameAsArray, formUrlAsStruct, ac);
-			}
-			catch (PageRuntimeException pre) {
-				throw pre;
+				fillDecoded(raw, "iso-8859-1", scriptProteced, sameAsArray, formUrlAsStruct);
 			}
 			catch (Exception e1) {
 			}
@@ -218,13 +180,12 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 	 * @throws ApplicationException
 	 */
 	protected void fillDecoded(URLItem[] raw, String encoding, boolean scriptProteced, boolean sameAsArray, boolean formUrlAsStruct) throws UnsupportedEncodingException {
-		fillDecoded(raw, encoding, scriptProteced, sameAsArray, formUrlAsStruct, null);
-	}
-
-	protected void fillDecoded(URLItem[] raw, String encoding, boolean scriptProteced, boolean sameAsArray, boolean formUrlAsStruct, ApplicationContext ac)
-			throws UnsupportedEncodingException {
 		clear();
-		checkParameterCount(raw, ac);
+		// only record the count here, the limit is enforced by checkParameterLimit once the application context is known
+		if (raw.length != parameterCount) {
+			parameterCount = raw.length;
+			parameterLimitChecked = false;
+		}
 		try {
 			String name, value;
 			// Object curr;
@@ -482,6 +443,27 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 	public void release(PageContext pc) {
 		clear();
 		isInit = false;
+		parameterCount = 0;
+		parameterLimitChecked = false;
+	}
+
+	/**
+	 * Fail the request when the number of form/URL parameters recorded by the last fill is above the limit
+	 * of the given application context (this.formMaxParameters, else the server / .CFConfig.json /
+	 * lucee.form.maxParameters setting; 0 or less means no limit). The scope is filled before Application.cfc
+	 * is applied, so the app's own limit is not known then; this is called once it is. A given count is only
+	 * checked once.
+	 */
+	public void checkParameterLimit(ApplicationContext ac) {
+		if (parameterLimitChecked || ac == null) return;
+		parameterLimitChecked = true;
+		int count = parameterCount;
+		if (count == 0) return;
+		int max = ac.getFormMaxParameters();
+		if (max > 0 && count > max) {
+			throw new PageRuntimeException(new ApplicationException("The request exceeds the maximum number of form or URL parameters (" + max
+					+ "). Increase lucee.form.maxParameters, LUCEE_FORM_MAXPARAMETERS, this.formMaxParameters, or the formMaxParameters setting in .CFConfig.json if this request is intended. Set the value to 0 for no limit."));
+		}
 	}
 
 	/**
