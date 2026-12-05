@@ -33,11 +33,11 @@
 
 <cfset flushName="#stText.Buttons.flush# (#structCount(ctCacheList())#)">
 <cftry>
+	<!--- the flush button shows a live path count, so it is identified by its name, not by its label --->
+	<cfif structKeyExists(form, "flushCache")>
+		<cfset ctCacheClear()>
+	</cfif>
 	<cfswitch expression="#form.mainAction#">
-		<!--- UPDATE --->
-		<cfcase value="#flushName#">
-			 <cfset ctCacheClear()>
-		</cfcase>
 		<!--- update --->
 		<cfcase value="#stText.Buttons.Update#">
 			
@@ -83,11 +83,14 @@
 						<cfif arrayIndexExists( data.archivePaths, idx ) and len( trim( data.archivePaths[ idx ] ) )>
 							<cfset filename = trim( data.archivePaths[ idx ] )>
 						</cfif>
+						<cfif right( filename, len( ext ) + 1 ) NEQ "." & ext>
+							<cfset filename = filename & "." & ext>
+						</cfif>
 						<cfset target = expandPath( "{lucee-config}/context/archives/" & filename )>
 						<cfset count = 0>
 						<cfwhile fileExists( target )>
 							<cfset count = count + 1>
-							<cfset target = expandPath( "{lucee-config}/context/archives/" & replace( filename, '.' & ext, count & '.' & ext ) )>
+							<cfset target = expandPath( "{lucee-config}/context/archives/" & reReplaceNoCase( filename, "(\.#ext#)$", count & "\1" ) )>
 						</cfwhile>
 					</cfif>
 					<cfadmin 

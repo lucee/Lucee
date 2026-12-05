@@ -300,7 +300,7 @@ if(structKeyExists(arguments.custom, "metrics_Charts")) {
 											<tr>
 												<td class="label">Architecture</td>
 												<td class="cfdebug">
-													<cfif server.os.archModel NEQ server.os.archModel>
+													<cfif server.os.archModel NEQ server.java.archModel>
 														OS #server.os.archModel#bit/JRE #server.java.archModel#bit
 													<cfelse>
 														#server.os.archModel#bit

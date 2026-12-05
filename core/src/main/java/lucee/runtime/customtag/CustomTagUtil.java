@@ -101,31 +101,15 @@ public final class CustomTagUtil {
 		InitFile initFile;
 		if (current == null) current = pc.getCurrentPageSource();
 
-		// CACHE
-		// check local
-		String localCacheName = null;
 		Mapping[] actms = pc.getApplicationContext().getCustomTagMappings();
 		Mapping[] cctms = config.getCustomTagMappings();
 
+		// CACHE
+		String cacheKey = null;
 		if (doCache) {
-			if (pc.getConfig().doLocalCustomTag()) {
-				localCacheName = current.getDisplayPath().replace('\\', '/');
-				localCacheName = "local:" + localCacheName.substring(0, localCacheName.lastIndexOf('/') + 1).concat(name);
-				initFile = config.getCTInitFile(pc, localCacheName);
-				if (initFile != null) return initFile;
-			}
-
-			// cache application mapping
-			if (actms != null) for (int i = 0; i < actms.length; i++) {
-				initFile = config.getCTInitFile(pc, "application:" + actms[i].hashCode() + "/" + name);
-				if (initFile != null) return initFile;
-			}
-
-			// cache config mapping
-			if (cctms != null) for (int i = 0; i < cctms.length; i++) {
-				initFile = config.getCTInitFile(pc, "config:" + cctms[i].hashCode() + "/" + name);
-				if (initFile != null) return initFile;
-			}
+			cacheKey = toCacheKey(config.doLocalCustomTag() ? current : null, actms, cctms, name);
+			initFile = config.getCTInitFile(pc, cacheKey);
+			if (initFile != null) return initFile;
 		}
 
 		// SEARCH
@@ -138,7 +122,7 @@ public final class CustomTagUtil {
 				// ps = MappingImpl.isOK(arr);
 				if (MappingImpl.isOK(ps)) {
 					initFile = new InitFile(pc, ps, filenames[i]);
-					if (doCache) config.putCTInitFile(localCacheName, initFile);
+					if (doCache) config.putCTInitFile(cacheKey, initFile);
 					return initFile;
 				}
 			}
@@ -150,7 +134,7 @@ public final class CustomTagUtil {
 				ps = getMapping(actms, filenames[i], doCustomTagDeepSearch);
 				if (ps != null) {
 					initFile = new InitFile(pc, ps, filenames[i]);
-					if (doCache) config.putCTInitFile("application:" + ps.getMapping().hashCode() + "/" + name, initFile);
+					if (doCache) config.putCTInitFile(cacheKey, initFile);
 					return initFile;
 				}
 			}
@@ -161,12 +145,37 @@ public final class CustomTagUtil {
 			ps = getMapping(cctms, filenames[i], doCustomTagDeepSearch);
 			if (ps != null) {
 				initFile = new InitFile(pc, ps, filenames[i]);
-				if (doCache) config.putCTInitFile("config:" + ps.getMapping().hashCode() + "/" + name, initFile);
+				if (doCache) config.putCTInitFile(cacheKey, initFile);
 				return initFile;
 			}
 		}
 
 		return defaultValue;
+	}
+
+	/**
+	 * LDEV-7067: which file is found depends on all the locations searched and on their order, so all of them are
+	 * part of the key. With a key per location, a tag cached for one location hides the same tag in a location
+	 * that is searched earlier.
+	 */
+	private static String toCacheKey(PageSource local, Mapping[] actms, Mapping[] cctms, String name) {
+		StringBuilder sb = new StringBuilder();
+		if (local != null) {
+			String path = local.getDisplayPath().replace('\\', '/');
+			sb.append("local:").append(path, 0, path.lastIndexOf('/') + 1).append(';');
+		}
+		appendMappings(sb, "application:", actms);
+		appendMappings(sb, "config:", cctms);
+		return sb.append('/').append(name).toString();
+	}
+
+	private static void appendMappings(StringBuilder sb, String type, Mapping[] mappings) {
+		if (mappings == null || mappings.length == 0) return;
+		sb.append(type);
+		for (Mapping m: mappings) {
+			sb.append(m.hashCode()).append(',');
+		}
+		sb.append(';');
 	}
 
 	public static String[] getFileNames(Config config, String name) throws ExpressionException {

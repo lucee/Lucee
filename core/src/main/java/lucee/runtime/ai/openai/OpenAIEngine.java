@@ -145,6 +145,17 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 	private Boolean multiPartSupported;
 	URI chatCompletionsURI;
 	Struct custom;
+	/**
+	 * LDEV-6831: request parameters of OpenAI (and OpenAI compatible providers like Ollama) that are
+	 * passed through from the connection settings
+	 */
+	public static final String[] PROVIDER_PARAMETERS = new String[] { "frequency_penalty", "logit_bias", "logprobs", "top_logprobs", "max_tokens",
+			"max_completion_tokens", "n", "presence_penalty", "response_format", "seed", "service_tier", "stop", "stream_options", "top_p", "tools", "tool_choice",
+			"parallel_tool_calls", "user", "reasoning_effort", "store", "metadata", "modalities", "audio", "prediction", "verbosity", "web_search_options",
+			"safety_identifier", "prompt_cache_key",
+			// Ollama
+			"options", "format", "keep_alive", "think" };
+
 	/** the provider rejected stream_options, so no usage in a stream can be requested (LDEV-6527) */
 	volatile boolean streamUsageRejected;
 	Map<String, String> headers;
@@ -250,7 +261,7 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 		// token limits, LDEV-6528
 		readTokenLimits(props);
 
-		this.custom = props;
+		this.custom = AIUtil.toProviderParameters(name, props, PROVIDER_PARAMETERS);
 
 		return this;
 	}

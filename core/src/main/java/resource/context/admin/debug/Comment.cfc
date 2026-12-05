@@ -99,7 +99,7 @@
 				
 				if(StructKeyExists(server.os,"archModel") and StructKeyExists(server.java,"archModel")) {
 					echo("Architecture: ");
-					if(server.os.archModel NEQ server.os.archModel)
+					if(server.os.archModel NEQ server.java.archModel)
 						echo("OS #server.os.archModel#bit/JRE #server.java.archModel#bit");
 					else 
 						echo("#server.os.archModel#bit");

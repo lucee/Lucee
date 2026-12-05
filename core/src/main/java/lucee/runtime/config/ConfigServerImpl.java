@@ -4028,7 +4028,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 						Map<String, String> args = new HashMap<>();
 						args.put("lock-timeout", "1000");
 						args.put("case-sensitive", "true");
-						list.add(new ResourceProviderDef("tar", new ClassDefinitionImpl<>(CacheResourceProvider.class), args));
+						list.add(new ResourceProviderDef("ram", new ClassDefinitionImpl<>(CacheResourceProvider.class), args));
 					}
 					if (!hasS3) {
 						ClassDefinition s3Class = new ClassDefinitionImpl(DummyS3ResourceProvider.class);
