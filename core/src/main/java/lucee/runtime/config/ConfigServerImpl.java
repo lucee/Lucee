@@ -1126,6 +1126,12 @@ public final class ConfigServerImpl implements ConfigServerPro {
 					+ "If disabled, it remains a flat key: URL['person.name'].");
 	private final ConfigValue<Boolean> formUrlAsStruct = new ConfigValue<>(metaFormUrlAsStruct);
 
+	public final static Prop<Integer> metaFormMaxParameters = Prop.integer().keys("formMaxParameters").systemPropEnvVar("lucee.form.maxParameters")
+			.defaultValue(10000).description(
+					"Maximum number of form or URL parameters in one request (each repeated name counts). The default is 10000. Set to 0 for no limit. "
+							+ "Tomcat's maxParameterCount does not apply to Lucee's own form and URL parsing. Can also be set per application with this.formMaxParameters.");
+	private final ConfigValue<Integer> formMaxParameters = new ConfigValue<>(metaFormMaxParameters);
+
 	public final static Prop<Boolean> metaVariableNameExpressions = Prop.bool().keys("variableNameExpressions").systemPropEnvVar("lucee.variable.name.expressions")
 			.defaultValue(false)
 			.description("When false (the default), runtime variable-name strings such as the path argument of structGet, isDefined, empty, valueList, structSort, "
@@ -7543,6 +7549,16 @@ public final class ConfigServerImpl implements ConfigServerPro {
 	// = true
 	public ConfigServerImpl resetFormUrlAsStruct() {
 		formUrlAsStruct.reset();
+		return this;
+	}
+
+	@Override
+	public int getFormMaxParameters() {
+		return formMaxParameters.get(this, root);
+	}
+
+	public ConfigServerImpl resetFormMaxParameters() {
+		formMaxParameters.reset();
 		return this;
 	}
 
