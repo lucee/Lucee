@@ -826,13 +826,21 @@ public final class POM {
 	}
 
 	public Collection<POM> getJarPOMs(boolean optional) throws IOException {
+		return getJarPOMs(optional, true);
+	}
+
+	/**
+	 * @param download if false, only the pom files are loaded, the jar of a returned POM is downloaded
+	 *            when calling getArtifact()
+	 */
+	public Collection<POM> getJarPOMs(boolean optional, boolean download) throws IOException {
 		// LDEV-6747 only one version per groupId:artifactId, the nearest to this pom wins (Maven dependency
 		// mediation)
 		Map<String, POM> map = new LinkedHashMap<>();
 		initXML();
 		// current
 		if ("jar".equalsIgnoreCase(this.artifactExtension)) {
-			if (getArtifact() != null) {
+			if (!download || getArtifact() != null) {
 				map.put(toGroupArtifact(this), this);
 			}
 		}
@@ -841,7 +849,7 @@ public final class POM {
 		if (dependencies != null) {
 			for (POM p: dependencies) {
 				if ("jar".equalsIgnoreCase(p.artifactExtension)) {
-					if (p.getArtifact() != null) {
+					if (!download || p.getArtifact() != null) {
 						map.putIfAbsent(toGroupArtifact(p), p);
 					}
 				}

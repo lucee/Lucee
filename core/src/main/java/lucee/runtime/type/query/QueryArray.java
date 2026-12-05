@@ -28,6 +28,7 @@ public final class QueryArray extends ArrayImpl implements QueryResult {
 	private String cacheId;
 	private String cacheType;
 	private int updateCount;
+	private lucee.runtime.type.Query generatedKeys;
 	private Key[] columnNames;
 	private String datasourceName;
 
@@ -79,6 +80,7 @@ public final class QueryArray extends ArrayImpl implements QueryResult {
 		qa.columnNames = columnNames;
 		qa.executionTime = executionTime;
 		qa.updateCount = updateCount;
+		qa.generatedKeys = generatedKeys;
 		qa.datasourceName = datasourceName;
 		return duplicate(qa, deepCopy);
 	}
@@ -165,6 +167,15 @@ public final class QueryArray extends ArrayImpl implements QueryResult {
 	@Override
 	public void setUpdateCount(int updateCount) {
 		this.updateCount = updateCount;
+	}
+
+	@Override
+	public lucee.runtime.type.Query getGeneratedKeys() {
+		return generatedKeys;
+	}
+
+	public void setGeneratedKeys(lucee.runtime.type.Query generatedKeys) {
+		this.generatedKeys = generatedKeys;
 	}
 
 	@Override

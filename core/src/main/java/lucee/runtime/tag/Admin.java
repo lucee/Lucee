@@ -1743,6 +1743,11 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		else {
 			sct.setEL("configServerDir", config.getConfigDir().getAbsolutePath());
 			sct.setEL("configWebDir", configWeb.getConfigDir().getAbsolutePath());
+			// LDEV-7074 the Overview shows label and hash of the web context the Administrator runs in, also when the server config is used
+			if (configWeb instanceof ConfigWebPro) {
+				sct.setEL(KeyConstants._label, ((ConfigWebPro) configWeb).getLabel());
+				sct.setEL(KeyConstants._hash, ((ConfigWebPro) configWeb).getHash());
+			}
 		}
 
 		sct.setEL(KeyConstants._config, config.getConfigFile().getAbsolutePath());

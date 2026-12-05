@@ -47,6 +47,8 @@ public final class NativeSwitch extends StatementBaseNoFinal implements FlowCont
 	private final int value;
 	private Label end;
 	private Statement defaultCase;
+	// position of the default case within the cases (-1 or >= cases.size(): after the last case)
+	private int defaultIndex = -1;
 	List<Case> cases = new ArrayList<Case>();
 	private Label[] labels = new Label[0];
 	private int[] values = new int[0];
@@ -72,8 +74,16 @@ public final class NativeSwitch extends StatementBaseNoFinal implements FlowCont
 
 		Iterator<Case> it = cases.iterator();
 		Case c;
+		int index = 0;
+		boolean defaultDone = false;
 		while (it.hasNext()) {
 			c = it.next();
+			// a default case in front of other cases, written in source order so fall through works as written
+			if (!defaultDone && index++ == defaultIndex) {
+				adapter.visitLabel(beforeDefault);
+				if (defaultCase != null) defaultCase.writeOut(bc);
+				defaultDone = true;
+			}
 			adapter.visitLabel(c.label);
 			// Don't emit case wrapper lines - the body statements have their own line numbers.
 			// Emitting start/end here causes bytecode position conflicts since no instructions
@@ -84,8 +94,10 @@ public final class NativeSwitch extends StatementBaseNoFinal implements FlowCont
 			}
 		}
 
-		adapter.visitLabel(beforeDefault);
-		if (defaultCase != null) defaultCase.writeOut(bc);
+		if (!defaultDone) {
+			adapter.visitLabel(beforeDefault);
+			if (defaultCase != null) defaultCase.writeOut(bc);
+		}
 		adapter.visitLabel(end);
 
 	}
@@ -121,7 +133,16 @@ public final class NativeSwitch extends StatementBaseNoFinal implements FlowCont
 	}
 
 	public void addDefaultCase(Statement defaultStatement) {
+		addDefaultCase(defaultStatement, -1);
+	}
+
+	/**
+	 * @param defaultStatement body of the default case
+	 * @param index number of cases in front of the default case, -1 for after the last case
+	 */
+	public void addDefaultCase(Statement defaultStatement, int index) {
 		this.defaultCase = defaultStatement;
+		this.defaultIndex = index;
 	}
 
 	class Case {

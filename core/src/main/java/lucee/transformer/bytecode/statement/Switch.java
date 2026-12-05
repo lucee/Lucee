@@ -49,6 +49,8 @@ public final class Switch extends StatementBaseNoFinal implements FlowControlBre
 
 	private List<Case> cases = new ArrayList<Case>();
 	private Body defaultCase;
+	// number of cases in front of the default case (the default case does not have to be the last one)
+	private int defaultIndex = -1;
 	private Expression expr;
 
 	private Label end;
@@ -70,6 +72,7 @@ public final class Switch extends StatementBaseNoFinal implements FlowControlBre
 
 	public void setDefaultCase(Body body) {
 		defaultCase = body;
+		defaultIndex = cases.size();
 		body.setParent(this);
 	}
 
@@ -108,21 +111,26 @@ public final class Switch extends StatementBaseNoFinal implements FlowControlBre
 			adapter.invokeStatic(Types.ARRAY_UTIL, CASE_MATCHES);
 			adapter.ifZCmp(GeneratorAdapter.NE, bodies[i++]);
 		}
-		Label beforeDefault = new Label();
-		adapter.goTo(beforeDefault);
+		// no case matched: jump to the default body, or to the end of the switch if there is none
+		Label defaultLabel = new Label();
+		adapter.goTo(defaultCase != null ? defaultLabel : end);
 
-		// bodies in source order so they fall through, default last
+		// bodies in source order so they fall through, the default body sits at its source position (it does not have to be the last one)
 		i = 0;
 		for (Case c: cases) {
+			if (defaultCase != null && i == defaultIndex) writeOutDefault(bc, adapter, defaultLabel);
 			adapter.visitLabel(bodies[i++]);
 			bc.visitLine(c.startPos);
 			c.body.writeOut(bc);
 			bc.visitLine(c.endPos);
 		}
-
-		adapter.visitLabel(beforeDefault);
-		if (defaultCase != null) defaultCase.writeOut(bc);
+		if (defaultCase != null && defaultIndex >= cases.size()) writeOutDefault(bc, adapter, defaultLabel);
 		adapter.visitLabel(end);
+	}
+
+	private void writeOutDefault(BytecodeContext bc, GeneratorAdapter adapter, Label defaultLabel) throws TransformerException {
+		adapter.visitLabel(defaultLabel);
+		defaultCase.writeOut(bc);
 	}
 
 	/**
