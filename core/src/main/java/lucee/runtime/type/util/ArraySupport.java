@@ -372,7 +372,13 @@ public abstract class ArraySupport extends AbstractList implements ArrayPro, Lis
 	 * return it, otherwise null
 	 */
 	private UDF getUDFAtIndex(Key methodName) {
-		int index = Caster.toIntValue(methodName.getString(), Integer.MIN_VALUE);
+		String str = methodName.getString();
+		if (str.isEmpty()) return null;
+		// LDEV-7100 member function names (each, map, len, ...) can never be an index, skip the number cast
+		// for them, it throws and catches a NumberFormatException on every array member function call
+		char c = str.charAt(0);
+		if ((c < '0' || c > '9') && c != '-' && c != '+' && c != '.') return null;
+		int index = Caster.toIntValue(str, Integer.MIN_VALUE);
 		if (index == Integer.MIN_VALUE) return null;
 		Object value = get(methodName, null);
 		return value instanceof UDF ? (UDF) value : null;
