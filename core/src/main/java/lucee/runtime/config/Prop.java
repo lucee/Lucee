@@ -467,6 +467,12 @@ public class Prop<T> {
 	// the admin input is always a flat struct keyed by the config key(s), so the value is read flat
 	// (ignoring any parent), while it is stored under this prop's canonical parent + keys[0]
 	public void write(ConfigServerImpl config, Struct input) throws PageException {
+		write(config, input, false);
+	}
+
+	// keepDefault: store the value even when it equals the default, so it counts as explicitly defined
+	// (see isDefined) and overrides a legacy alias that would otherwise apply
+	public void write(ConfigServerImpl config, Struct input, boolean keepDefault) throws PageException {
 
 		Struct root = config.raw();
 
@@ -478,10 +484,15 @@ public class Prop<T> {
 		}
 
 		// a setting defined via system property / environment variable always takes precedence over the
-		// config file (see get()), so updating it here would silently have no effect - fail with a clear
+		// config file (see get()), so changing it here would silently have no effect - fail with a clear
 		// message instead of writing a value that will be ignored.
+		// If the incoming value is unchanged, skip the write so a multi-setting admin update (LDEV-6925)
+		// can still save the other settings of the same page.
 		String envSource = getEnvVarSystemPropSource();
 		if (envSource != null) {
+			T incoming = getFromInput(config, input);
+			T current = get(config, root, true);
+			if (Objects.equals(incoming, current)) return;
 			String settingName = StringUtil.isEmpty(parent, true) ? keys[0] : (parent + "." + keys[0]);
 			throw new ApplicationException("cannot update the setting [" + settingName + "], because it is defined via the system property [" + envSource
 					+ "] / environment variable [" + SystemUtil.convertSystemPropToEnvVar(envSource) + "], which takes precedence over the configuration file");
@@ -516,7 +527,7 @@ public class Prop<T> {
 		}
 
 		Key key = KeyImpl.init(keys[0]);
-		if (existing == defaultValue) {
+		if (existing == defaultValue && !keepDefault) {
 			data.removeEL(key);
 		}
 		else {
@@ -659,7 +670,10 @@ public class Prop<T> {
 				for (String key: envVarSystemProps()) {
 					Object val = SystemUtil.getSystemPropOrEnvVarObject(key, null);
 					if (StringUtil.isEmpty(val)) continue;
-					Array arr = Caster.toArray(val, null);
+					// LDEV-6551: only the explicitly declared names (systemPropEnvVar(...)) accept a plain
+					// string / comma separated list, the generated names (e.g. lucee.extensions) keep their
+					// own handling
+					Array arr = isCustomEnvVarSystemProp(key) ? toEnvVarArray(val) : Caster.toArray(val, null);
 					if (arr == null) continue;
 					list(config, arr, list, Prop.SOURCE_SYSPROPENVVAR);
 
@@ -694,6 +708,44 @@ public class Prop<T> {
 			}
 
 		}
+	}
+
+	private boolean isCustomEnvVarSystemProp(String key) {
+		if (customEnvVarSystemProps == null) return false;
+		for (String k: customEnvVarSystemProps) {
+			if (k.equals(key)) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * LDEV-6551: a list defined as system property / environment variable is a single value, a comma
+	 * separated list, a JSON array (or a single JSON object), or the indexed form (name.0, name.1, ...)
+	 */
+	private static Array toEnvVarArray(Object val) throws PageException {
+		if (val instanceof CharSequence) {
+			String str = val.toString().trim();
+			if (str.isEmpty()) return null;
+			if (str.startsWith("[") || str.startsWith("{")) {
+				Object obj = new JSONExpressionInterpreter(false, JSONExpressionInterpreter.FORMAT_JSON5).interpret(null, str);
+				Array arr = Caster.toArray(obj, null);
+				if (arr != null && !(obj instanceof Struct)) return arr;
+				arr = new ArrayImpl();
+				arr.appendEL(obj);
+				return arr;
+			}
+			Array arr = new ArrayImpl();
+			for (String item: ListUtil.listToStringArray(str, ',')) {
+				if (!StringUtil.isEmpty(item, true)) arr.appendEL(item.trim());
+			}
+			return arr;
+		}
+		if (val instanceof Struct && !(val instanceof Array)) {
+			Array arr = new ArrayImpl();
+			arr.appendEL(val);
+			return arr;
+		}
+		return Caster.toArray(val, null);
 	}
 
 	private void list(ConfigServerImpl config, Array raw, List<T> list, short source) throws PageException {

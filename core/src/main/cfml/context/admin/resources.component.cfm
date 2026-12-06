@@ -33,23 +33,11 @@ Defaults --->
 <cfparam name="form.mainAction" default="none">
 <cfparam name="form.subAction" default="none">
 <cftry>
+	<!--- the flush button shows a live path count, so it is identified by its name, not by its label --->
+	<cfif structKeyExists(form, "flushCache")>
+		<cfset componentCacheClear()>
+	</cfif>
 	<cfswitch expression="#form.mainAction#">
-	
-	
-	
-	
-    
-    
-    
-    
-    
-    
-    
-		<cfcase value="#flushName#">
-           <cfset componentCacheClear()>
-            
-            
-        </cfcase>
         <cfcase value="#stText.Buttons.Update#">
         
         
@@ -87,11 +75,14 @@ Defaults --->
 						<cfif arrayIndexExists( data.archivePaths, idx ) and len( trim( data.archivePaths[ idx ] ) )>
 							<cfset filename = trim( data.archivePaths[ idx ] )>
 						</cfif>
+						<cfif right( filename, len( ext ) + 1 ) NEQ "." & ext>
+							<cfset filename = filename & "." & ext>
+						</cfif>
 						<cfset target = expandPath( "{lucee-config}/context/archives/" & filename )>
 						<cfset count = 0>
 						<cfwhile fileExists( target )>
 							<cfset count = count + 1>
-							<cfset target = expandPath( "{lucee-config}/context/archives/" & replace( filename, '.' & ext, count & '.' & ext ) )>
+							<cfset target = expandPath( "{lucee-config}/context/archives/" & reReplaceNoCase( filename, "(\.#ext#)$", count & "\1" ) )>
 						</cfwhile>
 					</cfif>
 					<cfadmin 
@@ -206,11 +197,11 @@ Defaults --->
                     
                     componentDumpTemplate="#form.componentDumpTemplate#"
                     componentDataMemberDefaultAccess="#form.componentDataMemberAccess#"
-                    triggerDataMember="#isDefined('form.triggerDataMember')#"
-                    useShadow="#isDefined('form.componentUseVariablesScope')#"
+                    triggerDataMember="#form.triggerDataMember ?: form.componentImplicitNotation ?: false#"
+                    useShadow="#isDefined('form.componentUseVariablesScope') and form.componentUseVariablesScope#"
                     componentDefaultImport="#form.componentAutoImport#"
-                    componentLocalSearch="#isDefined('form.componentLocalSearch')#"
-                    componentPathCache="#isDefined('form.componentUseCachePath')#"
+                    componentLocalSearch="#isDefined('form.componentLocalSearch') and form.componentLocalSearch#"
+                    componentPathCache="#isDefined('form.componentUseCachePath') and form.componentUseCachePath#"
                     componentDeepSearch="#isDefined('form.componentDeepSearch') and form.componentDeepSearch EQ true#"
 					returnformat="#form.returnformat?:"wddx"#"
 						

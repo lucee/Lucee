@@ -41,7 +41,7 @@ public class LabelFactory implements PropFactory<LabelFactory.Label> {
 		String id = ConfigUtil.getAsString("id", data, null);
 		String _name = ConfigUtil.getAsString("name", data, null);
 		if (id != null && _name != null) {
-			return new Label(id, name);
+			return new Label(id, _name);
 		}
 		throw new ApplicationException("attribute [id] and [name] are required");
 	}

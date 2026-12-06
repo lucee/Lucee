@@ -399,6 +399,41 @@
 	</scriptdef>
 
 	<!--
+		When a Maven .sha1 sidecar is present (usual on Central), verify the download
+		with Ant's checksum task. maven.lucee-services.com does not always publish
+		sidecars; then this is skipped.
+	-->
+	<macrodef name="verify-maven-sha1">
+		<attribute name="file"/>
+		<attribute name="url"/>
+		<sequential>
+			<local name="sha.file"/>
+			<local name="sha.present"/>
+			<local name="sha.ok"/>
+			<local name="sha.bad"/>
+			<property name="sha.file" value="@{file}.sha1"/>
+			<get src="@{url}.sha1" dest="${sha.file}" ignoreerrors="true"/>
+			<condition property="sha.present">
+				<and>
+					<available file="${sha.file}"/>
+					<length file="${sha.file}" when="greater" length="0"/>
+				</and>
+			</condition>
+			<echo unless:set="sha.present" level="info">no .sha1 sidecar for @{url}, skipping checksum verification</echo>
+			<checksum if:set="sha.present" file="@{file}" algorithm="SHA" fileext=".sha1" verifyproperty="sha.ok"/>
+			<condition property="sha.bad">
+				<and>
+					<isset property="sha.present"/>
+					<equals arg1="${sha.ok}" arg2="false"/>
+				</and>
+			</condition>
+			<fail if="sha.bad" message="SHA-1 mismatch for @{file} against @{url}.sha1"/>
+			<echo if:set="sha.ok" level="info">SHA-1 verified for @{file}</echo>
+			<delete file="${sha.file}" quiet="true"/>
+		</sequential>
+	</macrodef>
+
+	<!--
 		Downloads into the build cache. The download goes to a name only this build process uses and is only moved to the
 		final name once it is complete, so a build in another git worktree sharing the cache never copies a partial download.
 	-->
@@ -413,6 +448,7 @@
 			<property name="cache.part" value="@{dest}.part.${build.pid}"/>
 			<get src="@{src}" dest="${cache.part}" ignoreerrors="true"/>
 			<isCompleteArchive file="${cache.part}" property="cache.downloaded"/>
+			<verify-maven-sha1 if:set="cache.downloaded" file="${cache.part}" url="@{src}"/>
 			<publishToCache if:set="cache.downloaded" part="${cache.part}" dest="@{dest}"/>
 			<delete unless:set="cache.downloaded" file="${cache.part}" quiet="true"/>
 			<condition property="cache.failed">

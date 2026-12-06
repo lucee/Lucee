@@ -228,7 +228,8 @@ public final class JavaSettingsImpl implements JavaSettings {
 			String key;
 			POM existing;
 			for (POM pom: poms) {
-				jarPoms = pom.getJarPOMs(loadOptionalResources);
+				// LDEV-7066 do not download the jars yet, only the highest version of an artifact is used
+				jarPoms = pom.getJarPOMs(loadOptionalResources, false);
 				if (jarPoms != null) {
 
 					for (POM p: jarPoms) {

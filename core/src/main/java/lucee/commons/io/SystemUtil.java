@@ -1090,9 +1090,27 @@ public final class SystemUtil {
 		}
 
 		public TemplateLine(String templateAndLine) {
+			// LDEV-6945: only treat "template:line" as a split when the suffix is a line number.
+			// Otherwise a Windows path such as D:\app\test.cfc is truncated to "D".
 			int index = templateAndLine.lastIndexOf(':');
-			this.template = index == -1 ? templateAndLine : templateAndLine.substring(0, index);
-			this.line = index == -1 ? 0 : Caster.toIntValue(templateAndLine.substring(index + 1), 0);
+			String suffix = index == -1 ? "" : templateAndLine.substring(index + 1);
+			if (index > 1 && isLineNumber(suffix)) {
+				this.template = templateAndLine.substring(0, index);
+				this.line = Caster.toIntValue(suffix, 0);
+			}
+			else {
+				this.template = templateAndLine;
+				this.line = 0;
+			}
+		}
+
+		private static boolean isLineNumber(String suffix) {
+			if (suffix == null || suffix.isEmpty()) return false;
+			for (int i = 0; i < suffix.length(); i++) {
+				char c = suffix.charAt(i);
+				if (c < '0' || c > '9') return false;
+			}
+			return true;
 		}
 
 		@Override
@@ -1419,11 +1437,20 @@ public final class SystemUtil {
 		}
 
 		if (can) {
+			// LDEV-6551: the indexed form can be 0 based (name.0, name.1, ...), CFML arrays are 1 based
+			int offset = 0;
+			it = data.entryIterator();
+			while (it.hasNext()) {
+				if (Caster.toIntValue(it.next().getKey().getString(), 1) < 1) {
+					offset = 1;
+					break;
+				}
+			}
 			it = data.entryIterator();
 			Array arr = new ArrayImpl(1);
 			while (it.hasNext()) {
 				Entry<Key, Object> e = it.next();
-				arr.setEL(e.getKey(), e.getValue());
+				arr.setEL(Caster.toIntValue(e.getKey().getString(), 0) + offset, e.getValue());
 			}
 			return arr;
 		}

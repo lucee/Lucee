@@ -23,7 +23,6 @@ import java.util.Iterator;
 import java.util.List;
 
 import lucee.commons.cli.Command;
-import lucee.commons.cli.CommandResult;
 import lucee.commons.io.res.Resource;
 import lucee.commons.io.res.util.ResourceUtil;
 import lucee.commons.lang.SerializableObject;

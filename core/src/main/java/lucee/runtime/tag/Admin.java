@@ -696,6 +696,7 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		else if (check("updateApplicationListener", ACCESS_FREE) && check2(ACCESS_WRITE)) doUpdateApplicationListener();
 		else if (check("updateCachedWithin", ACCESS_FREE) && check2(ACCESS_WRITE)) doUpdateCachedWithin();
 		else if (check("updateproxy", ACCESS_FREE) && check2(ACCESS_WRITE)) doUpdateProxy();
+		else if (check("removeproxy", ACCESS_FREE) && check2(ACCESS_WRITE)) doRemoveProxy();
 		else if (check("updateCharset", ACCESS_FREE) && check2(ACCESS_WRITE)) doUpdateCharset();
 		else if (check("updatecomponent", ACCESS_FREE) && check2(ACCESS_WRITE)) doUpdateComponent();
 		else if (check("updatescope", ACCESS_FREE) && check2(ACCESS_WRITE)) {
@@ -1870,6 +1871,11 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		else {
 			sct.setEL("configServerDir", config.getConfigDir().getAbsolutePath());
 			sct.setEL("configWebDir", configWeb.getConfigDir().getAbsolutePath());
+			// LDEV-7074 the Overview shows label and hash of the web context the Administrator runs in, also when the server config is used
+			if (configWeb instanceof ConfigWebPro) {
+				sct.setEL(KeyConstants._label, ((ConfigWebPro) configWeb).getLabel());
+				sct.setEL(KeyConstants._hash, ((ConfigWebPro) configWeb).getHash());
+			}
 		}
 
 		sct.setEL(KeyConstants._config, config.getConfigFile().getAbsolutePath());
@@ -2064,16 +2070,17 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		admin.checkWriteAccess();
 
 		Struct input = mapLegacyDebugAttributes(attributes);
+		boolean keepDefault = ConfigServerImpl.hasLegacyDebugOptions();
 
-		ConfigServerImpl.metaDebugOptionsDatabase.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsTemplate.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsException.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsTracing.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsDump.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsTimer.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsImplicitAccess.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsQueryUsage.write(configServer, input);
-		ConfigServerImpl.metaDebugOptionsThread.write(configServer, input);
+		ConfigServerImpl.metaDebugOptionsDatabase.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsTemplate.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsException.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsTracing.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsDump.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsTimer.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsImplicitAccess.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsQueryUsage.write(configServer, input, keepDefault);
+		ConfigServerImpl.metaDebugOptionsThread.write(configServer, input, keepDefault);
 
 		store();
 		ConfigUtil.getConfigServerImpl(config).resetDebugOptions();
@@ -3337,14 +3344,14 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		admin.updateORMSetting(ORMConfigurationImpl.load(config, null, settings, null, oc));
 
 		store();
-
+		ConfigUtil.getConfigServerImpl(config).resetORMConfig();
 	}
 
 	private void doResetORMSetting() throws SecurityException, PageException {
 		config.getORMConfig();
 		admin.resetORMSetting();
 		store();
-
+		ConfigUtil.getConfigServerImpl(config).resetORMConfig();
 	}
 
 	private void doUpdatePerformanceSettings() throws SecurityException, PageException {
@@ -3372,6 +3379,9 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 			attributes.setEL(KeyImpl.init("preserveCase"), !Caster.toBooleanValue(dotNotationUpperCase));
 		}
 		ConfigServerImpl.metaPreserveCase.write(configServer, attributes);
+		// the legacy key is only honoured while [preserveCase] is not defined, but [preserveCase] is
+		// removed when set to its default (false), so a leftover legacy value would mask it
+		configServer.raw().removeEL(KeyImpl.init("dotNotationUpperCase"));
 
 		admin.updateCompilerSettings(getBoolObject("admin", "UpdateCompilerSettings", "suppressWSBeforeArg"), getBoolObject("admin", "UpdateCompilerSettings", "nullSupport"),
 				getBoolObject("admin", "UpdateCompilerSettings", "handleUnquotedAttrValueAsString"), getInteger("admin", "UpdateCompilerSettings", "externalizeStringGTE"),
@@ -4724,6 +4734,11 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 
 		admin.checkWriteAccess();
 
+		// all attributes are required, otherwise a missing (or misspelled) one silently resets the setting to its default
+		getBool("admin", "UpdateLoginSettings", "loginCaptcha");
+		getInt("admin", "UpdateLoginSettings", "loginDelay");
+		getBool("admin", "UpdateLoginSettings", "loginRememberme");
+
 		ConfigServerImpl.metaLoginCaptcha.write(configServer, attributes);
 		ConfigServerImpl.metaLoginDelay.write(configServer, attributes);
 		ConfigServerImpl.metaRememberMe.write(configServer, attributes);
@@ -4974,6 +4989,12 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		ConfigUtil.getConfigServerImpl(config).resetProxyData();
 	}
 
+	private void doRemoveProxy() throws PageException {
+		admin.removeProxy();
+		store();
+		ConfigUtil.getConfigServerImpl(config).resetProxyData();
+	}
+
 	private void doUpdateCharset() throws PageException {
 		admin.updateResourceCharset(getString("admin", action, "resourceCharset"));
 		admin.updateTemplateCharset(getString("admin", action, "templateCharset"));
@@ -5154,7 +5175,8 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		ProxyData pd = config.getProxyData();
 		String port = pd == null || pd.getPort() <= 0 ? "" : Caster.toString(pd.getPort());
 
-		// sct.set("enabled",Caster.toBoolean(config.isProxyEnable()));
+		// effective value, so an env var / system property (LUCEE_PROXY_ENABLED) is reflected
+		sct.set(KeyConstants._enabled, ConfigUtil.getConfigServerImpl(config).getProxyEnabled());
 		sct.set(KeyConstants._port, port);
 		sct.set(KeyConstants._server, pd == null ? "" : emptyIfNull(pd.getServer()));
 		sct.set(KeyConstants._username, pd == null ? "" : emptyIfNull(pd.getUsername()));

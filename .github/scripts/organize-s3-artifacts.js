@@ -1,7 +1,9 @@
 import { S3Client, ListObjectsV2Command, CopyObjectCommand, DeleteObjectCommand, PutObjectCommand, GetObjectCommand, HeadObjectCommand, GetBucketLocationCommand } from '@aws-sdk/client-s3';
 import {
   generateAndUploadDirectoryListing,
-  generateAndUploadGroupMetadata
+  generateAndUploadGroupMetadata,
+  sortVersions,
+  findLatestRelease
 } from './maven-group-metadata.js';
 
 // Helper function to log with timestamp
@@ -121,7 +123,7 @@ async function run() {
       log(`${'='.repeat(60)}`);
 
       try {
-        const versionStats = await processVersion(s3Client, bucket, version, operation, dryRun);
+        const versionStats = await processVersion(s3Client, bucket, version, operation, dryRun, i === 0);
         totalProcessed += versionStats.processed;
         totalMissing += versionStats.missing;
         totalSkipped += versionStats.skipped;
@@ -187,7 +189,7 @@ async function run() {
   }
 }
 
-async function processVersion(s3Client, bucket, version, operation, dryRun) {
+async function processVersion(s3Client, bucket, version, operation, dryRun, isFirst = false) {
   log(`Starting processing for version: ${version}`);
 
   // Define file mappings from source to target for this version
@@ -229,7 +231,7 @@ async function processVersion(s3Client, bucket, version, operation, dryRun) {
   log(`Found ${fileMappings.length} file mappings to process for version ${version}`);
 
   // In dry run mode, also list files in bucket to help with debugging (only for first version)
-  if (dryRun && version === versions[0]) {
+  if (dryRun && isFirst) {
     try {
       log('Listing files in S3 bucket (first 50 files):');
       const listResponse = await s3Client.send(new ListObjectsV2Command({
@@ -547,23 +549,13 @@ function addVersionToMetadata(existingXml, newVersion, timestamp) {
     existingVersions.push(newVersion);
   }
   
-  // Sort versions (simple string sort, which works reasonably well for semantic versions)
-  existingVersions.sort();
-  
-  // Determine latest and release versions
-  const latest = newVersion; // Always set the new version as latest
-  let release = '';
-  
-  // Find the latest non-SNAPSHOT version for release
-  for (let i = existingVersions.length - 1; i >= 0; i--) {
-    if (!existingVersions[i].includes('SNAPSHOT')) {
-      release = existingVersions[i];
-      break;
-    }
-  }
-  
+  // Maven version order (not string order, not publish order), latest = highest, release = highest non-SNAPSHOT
+  const sortedVersions = sortVersions(existingVersions);
+  const latest = sortedVersions[sortedVersions.length - 1];
+  const release = findLatestRelease(sortedVersions);
+
   // Generate properly formatted XML
-  const versionsXml = existingVersions.map(v => `      <version>${v}</version>`).join('\n');
+  const versionsXml = sortedVersions.map(v => `      <version>${v}</version>`).join('\n');
   
   return `<?xml version="1.0" encoding="UTF-8"?>
 <metadata>

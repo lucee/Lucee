@@ -560,7 +560,7 @@ public final class FileTag extends BodyTagImpl {
 		}
 		catch (Throwable t) {
 			ExceptionUtil.rethrowIfNecessary(t);
-			throw new ApplicationException(t.getMessage());
+			throw Directory.toApplicationException("Failed to move file [" + source + "] to [" + destination + "]", t);
 		}
 
 		setMode(destination, mode);
@@ -668,7 +668,7 @@ public final class FileTag extends BodyTagImpl {
 		}
 		catch (Throwable t) {
 			ExceptionUtil.rethrowIfNecessary(t);
-			throw new ApplicationException(t.getMessage());
+			throw Directory.toApplicationException("Failed to delete file [" + file + "]", t);
 		}
 	}
 
