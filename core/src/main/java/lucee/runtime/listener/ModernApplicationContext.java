@@ -746,6 +746,22 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 		return Scope.SCOPE_URL == scope ? sameURLFieldAsArray : sameFormFieldAsArray;
 	}
 
+	/**
+	 * LDEV-7105: used by the cfapplication tag (sameFormFieldsAsArray / sameURLFieldsAsArray)
+	 */
+	public void setSameFieldAsArray(PageContext pc, int scope, boolean sameFieldAsArray) {
+		boolean changed = getSameFieldAsArray(scope) != sameFieldAsArray;
+		if (Scope.SCOPE_URL == scope) sameURLFieldAsArray = sameFieldAsArray;
+		else sameFormFieldAsArray = sameFieldAsArray;
+		if (changed) {
+			pc = ThreadLocalPageContext.get(pc);
+			if (pc != null) {
+				if (Scope.SCOPE_URL == scope) pc.urlScope().reinitialize(this);
+				else pc.formScope().reinitialize(this);
+			}
+		}
+	}
+
 	public void initSameFieldAsArray(PageContext pc) {
 
 		// Form
