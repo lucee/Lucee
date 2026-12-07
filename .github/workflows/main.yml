@@ -369,7 +369,10 @@ jobs:
           REVISION_ARGS=(-Drevision="$VERSION")
           echo "------- Using -Drevision=$VERSION -------";
         fi
-        if [ "${{ secrets.GPG_PASSPHRASE }}" == "" ]; then
+        # LDEV-6674: PR builds and non-deploy pushes must only test, even when GPG secrets
+        # are present. Otherwise a pom qualifier such as -RC is treated as a pre-release
+        # deploy (DID_DEPLOY=true) and artifacts can be uploaded.
+        if [ "${{ env.DO_DEPLOY }}" != "true" ] || [ "${{ secrets.GPG_PASSPHRASE }}" == "" ]; then
           echo "------- Maven Test on ${{ github.event_name }} ---------";
           mvn -B -e -f loader/pom.xml "${REVISION_ARGS[@]}" test -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
         elif [[ "$VERSION" == *-SNAPSHOT ]]; then
@@ -431,7 +434,7 @@ jobs:
         fi
     - name: Attach Lucee artifacts (express zip, jar, light, zero, lco) to the GitHub release
       # LDEV-6529: releases only (no snapshots), uses the files this job just built, nothing comes from cdn.lucee.org
-      if: ${{ env.DID_DEPLOY == 'true' && env.VERSION != '' && !contains(env.VERSION, '-SNAPSHOT') }}
+      if: ${{ env.DO_DEPLOY == 'true' && env.DID_DEPLOY == 'true' && env.VERSION != '' && !contains(env.VERSION, '-SNAPSHOT') }}
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
@@ -501,7 +504,9 @@ jobs:
       # from then on a missing secret or a failed upload fails the job. Not skipped when an earlier step failed, so a published
       # version is never left without its R2 copy; only a cancelled run skips it.
       # SNAPSHOTs go to <R2_PREFIX><R2_SNAPSHOT_PREFIX> (default snapshots/, as in the Maven bridge worker), everything else to <R2_PREFIX>.
-      if: ${{ !cancelled() && env.DID_DEPLOY == 'true' && env.VERSION != '' && vars.R2_ENDPOINT != '' && vars.R2_BUCKET != '' }}
+      # Also requires DO_DEPLOY, so a PR or non-deploy push cannot upload even if DID_DEPLOY was set.
+      # Keep !cancelled() so a real deploy still gets its R2 copy if a later step (e.g. attach) failed.
+      if: ${{ !cancelled() && env.DO_DEPLOY == 'true' && env.DID_DEPLOY == 'true' && env.VERSION != '' && vars.R2_ENDPOINT != '' && vars.R2_BUCKET != '' }}
       env:
         INPUT_VERSION: ${{ env.VERSION }}
         INPUT_DIR: ${{ github.workspace }}/loader/target
