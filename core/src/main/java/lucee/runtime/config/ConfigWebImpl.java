@@ -2021,6 +2021,11 @@ public final class ConfigWebImpl implements ConfigWebPro {
 	}
 
 	@Override
+	public int getFormMaxParameters() {
+		return cs.getFormMaxParameters();
+	}
+
+	@Override
 	public boolean getVariableNameExpressions() {
 		return cs.getVariableNameExpressions();
 	}

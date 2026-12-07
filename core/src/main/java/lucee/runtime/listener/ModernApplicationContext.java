@@ -155,6 +155,7 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 	private Boolean sameFormFieldAsArray;
 	private Boolean sameURLFieldAsArray;
 	private boolean formUrlAsStruct;
+	private int formMaxParameters;
 	private Map<String, CustomType> customTypes;
 	private boolean cgiScopeReadonly;
 	private boolean preciseMath;
@@ -776,6 +777,10 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 		}
 		else formUrlAsStruct = ((ConfigPro) config).getFormUrlAsStruct();
 
+		o = get(component, KeyConstants._formMaxParameters, null);
+		if (o != null) formMaxParameters = Caster.toIntValue(o, ((ConfigPro) config).getFormMaxParameters());
+		else formMaxParameters = ((ConfigPro) config).getFormMaxParameters();
+
 		if (oldForm != sameFormFieldAsArray || oldMerge != formUrlAsStruct) {
 			pc = ThreadLocalPageContext.get(pc);
 			if (pc != null) pc.formScope().reinitialize(this);
@@ -804,6 +809,11 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 				pc.formScope().reinitialize(this);
 			}
 		}
+	}
+
+	@Override
+	public int getFormMaxParameters() {
+		return formMaxParameters;
 	}
 
 	public void initContext(PageContext pc) {

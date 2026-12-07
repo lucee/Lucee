@@ -250,6 +250,7 @@ public class ModernAppListener extends AppListenerSupport {
 		}
 		else {
 			// apps.put(pc.getApplicationContext().getName(), null);
+			pci.checkParameterLimit();
 
 			if (rl != null) {
 				requestedPage = rl.execute(pc, requestedPage);
