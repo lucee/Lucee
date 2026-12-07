@@ -216,7 +216,8 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 					}
 				}
 				else {
-					_fill(this, name, value, true, scriptProteced, sameAsArray);
+					// with formUrlAsStruct=false a trailing [] stays part of the name (q[]=1&q[]=2 -> "q[]": "1,2")
+					_fill(this, name, value, true, scriptProteced, sameAsArray, formUrlAsStruct);
 				}
 			}
 		}
@@ -311,6 +312,10 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 	}
 
 	private Struct _fill(final Struct parent, String name, Object value, boolean isLast, boolean scriptProteced, boolean sameAsArray) {
+		return _fill(parent, name, value, isLast, scriptProteced, sameAsArray, true);
+	}
+
+	private Struct _fill(final Struct parent, String name, Object value, boolean isLast, boolean scriptProteced, boolean sameAsArray, boolean arrayNotation) {
 		Object curr;
 		boolean isArrayDef = false;
 		Collection.Key key = KeyImpl.init(name);
@@ -320,7 +325,7 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 			value = ScriptProtect.translate((String) value);
 		}
 
-		if (name.length() > 2 && name.endsWith("[]")) {
+		if (arrayNotation && name.length() > 2 && name.endsWith("[]")) {
 			isArrayDef = true;
 			name = name.substring(0, name.length() - 2);
 			key = KeyImpl.init(name);
