@@ -190,16 +190,16 @@ loop struct=driverNames index="name" item="componentPath" {
 									<tr>
 										<td><cfinputClassic type="text" name="life_days_#ms.recordcount+1#" value="#data.life.days#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutDaysValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutDaysValue##stText.Mail.life##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="life_hours_#ms.recordcount+1#" value="#data.life.hours#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutHoursValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutHoursValue##stText.Mail.life##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="life_minutes_#ms.recordcount+1#" value="#data.life.minutes#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutMinutesValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutMinutesValue##stText.Mail.life##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="life_seconds_#ms.recordcount+1#" value="#data.life.seconds#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutSecondsValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutSecondsValue##stText.Mail.life##stText.Scopes.TimeoutIntegerValue#"></td>
 									</tr>
 
 							</tbody>
@@ -228,16 +228,16 @@ loop struct=driverNames index="name" item="componentPath" {
 									<tr>
 										<td><cfinputClassic type="text" name="idle_days_#ms.recordcount+1#" value="#data.idle.days#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutDaysValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutDaysValue##stText.Mail.idle##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="idle_hours_#ms.recordcount+1#" value="#data.idle.hours#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutHoursValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutHoursValue##stText.Mail.idle##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="idle_minutes_#ms.recordcount+1#" value="#data.idle.minutes#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutMinutesValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutMinutesValue##stText.Mail.idle##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="idle_seconds_#ms.recordcount+1#" value="#data.idle.seconds#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutSecondsValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutSecondsValue##stText.Mail.idle##stText.Scopes.TimeoutIntegerValue#"></td>
 									</tr>
 
 							</tbody>
