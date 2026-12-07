@@ -1454,6 +1454,7 @@
       "inspecttemplateonceShort": "Once",
       "inspectTemplateInterval": "Interval Settings",
       "inspectTemplateIntervalDesc": "In 'Auto' mode, Lucee conducts background checks for detecting changes in templates, effectively balancing performance with update responsiveness. The Standard Check Interval, defined in milliseconds, determines the usual frequency of these checks. When a change is detected, Lucee shifts to the Accelerated Check Interval for more frequent monitoring, thus increasing responsiveness to any further changes. Instead of immediately reverting to the standard interval, Lucee gradually transitions from the accelerated pace back to the standard frequency over time, ensuring a smoother adjustment between heightened monitoring and regular operation. Configure these intervals based on the expected frequency of updates to your templates and your specific performance considerations.",
+      "inspectTemplateIntervalError": " must be an integer between 1 and 999999999",
       "inspectTemplateIntervalSlow": "Standard Check Interval (ms)",
       "inspectTemplateIntervalSlowDesc": "Set the frequency, in milliseconds, for regular background checks. This interval is used for routine monitoring of template changes.",
       "inspectTemplateIntervalFast": "Accelerated Check Interval (ms)",
