@@ -324,7 +324,7 @@ public final class QueryImpl implements Query, Objects, QueryResult {
 					if (fillResult(pc, qry, qr, keyName, dc, stat.getResultSet(), maxrow, true, createGeneratedKeys, tz)) break;
 				}
 				else if ((uc = setUpdateCount(qry != null ? qry : qr, stat)) != -1) {
-					if (uc > 0 && createGeneratedKeys && qry != null) qry.setGeneratedKeys(dc, stat, tz);
+					if (uc > 0 && createGeneratedKeys) setGeneratedKeys(qry, qr, dc, stat, tz);
 				}
 				else break;
 
@@ -478,7 +478,7 @@ public final class QueryImpl implements Query, Objects, QueryResult {
 		}
 		finally {
 			// we need to look for any possible generated keys from the query
-			if (createGeneratedKeys && hasPossibleGeneratedKeys && qry != null) {
+			if (createGeneratedKeys && hasPossibleGeneratedKeys) {
 				/*
 				 * The MSSQL driver recommends always checking for generated keys after all recordsets have been
 				 * parsed. This will prevent the Statement.getGeneratedKeys() from advancing the recordset.
@@ -488,7 +488,7 @@ public final class QueryImpl implements Query, Objects, QueryResult {
 				 * statement-must-be-executed-before-any-results-can-be-obtained-error-with-jdbc-20?forum=
 				 * sqldataaccess
 				 */
-				qry.setGeneratedKeys(dc, stat, tz);
+				setGeneratedKeys(qry, qr, dc, stat, tz);
 			}
 			// if(closeStatement)
 			DBUtil.closeEL(stat);
@@ -521,18 +521,25 @@ public final class QueryImpl implements Query, Objects, QueryResult {
 		return -1;
 	}
 
-	private boolean setGeneratedKeys(DatasourceConnection dc, Statement stat, TimeZone tz) {
+	private static void setGeneratedKeys(QueryImpl qry, QueryResult qr, DatasourceConnection dc, Statement stat, TimeZone tz) {
 		try {
-			ResultSet rs = stat.getGeneratedKeys();
-			return setGeneratedKeys(dc, rs, tz);
+			setGeneratedKeys(qry, qr, dc, stat.getGeneratedKeys(), tz);
 		}
 		catch (Throwable t) {
 			ExceptionUtil.rethrowIfNecessary(t);
-			return false;
 		}
 	}
 
-	private boolean setGeneratedKeys(DatasourceConnection dc, ResultSet rs, TimeZone tz) throws PageException {
+	private static void setGeneratedKeys(QueryImpl qry, QueryResult qr, DatasourceConnection dc, ResultSet rs, TimeZone tz) throws PageException {
+		QueryImpl keys = toGeneratedKeys(dc, rs, tz);
+		if (keys == null) return;
+		if (qry != null) qry.generatedKeys = keys;
+		// LDEV-4425 returntype array / struct
+		else if (qr instanceof QueryArray) ((QueryArray) qr).setGeneratedKeys(keys);
+		else if (qr instanceof QueryStruct) ((QueryStruct) qr).setGeneratedKeys(keys);
+	}
+
+	private static QueryImpl toGeneratedKeys(DatasourceConnection dc, ResultSet rs, TimeZone tz) throws PageException {
 		if (DataSourceUtil.isMSSQL(dc)) {
 			QueryImpl results = new QueryImpl(rs, "", tz);
 			int columnCount = results.getColumnCount();
@@ -542,23 +549,17 @@ public final class QueryImpl implements Query, Objects, QueryResult {
 				results.renameEL(GENERATEDKEYS, KeyConstants._IDENTITYCOL);
 				results.renameEL(KeyConstants._ID, KeyConstants._IDENTITYCOL);
 			}
-			if (DataSourceUtil.isMSSQLDriver(dc) && ((columnCount > 1) || results.getIndexFromKey(KeyConstants._IDENTITYCOL) == -1)) {
-				return false;
-			}
 			/*
 			 * The SQL Server driver can end up advancing to a new recordset that is not part of the resultset
 			 * for a INSERT/UPDATE operation. So if we do not find the identity column or we have more than once
 			 * column, we should just ignore the results.
 			 */
-
-			// save the results
-			generatedKeys = results;
+			if (DataSourceUtil.isMSSQLDriver(dc) && ((columnCount > 1) || results.getIndexFromKey(KeyConstants._IDENTITYCOL) == -1)) {
+				return null;
+			}
+			return results;
 		}
-		else {
-			generatedKeys = new QueryImpl(rs, "", tz);
-		}
-
-		return true;
+		return new QueryImpl(rs, "", tz);
 	}
 
 	private static void setItems(PageContext pc, TimeZone tz, PreparedStatement preStat, SQLItem[] items) throws DatabaseException, PageException, SQLException {
@@ -651,10 +652,8 @@ public final class QueryImpl implements Query, Objects, QueryResult {
 			if (createGeneratedKeys && columncount == 1 && columnNames[0].equals(GENERATED_KEYS) && dc != null && DataSourceUtil.isMSSQLDriver(dc)) {
 				columncount = 0;
 				columnNames = null;
-				if (qry != null) {
-					columns = null;
-					qry.setGeneratedKeys(dc, result, tz);
-				}
+				if (qry != null) columns = null;
+				setGeneratedKeys(qry, qr, dc, result, tz);
 				return false;
 			}
 

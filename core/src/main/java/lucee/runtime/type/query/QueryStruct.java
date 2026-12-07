@@ -32,6 +32,7 @@ public final class QueryStruct extends StructImpl implements QueryResult {
 	private String cacheId;
 	private String cacheType;
 	private int updateCount;
+	private lucee.runtime.type.Query generatedKeys;
 	private Key[] columnNames;
 	private boolean isSingleRecord = false;
 	private String datasourceName;
@@ -85,6 +86,7 @@ public final class QueryStruct extends StructImpl implements QueryResult {
 		qa.columnNames = columnNames;
 		qa.executionTime = executionTime;
 		qa.updateCount = updateCount;
+		qa.generatedKeys = generatedKeys;
 		qa.datasourceName = datasourceName;
 		copy(this, qa, deepCopy);
 		return qa;
@@ -175,6 +177,15 @@ public final class QueryStruct extends StructImpl implements QueryResult {
 	@Override
 	public void setUpdateCount(int updateCount) {
 		this.updateCount = updateCount;
+	}
+
+	@Override
+	public lucee.runtime.type.Query getGeneratedKeys() {
+		return generatedKeys;
+	}
+
+	public void setGeneratedKeys(lucee.runtime.type.Query generatedKeys) {
+		this.generatedKeys = generatedKeys;
 	}
 
 	@Override

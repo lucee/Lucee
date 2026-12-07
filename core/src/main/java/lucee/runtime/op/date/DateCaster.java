@@ -324,7 +324,17 @@ public final class DateCaster {
 			}
 		}
 		if (useCommomDateParserAsWell) return DateCaster.toDateSimple(str, CONVERTING_TYPE_NONE, true, tz, defaultValue);
+		// LDEV-4305 ISO 8601 (yyyy-mm-dd..) does not depend on the locale, only checked when no locale format matched
+		if (isISODateLike(str)) return DateCaster.toDateSimple(str, CONVERTING_TYPE_NONE, true, tz, defaultValue);
 		return defaultValue;
+	}
+
+	private static boolean isISODateLike(String str) {
+		if (str.length() < 7 || str.charAt(4) != '-') return false;
+		for (int i = 0; i < 4; i++) {
+			if (!Character.isDigit(str.charAt(i))) return false;
+		}
+		return true;
 	}
 
 	public static DateTime toDateAdvanced(String str, TimeZone timeZone, DateTime defaultValue) {

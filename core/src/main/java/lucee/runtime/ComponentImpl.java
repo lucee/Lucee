@@ -813,6 +813,9 @@ public final class ComponentImpl extends StructSupport implements IteratorablePr
 		return onMissingMethod(pc, access, member, key.getString(), args, namedArgs, superAccess);
 	}
 
+	private static final Collection.Key MISSING_METHOD_NAME = KeyImpl.getInstance("missingMethodName");
+	private static final Collection.Key MISSING_METHOD_ARGS = KeyImpl.getInstance("missingMethodArguments");
+
 	public Object onMissingMethod(PageContext pc, int access, Member member, String name, Object _args[], Struct _namedArgs, boolean superAccess) throws PageException {
 		Member ommm = access == -1 ? getMember(pc, KeyConstants._onmissingmethod, false, superAccess) : getMember(access, KeyConstants._onmissingmethod, false, superAccess);
 		if (ommm instanceof UDF) {
@@ -834,9 +837,14 @@ public final class ComponentImpl extends StructSupport implements IteratorablePr
 
 			}
 
-			// Struct newArgs=new StructImpl(StructImpl.TYPE_SYNC);
-			// newArgs.setEL(MISSING_METHOD_NAME, name);
-			// newArgs.setEL(MISSING_METHOD_ARGS, args);
+			// LDEV-3605 no arguments declared: pass them by name like ACF (missingMethodName,
+			// missingMethodArguments), arguments[1] / arguments[2] still work
+			if (((UDF) ommm).getFunctionArguments().length == 0) {
+				Struct newNamedArgs = new StructImpl(Struct.TYPE_LINKED);
+				newNamedArgs.setEL(MISSING_METHOD_NAME, name);
+				newNamedArgs.setEL(MISSING_METHOD_ARGS, args);
+				return _call(pc, KeyConstants._onmissingmethod, (UDF) ommm, newNamedArgs, null);
+			}
 			Object[] newArgs = new Object[] { name, args };
 
 			return _call(pc, KeyConstants._onmissingmethod, (UDF) ommm, null, newArgs);
@@ -2211,12 +2219,25 @@ public final class ComponentImpl extends StructSupport implements IteratorablePr
 		registerUDF(key, jf);
 	}
 
-	public void registerStaticUDF(Key key, UDFProperties prop) {
+	public void registerStaticUDF(Key key, UDFProperties prop) throws ApplicationException {
+		checkStaticFinal(null, key);
 		_static.setEL(null, key, new UDFImpl(prop, this));
 	}
 
-	public void registerStaticUDF(Key key, UDFProperties prop, PageContext pc) {
+	public void registerStaticUDF(Key key, UDFProperties prop, PageContext pc) throws ApplicationException {
+		checkStaticFinal(pc, key);
 		_static.setEL(pc, key, new UDFImpl(prop, this));
+	}
+
+	private void checkStaticFinal(PageContext pc, Key key) throws ApplicationException {
+		// LDEV-3683 a static function declared as final in a base component cannot be overridden
+		if (_static != null) {
+			Pair<Member, ComponentImpl> p = _static.getFinalFromBase(pc, key);
+			if (p != null) {
+				throw new ApplicationException("The static function [" + key + "] of the component [" + _getPageSource().getDisplayPath()
+						+ "] cannot override the static function of the base component [" + p.getValue()._getPageSource().getDisplayPath() + "], that function is declared as 'final'.");
+			}
+		}
 	}
 
 	public void registerUDF(Key key, UDF udf, boolean useShadow, boolean injected) throws ApplicationException {

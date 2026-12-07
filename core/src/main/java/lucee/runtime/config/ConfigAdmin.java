@@ -2657,6 +2657,15 @@ public final class ConfigAdmin {
 		if (!StringUtil.isEmpty(password)) proxy.setEL("password", password);
 	}
 
+	public void removeProxy() throws SecurityException {
+		checkWriteAccess();
+		boolean hasAccess = ConfigUtil.hasAccess(config, SecurityManager.TYPE_SETTING);
+
+		if (!hasAccess) throw new SecurityException("no access to remove proxy settings");
+
+		root.removeEL(KeyImpl.init("proxy"));
+	}
+
 	/**
 	 * enable or desable session management
 	 * 
@@ -3604,8 +3613,24 @@ public final class ConfigAdmin {
 
 		if (!hasAccess) throw new SecurityException("Access Denied to update ORM Settings");
 
-		Struct orm = _getRootElement("orm");
-		if (root.containsKey("orm")) rem(root, "orm");
+		Object obj = root.get("orm", null);
+		if (!(obj instanceof Struct)) {
+			if (obj != null) rem(root, "orm");
+			return;
+		}
+		Struct orm = (Struct) obj;
+
+		// only the settings are reset, the engine definition installed by the ORM extension is kept
+		for (Key key: orm.keys()) {
+			if (!isORMEngineKey(key.getLowerString())) orm.removeEL(key);
+		}
+		if (orm.isEmpty()) rem(root, "orm");
+	}
+
+	private static boolean isORMEngineKey(String key) {
+		// "engine" prefix, or without prefix as written by older versions
+		return key.startsWith("engine") || key.equals("class") || key.equals("classname") || key.equals("class-name") || key.equals("maven") || key.equals("component")
+				|| key.equals("bundlename") || key.equals("bundle-name") || key.equals("bundleversion") || key.equals("bundle-version");
 	}
 
 	public void updateORMSetting(ORMConfiguration oc) throws SecurityException {
@@ -3627,10 +3652,12 @@ public final class ConfigAdmin {
 		orm.setEL("schema", Caster.toString(oc.getSchema(), ""));
 		orm.setEL("logSql", Caster.toString(oc.logSQL(), "false"));
 		orm.setEL("saveMapping", Caster.toString(oc.saveMapping(), "false"));
-		orm.setEL("secondaryCacheEnable", Caster.toString(oc.secondaryCacheEnabled(), "false"));
+		orm.setEL("secondaryCacheEnabled", Caster.toString(oc.secondaryCacheEnabled(), "false"));
 		orm.setEL("useDbForMapping", Caster.toString(oc.useDBForMapping(), "true"));
 		orm.setEL("ormConfig", Caster.toString(oc.getOrmConfig(), ""));
-		orm.setEL("sqlCcript", Caster.toString(oc.getSqlScript(), "true"));
+		// misspelled keys written by older versions, they were never read
+		rem(orm, "secondaryCacheEnable");
+		rem(orm, "sqlCcript");
 
 		if (oc.isDefaultCfcLocation()) {
 			rem(orm, "cfcLocation");
@@ -5602,6 +5629,10 @@ public final class ConfigAdmin {
 		}
 
 		// ConfigWeb
+		deployFileFromStream(root, is, realpath, closeStream, filesDeployed);
+	}
+
+	private static void deployFileFromStream(Resource root, InputStream is, String realpath, boolean closeStream, List<Resource> filesDeployed) throws IOException {
 		Resource trg = root.getRealResource(realpath);
 		if (trg.exists()) trg.remove(true);
 		Resource p = trg.getParentResource();
@@ -5614,7 +5645,9 @@ public final class ConfigAdmin {
 		if (ArrayUtil.isEmpty(realpathes)) return;
 		for (int i = 0; i < realpathes.length; i++) {
 			logger.log(Log.LEVEL_INFO, "extension", "Remove plugin [" + realpathes[i] + "]");
-			removeFiles(config, ((ConfigPro) config).getPluginDirectory(), realpathes[i]);
+			// LDEV-6960 plugins are shared by all web contexts, so remove them even before a web context exists (e.g. extension removed from .CFConfig.json on startup)
+			Resource trg = ((ConfigPro) config).getPluginDirectory().getRealResource(realpathes[i]);
+			if (trg.exists()) trg.remove(true);
 		}
 	}
 
@@ -5903,7 +5936,8 @@ public final class ConfigAdmin {
 
 	Resource[] updatePlugin(InputStream is, String realpath, boolean closeStream) throws PageException, IOException {
 		List<Resource> filesDeployed = new ArrayList<Resource>();
-		deployFilesFromStream(config, config.getPluginDirectory(), is, realpath, closeStream, filesDeployed);
+		// LDEV-5847 plugins are shared by all web contexts, so deploy them even before a web context exists (e.g. extensions installed via .CFConfig.json on startup)
+		deployFileFromStream(config.getPluginDirectory(), is, realpath, closeStream, filesDeployed);
 		return filesDeployed.toArray(new Resource[filesDeployed.size()]);
 	}
 

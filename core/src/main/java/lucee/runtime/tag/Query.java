@@ -871,9 +871,8 @@ public final class Query extends BodyTagTryCatchFinallyImpl {
 			if (includeSQL) meta.setEL(KeyConstants._SQL, sqlQuery.getSQLString());
 
 			// GENERATED KEYS
-			lucee.runtime.type.Query qi = Caster.toQuery(queryResult, null);
-			if (qi != null) {
-				lucee.runtime.type.Query qryKeys = qi.getGeneratedKeys();
+			{
+				lucee.runtime.type.Query qryKeys = queryResult.getGeneratedKeys();
 				if (qryKeys != null) {
 					StringBuilder generatedKey = new StringBuilder(), sb;
 					Collection.Key[] columnNames = qryKeys.getColumnNames();

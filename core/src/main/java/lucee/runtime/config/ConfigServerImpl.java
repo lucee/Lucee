@@ -1415,7 +1415,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 	private final ConfigValue<Struct> orm = new ConfigValue<>(metaOrm);
 	private ClassDefinition<? extends ORMEngine> ormCD;
 	private ORMConfiguration ormConfig;
-	private boolean initOrmConfig = true;
+	private volatile boolean initOrmConfig = true;
 
 	private static Prop<ExtensionDefintion> metaExtensions = Prop.custom(ExtensionDefintionFactory.getInstance(), Prop.TYPE_LIST).keys("extensions")
 			.description("Defines the Lucee extensions (LEX) to be managed by the engine. "
@@ -4200,7 +4200,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 						Map<String, String> args = new HashMap<>();
 						args.put("lock-timeout", "1000");
 						args.put("case-sensitive", "true");
-						list.add(new ResourceProviderDef("tar", new ClassDefinitionImpl<>(CacheResourceProvider.class), args));
+						list.add(new ResourceProviderDef("ram", new ClassDefinitionImpl<>(CacheResourceProvider.class), args));
 					}
 					if (!hasS3) {
 						ClassDefinition s3Class = new ClassDefinitionImpl(DummyS3ResourceProvider.class);
@@ -6316,7 +6316,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 
 	public ConfigServerImpl resetORMConfig() {
 		if (!initOrmConfig) {
-			synchronized (SystemUtil.createToken("config", "ormCD")) {
+			synchronized (SystemUtil.createToken("config", "ormConfig")) {
 				if (!initOrmConfig) {
 					resetORM();
 					ormConfig = null;
@@ -6938,6 +6938,10 @@ public final class ConfigServerImpl implements ConfigServerPro {
 			legacyDebugOptions = options;
 		}
 		return options.intValue();
+	}
+
+	public static boolean hasLegacyDebugOptions() {
+		return !StringUtil.isEmpty(SystemUtil.getSystemPropOrEnvVar("lucee.debugging.options", null), true);
 	}
 
 	private int loadLegacyDebugOptions() {

@@ -112,4 +112,16 @@ final class NamedRegex implements Regex {
 		if (regex != null) return regex.getTypeName();
 		return RegexFactory.toCanonicalLegacyName(name);
 	}
+
+	// LDEV-6996: an engine is identified by its name, so the same engine selected twice is equal (needed to
+	// detect an unchanged setting)
+	@Override
+	public boolean equals(Object obj) {
+		return obj != null && obj.getClass() == getClass() && RegexFactory.toCanonicalLegacyName(name).equals(RegexFactory.toCanonicalLegacyName(((NamedRegex) obj).name));
+	}
+
+	@Override
+	public int hashCode() {
+		return RegexFactory.toCanonicalLegacyName(name).hashCode();
+	}
 }

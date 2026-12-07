@@ -519,12 +519,12 @@ Error Output --->
 						</tr>
 						<tr>
 							<td><b>#stText.setting.queued#</b></td>
-							<cfset nbr=systemInfo.activeThreads>
+							<cfset nbr=systemInfo.queueRequests>
 							<td align="right" <cfif nbr GTE 20> style="color:##cc0000"</cfif>>#nbr#</td>
 						</tr>
 						<tr>
 							<td><b>#stText.setting.thread#</b></td>
-							<cfset nbr=systemInfo.queueRequests>
+							<cfset nbr=systemInfo.activeThreads>
 							<td align="right" <cfif nbr GTE 50> style="color:##cc0000"</cfif>>#nbr#</td>
 						</tr>
 
@@ -610,7 +610,7 @@ Error Output --->
 								<cfif request.singleMode or request.adminType EQ "web">
 								<tr>
 									<th nowrap="nowrap" scope="row">#stText.Overview.label#</th>
-									<td>#info.label?:""#</td>
+									<td>#encodeForHTML(info.label?:"")#</td>
 								</tr>
 								</cfif>
 
@@ -672,14 +672,14 @@ Error Output --->
 									<th scope="row">Architecture</th>
 									<td>
 									<cfif StructKeyExists(server.os,"archModel") and StructKeyExists(server.java,"archModel")>
-									<cfif server.os.archModel NEQ server.os.archModel>OS #server.os.archModel#bit/JRE #server.java.archModel#bit<cfelse>#server.os.archModel#bit</cfif>
+									<cfif server.os.archModel NEQ server.java.archModel>OS #server.os.archModel#bit/JRE #server.java.archModel#bit<cfelse>#server.os.archModel#bit</cfif>
 									</cfif>
 									</td>
 								</tr>
 								<cfif request.singleMode or request.adminType EQ "web">
 									<tr>
 										<th scope="row">#stText.Overview.hash#</th>
-										<td>#info.hash?:""#</td>
+										<td>#encodeForHTML(info.hash?:"")#</td>
 									</tr>
 								</cfif>
 
@@ -700,6 +700,8 @@ Error Output --->
 											#stText.setting.inspectTemplateOnce#
 										<cfelseif performance.inspectTemplate EQ "always">
 											#stText.setting.inspectTemplateAlways#
+										<cfelseif performance.inspectTemplate EQ "auto">
+											#stText.setting.inspectTemplateAuto#
 										</cfif>
 									</td>
 								</tr>
@@ -859,7 +861,7 @@ Error Output --->
 						<tr>
 							<td>
 								<input type="hidden" name="hash_#rst.currentrow#" value="#rst.hash#"/>
-								<input type="text" style="width:99%" name="label_#rst.currentrow#" value="#rst.label#"/>
+								<input type="text" style="width:99%" name="label_#rst.currentrow#" value="#encodeForHTMLAttribute(rst.label)#"/>
 							</td>
 							<td><cfif len(rst.url)><a target="_blank" href="#rst.url#/lucee/admin/web.cfm">#rst.url#</a></cfif></td>
 							<td>#rst.path#</td>

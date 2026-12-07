@@ -79,7 +79,7 @@ Defaults --->
 					password="#session["password"&request.adminType]#"
 
 					requestQueueEnable="#structKeyExists(form,'requestQueueEnable') and form.requestQueueEnable#"
-					requestQueueMax="#structKeyExists(form,'ConcurrentRequestMax')?form.ConcurrentRequestMax:""#"
+					requestQueueMax="#form.ConcurrentRequestMax ?: form.requestQueueMax ?: ''#"
 					requestQueueTimeout="#timeoutMS#"
 					remoteClients="#request.getRemoteClients()#">
 				</cfif>
@@ -194,8 +194,9 @@ Error Output --->
 			$('#ConcurrentRequestTimeout').css('opacity', (isChecked ? 1:.5));
 
 
-			$('#ConcurrentRequestMax').prop('disabled', !isChecked);
-			$('#ConcurrentRequestTimeout input').prop('disabled', !isChecked);
+			// readonly instead of disabled, disabled inputs are not submitted and the saved max/timeout would be removed
+			$('#ConcurrentRequestMax').prop('readonly', !isChecked);
+			$('#ConcurrentRequestTimeout input').prop('readonly', !isChecked);
 		}
 		$(function(){
 			$('#ConcurrentRequestEnableSpan input.checkbox').bind('click change', concurrent);

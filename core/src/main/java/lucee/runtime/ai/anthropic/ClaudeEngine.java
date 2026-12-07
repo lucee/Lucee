@@ -50,6 +50,13 @@ public final class ClaudeEngine extends AIEngineSupport {
 	ProxyData proxy = null;
 	private int conversationSizeLimit = DEFAULT_CONVERSATION_SIZE_LIMIT;
 	Struct custom;
+
+	/**
+	 * LDEV-6831: request parameters of the Claude messages API that are passed through from the
+	 * connection settings
+	 */
+	public static final String[] PROVIDER_PARAMETERS = new String[] { "max_tokens", "metadata", "stop_sequences", "top_k", "top_p", "tools", "tool_choice",
+			"thinking", "service_tier", "container", "mcp_servers" };
 	Map<String, String> headers;
 
 	@Override
@@ -121,7 +128,7 @@ public final class ClaudeEngine extends AIEngineSupport {
 		// token limits, LDEV-6528
 		readTokenLimits(props);
 
-		this.custom = props;
+		this.custom = AIUtil.toProviderParameters(name, props, PROVIDER_PARAMETERS);
 
 		return this;
 	}

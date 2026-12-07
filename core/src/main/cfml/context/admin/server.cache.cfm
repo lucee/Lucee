@@ -113,6 +113,12 @@ Defaults --->
 </cfsilent>
 <cfif hasAccess>
 	<cftry>
+		<!--- the object cache buttons show a live element count, so the clicked one is identified by its name, not by its label --->
+		<cfloop collection="#objectCache#" index="cacheType" item="cacheSize">
+			<cfif structKeyExists( form, "clearObjectCache_" & cacheType )>
+				<cfobjectcache type="#cacheType#" action="clear">
+			</cfif>
+		</cfloop>
 		<cfswitch expression="#form.mainAction#">
 		
 			<cfcase value="#btnClearComponentCache#">
@@ -127,24 +133,6 @@ Defaults --->
 			<cfcase value="#btnClearTemplateCache#">
 				<cfset inspectTemplates()>
 			</cfcase>
-			<cfcase value="#clearButton['function']#">
-				<cfobjectcache type="function" action="clear">
-			</cfcase>
-			<cfcase value="#clearButton.include#">
-				<cfobjectcache type="include" action="clear">
-			</cfcase>
-			<cfcase value="#clearButton.object#">
-				<cfobjectcache type="object" action="clear">
-			</cfcase>
-			<cfcase value="#clearButton.query#">
-				<cfobjectcache type="query" action="clear">
-			</cfcase>
-			<cfcase value="#clearButton.resource#">
-				<cfobjectcache type="resource" action="clear">
-			</cfcase>
-			<cfcase value="#clearButton.template#">
-				<cfobjectcache type="template" action="clear">
-			</cfcase>
 			<!--- Update ---->
 			<cfcase value="#stText.Buttons.Update#">
 				<cfset cachedAfter=isNull(form.cachedAfter_days)?"":
@@ -154,14 +142,22 @@ Defaults --->
 						form.cachedAfter_minutes,
 						form.cachedAfter_seconds
 					)>
-				<cfadmin 
+				<!--- the interval fields are not rendered when inspectTemplate is set via env var/system property, so keep the current values --->
+				<cfif isNull(form.inspectTemplateIntervalSlow) or isNull(form.inspectTemplateIntervalFast)>
+					<cfadmin
+						type="#request.adminType#"
+						password="#session["password"&request.adminType]#"
+						action="getPerformanceSettings"
+						returnVariable="currentSettings">
+				</cfif>
+				<cfadmin
 					action="updatePerformanceSettings"
 					type="#request.adminType#"
 					password="#session["password"&request.adminType]#"
 					cachedAfter="#cachedAfter#"
 					inspectTemplate="#form.inspectTemplate#"
-					inspectTemplateIntervalSlow="#form.inspectTemplateIntervalSlow?:'10000'#"
-					inspectTemplateIntervalFast="#form.inspectTemplateIntervalFast?:'100'#"
+					inspectTemplateIntervalSlow="#form.inspectTemplateIntervalSlow?:currentSettings.inspectTemplateIntervalSlow#"
+					inspectTemplateIntervalFast="#form.inspectTemplateIntervalFast?:currentSettings.inspectTemplateIntervalFast#"
 					typeChecking="#!isNull(form.typeChecking) and form.typeChecking EQ true#"
 					remoteClients="#request.getRemoteClients()#"
 					>
@@ -228,6 +224,8 @@ Create Datasource --->
 	<div class="pageintro">#stText.setting.cacheDesc#</div>
 	
 	<cfformClassic onerror="customError" action="#request.self#?action=#url.action#" method="post">
+		<!--- the Enter key submits the first submit button of the form, without this it would be "Clear Page Pool Cache" instead of "update" --->
+		<cfif hasAccess><input type="submit" name="mainAction" value="#stText.Buttons.update#" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;"></cfif>
 		<table class="maintbl">
 			<tbody>
 				<tr>
@@ -247,16 +245,6 @@ Create Datasource --->
 									<td style="border:0;padding:3px;margin:0px">
 										<h3>#stText.setting["inspectTemplate"&item]#</h3>
 										<div>#stText.setting["inspectTemplate"&item&"Desc"]#</div>
-										<cfif item EQ "auto">
-											<br><b>#stText.setting.inspectTemplateInterval#</b>
-											<div class="comment">#stText.setting.inspectTemplateIntervalDesc#</div>
-
-											<input type="text" name="inspectTemplateIntervalSlow" value="#settings.inspectTemplateIntervalSlow?:"10000"#" size="6"> #stText.setting.inspectTemplateIntervalSlow#<br>
-											<cfset renderSettings( "inspectTemplateIntervalSlow",settings.inspectTemplateIntervalSlow?:"10000")>
-											<input type="text" name="inspectTemplateIntervalFast" value="#settings.inspectTemplateIntervalFast?:"100"#" size="6"> #stText.setting.inspectTemplateIntervalFast#<br>
-											<cfset renderSettings( "inspectTemplateIntervalFast",settings.inspectTemplateIntervalFast?:"100")>
-											
-										</cfif>
 									</td>
 								</tr>
 							</cfloop>
@@ -265,13 +253,33 @@ Create Datasource --->
 						<cfelse>
 							<cfif ListFindNoCase("never,once,always,auto",settings.inspectTemplate)>
 								<input type="hidden" name="inspectTemplate" value="#settings.inspectTemplate#">
-								<input type="hidden" name="inspectTemplateIntervalSlow" value="#settings.inspectTemplateIntervalSlow?:"10000"#">
-								<input type="hidden" name="inspectTemplateIntervalFast" value="#settings.inspectTemplateIntervalFast?:"100"#">
 								<b>#stText.setting["inspectTemplate"& settings.inspectTemplate]#</b><br />
 								<div class="comment">#stText.setting["inspectTemplate#settings.inspectTemplate#Desc"]#</div>
 							</cfif>
 						</cfif>
 						
+						</cfmodule>
+					</td>
+				</tr>
+				<!--- Inspect template intervals (used in auto mode); kept outside inspectTemplate so they still submit when that row is locked --->
+				<tr>
+					<th scope="row">#stText.setting.inspectTemplateInterval#</th>
+					<td>
+						<div class="comment">#stText.setting.inspectTemplateIntervalDesc#</div>
+						<cfmodule template="systemSetting.cfm"
+							name="inspectTemplateIntervalSlow"
+							value="#settings.inspectTemplateIntervalSlow?:"10000"#"
+							access="#hasAccess#"
+							sp=false
+							br=false>
+							<input type="text" name="inspectTemplateIntervalSlow" value="#settings.inspectTemplateIntervalSlow?:"10000"#" size="6"> #stText.setting.inspectTemplateIntervalSlow#
+						</cfmodule>
+						<cfmodule template="systemSetting.cfm"
+							name="inspectTemplateIntervalFast"
+							value="#settings.inspectTemplateIntervalFast?:"100"#"
+							access="#hasAccess#"
+							sp=false>
+							<input type="text" name="inspectTemplateIntervalFast" value="#settings.inspectTemplateIntervalFast?:"100"#" size="6"> #stText.setting.inspectTemplateIntervalFast#
 						</cfmodule>
 					</td>
 				</tr>
@@ -360,7 +368,7 @@ Create Datasource --->
 					<td class="fieldPadded">
 						<cfloop collection="#objectCache#" index="cacheType" item="cacheSize">
 							<cfif cacheSize EQ -1><cfcontinue></cfif>
-							<input class="button submit" type="submit" name="mainAction" value="#clearButton[cacheType]#">
+							<input class="button submit" type="submit" name="clearObjectCache_#cacheType#" value="#clearButton[cacheType]#">
 							<div class="comment">#replace(stText.setting.cacheClearDesc,'{name}',ucFirst(string:cacheType,doLowerIfAllUppercase:true))#</div>
 						</cfloop>
 						
@@ -429,14 +437,21 @@ Create Datasource --->
 						type="#request.adminType#"
 						password="#session["password"&request.adminType]#"
 						returnVariable="mode">
-					<!--- Type Checking --->
+					<!--- Develop Mode --->
 					<tr>
 						<th scope="row">Develop Mode</th>
 						<td class="fieldPadded">
-							<label>
-								<input class="checkbox" type="checkbox" name="mode" value="true"<cfif  mode.developMode EQ true> checked="checked"</cfif>>
-							</label>
-							<div class="comment">#stText.setting.developMode#</div>
+							<cfmodule template="systemSetting.cfm"
+								name="mode"
+								propName="developMode"
+								value="#mode.developMode#"
+								sp=false
+								access="#hasAccess#"
+								description="#stText.setting.developMode#">
+								<label>
+									<input class="checkbox" type="checkbox" name="mode" value="true"<cfif  mode.developMode EQ true> checked="checked"</cfif>>
+								</label>
+							</cfmodule>
 						</td>
 					</tr>
 				</cfif>
