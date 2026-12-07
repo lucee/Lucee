@@ -1,0 +1,1 @@
+<cfset b = "b"><cfswitch expression="#b#"><cfcase value="a"><cfset res = "a"></cfcase><cfcase value="b"><cfset res = "b"></cfcase><cfcase value="b"><cfset res = "c"></cfcase></cfswitch><cfoutput>#res#</cfoutput>

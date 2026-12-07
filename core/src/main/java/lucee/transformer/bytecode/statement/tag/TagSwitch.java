@@ -34,6 +34,7 @@ import lucee.transformer.bytecode.util.Types;
 import lucee.transformer.bytecode.visitor.ConditionVisitor;
 import lucee.transformer.bytecode.visitor.DecisionIntVisitor;
 import lucee.transformer.expression.Expression;
+import lucee.transformer.expression.literal.Literal;
 import lucee.transformer.statement.Statement;
 import lucee.transformer.statement.tag.Attribute;
 import lucee.transformer.statement.tag.Tag;
@@ -77,11 +78,13 @@ public final class TagSwitch extends TagBaseNoFinal {
 		// cases
 		Iterator it = statements.iterator();
 		Tag def = null;
+		java.util.Set<String> caseValues = new java.util.HashSet<>();
 		while (it.hasNext()) {
 			stat = (Statement) it.next();
 			if (stat instanceof Tag) {
 				tag = (Tag) stat;
 				if (tag.getTagLibTag().getTagClassDefinition().isClassNameEqualTo("lucee.runtime.tag.Case")) {
+					checkDuplicateCase(bc, tag, caseValues);
 					addCase(bc, cv, tag, expression);
 					continue;
 				}
@@ -98,6 +101,25 @@ public final class TagSwitch extends TagBaseNoFinal {
 		if (def != null) setDefaultCase(bc, cv, def);
 
 		cv.visitAfter(bc);
+	}
+
+	private static void checkDuplicateCase(BytecodeContext bc, Tag tag, java.util.Set<String> caseValues) throws TransformerException {
+		Attribute value = tag.getAttribute("value");
+		if (value == null || !(value.getValue() instanceof Literal)) return;
+		String delimiters = ",";
+		Attribute attr = tag.getAttribute("delimiters");
+		if (attr != null) {
+			if (!(attr.getValue() instanceof Literal)) return;
+			delimiters = ((Literal) attr.getValue()).getString();
+		}
+		String str = ((Literal) value.getValue()).getString();
+		if (str == null) return;
+		java.util.StringTokenizer st = new java.util.StringTokenizer(str, delimiters);
+		String v;
+		while (st.hasMoreTokens()) {
+			v = st.nextToken();
+			if (!caseValues.add(v.toLowerCase())) throw new TransformerException(bc, "cfswitch has a duplicate case for value [" + v + "]", tag.getStart());
+		}
 	}
 
 	private void setDefaultCase(BytecodeContext bc, ConditionVisitor cv, Tag tag) throws TransformerException {
