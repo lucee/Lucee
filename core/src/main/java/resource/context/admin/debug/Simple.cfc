@@ -87,6 +87,8 @@
 			for ( var k in variables.scopeNames )
 				result[ k ] = 2 ^ i++;
 
+			result[ "GenData" ] = 2 ^ i++;
+
 			return result;
 		}
 	</cfscript>
@@ -135,6 +137,10 @@
 			if(isNull(arguments.debugging.implicitAccess)) 
 				local.implicitAccess=queryNew('template,line,scope,count,name');
 			else local.implicitAccess=arguments.debugging.implicitAccess;
+
+			if(isNull(arguments.debugging.genericData))
+				local.genericData=queryNew('category,name,value');
+			else local.genericData=arguments.debugging.genericData;
 
 			if(isNull(arguments.debugging.dumps)) 
 				local.dumps=queryNew('output,template,line');
@@ -446,6 +452,40 @@
 											</tr>
 										</cfloop>
 
+									</table>
+								</td><!--- #-lucee-debug-#sectionId# !--->
+							</tr>
+						</table>
+					</cfif>
+
+					<!--- Generic Data (warnings, debugAdd) --->
+					<cfif genericData.recordcount>
+
+						<cfset sectionId = "GenData">
+						<cfset isOpen = this.isSectionOpen( sectionId )>
+
+						<div class="section-title">Generic Debug Data</div>
+
+						<table>
+							<cfset renderSectionHeadTR( sectionId, "#genericData.recordcount# Entr#( genericData.recordcount GT 1 ) ? 'ies' : 'y'#" )>
+
+							<tr>
+								<td id="-lucee-debug-#sectionId#" class="#isOpen ? '' : 'collapsed'#">
+									<table class="details">
+										<thead>
+											<tr>
+												<th>Category</th>
+												<th>Name</th>
+												<th>Value</th>
+											</tr>
+										</thead>
+										<cfloop query="genericData">
+											<tr>
+												<td>#encodeForHTML( genericData.category )#</td>
+												<td>#encodeForHTML( genericData.name )#</td>
+												<td>#encodeForHTML( genericData.value )#</td>
+											</tr>
+										</cfloop>
 									</table>
 								</td><!--- #-lucee-debug-#sectionId# !--->
 							</tr>
