@@ -951,6 +951,15 @@ public final class ConfigUtil {
 	}
 
 	public static Struct getAsStruct(Config config, Struct input, boolean allowCSSString, String... names) {
+		return getAsStruct(config, input, allowCSSString, true, names);
+	}
+
+	/**
+	 * @param replacePlaceholders if false, the struct is returned as it is defined, the caller is
+	 *            responsible to replace the placeholders (for example per entry, so that one invalid
+	 *            placeholder does not affect the other entries)
+	 */
+	public static Struct getAsStruct(Config config, Struct input, boolean allowCSSString, boolean replacePlaceholders, String... names) {
 		Struct sct = null;
 		if (input == null) return sct;
 
@@ -978,7 +987,7 @@ public final class ConfigUtil {
 			input.put(names[0], sct);
 			return sct;
 		}
-		return (Struct) replaceConfigPlaceHolders(config, sct);
+		return replacePlaceholders ? (Struct) replaceConfigPlaceHolders(config, sct) : sct;
 	}
 
 	public static Struct toStruct(Config config, String str) {
