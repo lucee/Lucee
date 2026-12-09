@@ -19,11 +19,18 @@
 package lucee.runtime.type.scope;
 
 import java.io.UnsupportedEncodingException;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
+import java.util.Set;
 
 import org.apache.commons.fileupload2.core.DiskFileItem;
 
 import jakarta.servlet.ServletInputStream;
+import lucee.commons.lang.StringUtil;
+import lucee.commons.net.URLDecoder;
+import lucee.commons.net.URLItem;
 import lucee.runtime.PageContext;
 import lucee.runtime.dump.DumpData;
 import lucee.runtime.dump.DumpProperties;
@@ -53,7 +60,48 @@ public final class UrlFormImpl extends StructSupport implements URLForm {
 		isInit = true;
 		form.initialize(pc);
 		url.initialize(pc);
-		form.addRaw(pc.getApplicationContext(), url.getRaw());
+		form.addRaw(pc.getApplicationContext(), withoutFormKeys(form.getRaw(), url.getRaw()));
+	}
+
+	/*
+	 * if a key exists in both scopes, the value from the form scope is used, so url items with a name
+	 * that is already in the form scope are not added
+	 */
+	private URLItem[] withoutFormKeys(URLItem[] formRaw, URLItem[] urlRaw) {
+		if (formRaw == null || formRaw.length == 0 || urlRaw == null || urlRaw.length == 0) return urlRaw;
+
+		Set<String> formNames = new HashSet<>();
+		for (URLItem item: formRaw) {
+			formNames.add(toName(item));
+		}
+
+		List<URLItem> list = null;
+		URLItem item;
+		for (int i = 0; i < urlRaw.length; i++) {
+			item = urlRaw[i];
+			if (formNames.contains(toName(item))) {
+				if (list == null) {
+					list = new ArrayList<>(urlRaw.length);
+					for (int y = 0; y < i; y++) {
+						list.add(urlRaw[y]);
+					}
+				}
+			}
+			else if (list != null) list.add(item);
+		}
+		return list == null ? urlRaw : list.toArray(new URLItem[list.size()]);
+	}
+
+	private String toName(URLItem item) {
+		String name = item.getName();
+		if (item.isUrlEncoded() && (name.indexOf('%') != -1 || name.indexOf('+') != -1)) {
+			try {
+				name = URLDecoder.decode(name, form.getEncoding(), true);
+			}
+			catch (Exception e) {
+			}
+		}
+		return StringUtil.toLowerCase(name);
 	}
 
 	@Override
