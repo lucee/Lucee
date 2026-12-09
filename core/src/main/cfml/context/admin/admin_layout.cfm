@@ -14,7 +14,7 @@
 		ad=request.adminType;
 		hasNavigation = len(attributes.navigation) GT 0;
 		home = request.singlemode ? "index.cfm" : request.adminType & ".cfm";
-		homeQS = URL.keyExists("action") ? "?action=" & encodeForURL( url.action ) : "";
+		homeQS = URL.keyExists("action") ? "?action=" & urlEncodedFormat( url.action ) : "";
 		request.mode = "full";
 		resNameAppendix = hash(server.lucee.version & server.lucee["release-date"], "quick");
 	</cfscript>
@@ -80,9 +80,9 @@
 										<cfif url.action eq "">
 											<a href="##" class="sprite favorite tooltipMe" title="Go to your favorite pages"></a>
 										<cfelseif pageIsFavorite>
-											<a href="#request.self#?action=internal.savedata&action2=removefavorite&favorite=#encodeForURL( url.action )#" class="sprite favorite tooltipMe" title="Remove this page from your favorites"></a>
+											<a href="#request.self#?action=internal.savedata&action2=removefavorite&favorite=#urlEncodedFormat( url.action )#" class="sprite favorite tooltipMe" title="Remove this page from your favorites"></a>
 										<cfelse>
-											<a href="#request.self#?action=internal.savedata&action2=addfavorite&favorite=#encodeForURL( url.action )#" class="sprite tooltipMe favorite_inactive" title="Add this page to your favorites"></a>
+											<a href="#request.self#?action=internal.savedata&action2=addfavorite&favorite=#urlEncodedFormat( url.action )#" class="sprite tooltipMe favorite_inactive" title="Add this page to your favorites"></a>
 										</cfif>
 										<ul>
 											<cfif attributes.favorites neq "">
