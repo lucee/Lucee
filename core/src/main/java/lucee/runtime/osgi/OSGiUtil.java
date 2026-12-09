@@ -27,6 +27,9 @@ import java.io.Serializable;
 import java.lang.ref.SoftReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Dictionary;
@@ -40,6 +43,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Properties;
 import java.util.Set;
+import java.util.UUID;
 
 import javax.servlet.Servlet;
 import javax.servlet.jsp.JspException;
@@ -934,7 +938,7 @@ public class OSGiUtil {
 				// extract version and create file with correct name
 				BundleFile bf = BundleFile.getInstance(temp);
 				Resource jar = jarDir.getRealResource(symbolicName + "-" + bf.getVersionAsString() + ".jar");
-				IOUtil.copy(temp, jar);
+				writeBundleAtomic(temp.getInputStream(), ResourceUtil.toFile(jar), true);
 				return jar;
 			}
 			finally {
@@ -943,7 +947,7 @@ public class OSGiUtil {
 		}
 
 		Resource jar = jarDir.getRealResource(symbolicName + "-" + symbolicVersion + ".jar");
-		IOUtil.copy((InputStream) conn.getContent(), jar, true);
+		writeBundleAtomic((InputStream) conn.getContent(), ResourceUtil.toFile(jar), true);
 		conn.disconnect();
 		return jar;
 
@@ -1102,8 +1106,8 @@ public class OSGiUtil {
 			for (Resource jar: jars) {
 				if (jar.isFile()) {
 					match = jar;
-					BundleFile bf = BundleFile.getInstance(jar);
-					if (bf.isBundle() && bundleRange.matches(bf)) {
+					BundleFile bf = getBundleFileEL(jar);
+					if (bf != null && bf.isBundle() && bundleRange.matches(bf)) {
 						if (mbf == null || OSGiUtil.isNewerThan(bf.getVersion(), mbf.getVersion())) mbf = bf;
 					}
 				}
@@ -1124,8 +1128,8 @@ public class OSGiUtil {
 					for (Resource child: children) {
 						if (checkBundleRange && !new Filter(bundleRange).accept(child.getName())) continue;
 						match = child;
-						bf = BundleFile.getInstance(child);
-						if (bf.isBundle()) {
+						bf = getBundleFileEL(child);
+						if (bf != null && bf.isBundle()) {
 							if (bf.getSymbolicName().equals(bundleRange.getName())) {
 								if (bundleRange.matches(bf)) {
 									if (mbf == null || OSGiUtil.isNewerThan(bf.getVersion(), mbf.getVersion())) mbf = bf;
@@ -1199,6 +1203,60 @@ public class OSGiUtil {
 	}
 
 	/**
+	 * reads the bundle info of a jar, a jar that cannot be read (for example because it is still being
+	 * written by another thread) is skipped instead of failing the whole lookup
+	 */
+	private static BundleFile getBundleFileEL(Resource jar) {
+		try {
+			return BundleFile.getInstance(jar);
+		}
+		catch (Exception e) {
+			if (FileUtil.isLocked(jar)) {
+				log(Log.LEVEL_ERROR, "cannot load the bundle [" + jar + "], bundle seem to have a windows lock");
+				// in case the file exists, but is locked we create a copy of if and use that copy
+				try {
+					return BundleFile.getInstance(FileUtil.createTempResourceFromLockedResource(jar, false));
+				}
+				catch (Exception e1) {
+					log(e1);
+				}
+			}
+			else {
+				log(Log.LEVEL_DEBUG, "skipping unreadable jar [" + jar + "]: " + e.getMessage());
+			}
+			return null;
+		}
+	}
+
+	/**
+	 * writes a jar to the bundle directory via a temp file in the same directory and an atomic move, so
+	 * a concurrent bundle lookup never sees a partially written jar
+	 */
+	public static void writeBundleAtomic(InputStream is, File target, boolean closeStream) throws IOException {
+		File tmp = createTempBundleFile(target);
+		try {
+			IOUtil.copy(is, new FileOutputStream(tmp), closeStream, true);
+			moveBundleAtomic(tmp, target);
+		}
+		finally {
+			if (tmp.exists()) tmp.delete();
+		}
+	}
+
+	private static File createTempBundleFile(File target) {
+		return new File(target.getParentFile(), target.getName() + "." + UUID.randomUUID().toString() + ".tmp");
+	}
+
+	private static void moveBundleAtomic(File src, File trg) throws IOException {
+		try {
+			Files.move(src.toPath(), trg.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+		}
+		catch (AtomicMoveNotSupportedException e) {
+			Files.move(src.toPath(), trg.toPath(), StandardCopyOption.REPLACE_EXISTING);
+		}
+	}
+
+	/**
 	 * rename file to match the Manifest information
 	 * 
 	 * @param factory
@@ -1221,7 +1279,7 @@ public class OSGiUtil {
 					return BundleFile.getInstance(nf);
 				}
 				else {
-					IOUtil.copy(new FileInputStream(f), new FileOutputStream(nf), true, true);
+					writeBundleAtomic(new FileInputStream(f), nf, true);
 					if (!f.delete()) {
 						f.deleteOnExit();
 					}
