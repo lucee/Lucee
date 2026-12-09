@@ -1346,14 +1346,7 @@ public final class ConfigAdmin {
 
 		// copy to jar directory
 		File jar = new File(factory.getBundleDirectory(), bf.getSymbolicName() + "-" + bf.getVersion().toString() + (".jar"));
-		InputStream is = bf.getInputStream();
-		OutputStream os = new FileOutputStream(jar);
-		try {
-			IOUtil.copy(is, os, false, false);
-		}
-		finally {
-			IOUtil.close(is, os);
-		}
+		OSGiUtil.writeBundleAtomic(bf.getInputStream(), jar, true);
 		return BundleFile.getInstance(jar);
 	}
 
