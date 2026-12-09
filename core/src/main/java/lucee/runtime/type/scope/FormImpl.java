@@ -167,10 +167,16 @@ public final class FormImpl extends ScopeSupport implements Form, ScriptProtecte
 	private static DiskFileItemFactory getDiskFileItemFactory(PageContext pc) throws IOException {
 		ServletContext servletContext = pc.getServletConfig().getServletContext();
 		FileCleaningTracker fileCleaningTracker = JakartaFileCleaner.getFileCleaningTracker(servletContext);
-		File tempDir = ResourceUtil.toFile(pc.getConfig().getTempDirectory());
-		Object o = servletContext.getAttribute("jakarta.servlet.context.tempdir");
-		if (o instanceof File) {
-			tempDir = (File) o;
+		// Lucee's temp directory wins, the servlet context temp directory is only a fallback when Lucee's
+		// temp directory is not a local file
+		Resource res = pc.getConfig().getTempDirectory();
+		File tempDir;
+		if (res instanceof File) {
+			tempDir = (File) res;
+		}
+		else {
+			Object o = servletContext.getAttribute("jakarta.servlet.context.tempdir");
+			tempDir = o instanceof File ? (File) o : ResourceUtil.toFile(res);
 		}
 		return DiskFileItemFactory.builder().setPath(tempDir.toPath()).setFileCleaningTracker(fileCleaningTracker).get();
 
