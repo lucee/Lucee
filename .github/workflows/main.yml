@@ -16,6 +16,19 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      # LDEV-6707: RC, BETA and release builds are only published by running this workflow manually
+      # on a 6.2 branch with deploy ticked (like 7.1). Pushes only publish snapshots.
+      deploy:
+        description: 'Publish the build (only possible on a 6.2 branch)'
+        required: false
+        type: boolean
+        default: false
+      qualifier:
+        description: 'What to publish when deploy is ticked: SNAPSHOT, BETA, RC or release (final, no qualifier). Only a release goes to Maven Central.'
+        required: false
+        type: choice
+        default: SNAPSHOT
+        options: [SNAPSHOT, BETA, RC, release]
       LUCEE_BUILD_JAVA_VERSION:
         required: true
         type: string
@@ -34,7 +47,9 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: true
-      DO_DEPLOY: "${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/6.2') }}"
+      # a push on a 6.2 branch publishes snapshots, a manual run publishes when deploy is ticked
+      DO_DEPLOY: "${{ startsWith(github.ref, 'refs/heads/6.2') && ((github.event_name == 'push') || (github.event_name == 'workflow_dispatch' && inputs.deploy == true)) }}"
+      QUALIFIER_INPUT: "${{ github.event_name == 'workflow_dispatch' && inputs.qualifier || 'SNAPSHOT' }}"
       LUCEE_BUILD_JAVA_VERSION: 11
       LUCEE_TEST_JAVA_VERSION: 21
     services:
@@ -168,14 +183,68 @@ jobs:
         tar xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
         echo "$RUNNER_TEMP/apache-maven-$MVN_VERSION/bin" >> $GITHUB_PATH
         "$RUNNER_TEMP/apache-maven-$MVN_VERSION/bin/mvn" -v
-    - name: Extract version number
+    - name: Resolve what to publish
       id: extract-version
       run: |
+        set -euo pipefail
         # LDEV-6529: 6.2 has no root pom, so evaluate against the loader pom (without -f maven returns "1")
-        VERSION=$(mvn -f loader/pom.xml help:evaluate -Dexpression=project.version -q -DforceStdout | tr -d '\r')
-        echo "version: $VERSION"
-        if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+ ]]; then echo "::error::unexpected version [$VERSION]"; exit 1; fi
-        echo "VERSION=$VERSION" >> $GITHUB_ENV
+        POM_VERSION=$(mvn -f loader/pom.xml help:evaluate -Dexpression=project.version -q -DforceStdout | tr -d '\r')
+        echo "pom version: $POM_VERSION"
+        if ! [[ "$POM_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+)?$ ]]; then echo "::error::unexpected version [$POM_VERSION]"; exit 1; fi
+        BASE="${POM_VERSION%%-*}"
+        VERSION="$POM_VERSION"
+        if [ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ] && [ "${{ inputs.deploy }}" == "true" ]; then
+          if [ "$DO_DEPLOY" != "true" ]; then
+            echo "::error::deploy is only possible on 6.2 branches, not on [$GITHUB_REF]"; exit 1
+          fi
+          # LDEV-6707: the qualifier comes from the run, the build number from the pom
+          case "$QUALIFIER_INPUT" in
+            release) VERSION="$BASE" ;;
+            SNAPSHOT|BETA|RC) VERSION="$BASE-$QUALIFIER_INPUT" ;;
+            *) echo "::error::unknown qualifier [$QUALIFIER_INPUT]"; exit 1 ;;
+          esac
+          if [ "$VERSION" != "$POM_VERSION" ]; then
+            mvn -B -f loader/pom.xml org.codehaus.mojo:versions-maven-plugin:2.17.1:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+            CHECK=$(mvn -f loader/pom.xml help:evaluate -Dexpression=project.version -q -DforceStdout | tr -d '\r')
+            if [ "$CHECK" != "$VERSION" ]; then echo "::error::could not set the version to [$VERSION], pom says [$CHECK]"; exit 1; fi
+          fi
+        fi
+        # LDEV-6707: one place decides where the build goes
+        #   snapshot    -> Maven snapshots (unchanged)
+        #   prerelease  -> signed "mvn install" only (RC, BETA, ALPHA etc.), never Maven Central
+        #   central     -> "mvn deploy" to Maven Central, only a plain a.b.c.d final from a manual run
+        #   none        -> build and test only
+        if [[ "$VERSION" == *-SNAPSHOT ]]; then
+          ROUTE=snapshot
+        elif [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] || [ "$DO_DEPLOY" != "true" ]; then
+          ROUTE=none
+          echo "::notice::[$VERSION] is not a snapshot: nothing is published. RC, BETA and final builds are only published by running this workflow manually with deploy ticked."
+        elif [[ "$VERSION" == *-* ]]; then
+          ROUTE=prerelease
+        elif [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          ROUTE=central
+        else
+          echo "::error::cannot tell where [$VERSION] goes"; exit 1
+        fi
+        if [ "$ROUTE" == "none" ]; then
+          # also stops the S3 upload done inside the ant build (reads DO_DEPLOY)
+          echo "DO_DEPLOY=false" >> "$GITHUB_ENV"
+        fi
+        echo "Using VERSION=$VERSION ROUTE=$ROUTE"
+        echo "### Lucee $VERSION: $ROUTE" >> "$GITHUB_STEP_SUMMARY"
+        echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+        echo "ROUTE=$ROUTE" >> "$GITHUB_ENV"
+    - name: Guard, no pre-release on Maven Central
+      run: |
+        set -euo pipefail
+        # LDEV-6707: RC, BETA, ALPHA and every other qualifier stay off Maven Central. Fail the build before anything is built or published.
+        if [ "$ROUTE" == "central" ] && ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::refusing to publish [$VERSION] on Maven Central, only final versions go there"; exit 1
+        fi
+        if [[ "$VERSION" == *-* ]] && [ "$ROUTE" != "snapshot" ] && [ "$ROUTE" != "prerelease" ] && [ "$ROUTE" != "none" ]; then
+          echo "::error::unexpected route [$ROUTE] for [$VERSION]"; exit 1
+        fi
+        echo "ok: [$VERSION] goes to [$ROUTE]"
     - name: Build Lucee with Maven
       env:
         MYSQL_SERVER: localhost
@@ -244,20 +313,30 @@ jobs:
         LUCEE_BUILD_FAIL_CONFIGURED_SERVICES_FATAL: true
       #run: ant -noinput -buildfile loader/build.xml
       run: |
-        echo "-------DO_DEPLOY: ${{ env.DO_DEPLOY }} -------";
+        echo "-------DO_DEPLOY: ${{ env.DO_DEPLOY }} ROUTE: ${{ env.ROUTE }} -------";
         if [ "${{ secrets.GPG_PASSPHRASE }}" == "" ]; then
           echo "------- Maven Test on ${{ github.event_name }} ---------";
           mvn -B -e -f loader/pom.xml test -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
-        elif [[ "$VERSION" == *-SNAPSHOT ]]; then
+        elif [ "$ROUTE" == "snapshot" ] && [[ "$VERSION" == *-SNAPSHOT ]]; then
           echo "------- Maven Deploy SNAPSHOT on ${{ github.event_name }} ---------";
           mvn -B -e -f loader/pom.xml clean deploy --settings maven-settings.xml -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
-        else
+        elif [ "$ROUTE" == "prerelease" ] && [[ "$VERSION" == *-* ]]; then
+          # LDEV-6707: RC, BETA and other pre-releases are never deployed to Maven Central, only built and signed here,
+          # they are published to maven.lucee-services.com (S3 upload during the build) and the GitHub release
+          echo "------- Maven Install PRE-RELEASE (not on Maven Central) on ${{ github.event_name }} -------";
+          mvn -B -e -f loader/pom.xml clean install --settings maven-settings.xml -DperformRelease=true -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
+          echo "DID_DEPLOY=true" >> "$GITHUB_ENV"
+        elif [ "$ROUTE" == "central" ] && [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
           echo "------- Maven Deploy RELEASE on ${{ github.event_name }} -------";
           mvn -B -e -f loader/pom.xml clean deploy --settings maven-settings.xml -DperformRelease=true -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}";
+          echo "DID_DEPLOY=true" >> "$GITHUB_ENV"
+        else
+          echo "------- Maven Test, nothing is published (route [$ROUTE], version [$VERSION]) on ${{ github.event_name }} ---------";
+          mvn -B -e -f loader/pom.xml test -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
         fi
     - name: Attach Lucee artifacts (express zip, war) to the GitHub release
       # LDEV-6529: releases only (no snapshots), same as 7.1, uses the jar this job just built, nothing comes from cdn.lucee.org
-      if: ${{ success() && env.VERSION != '' && !contains(env.VERSION, '-SNAPSHOT') }}
+      if: ${{ success() && env.VERSION != '' && !contains(env.VERSION, '-SNAPSHOT') && env.DID_DEPLOY == 'true' }}
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         HAS_GPG: ${{ secrets.GPG_PASSPHRASE != '' }}
