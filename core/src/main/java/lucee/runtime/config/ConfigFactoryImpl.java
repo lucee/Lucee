@@ -132,6 +132,7 @@ import lucee.runtime.engine.ThreadQueueImpl;
 import lucee.runtime.exp.ApplicationException;
 import lucee.runtime.exp.ExpressionException;
 import lucee.runtime.exp.PageException;
+import lucee.runtime.exp.PageRuntimeException;
 import lucee.runtime.extension.ExtensionDefintion;
 import lucee.runtime.extension.RHExtension;
 import lucee.runtime.extension.RHExtensionProvider;
@@ -1791,7 +1792,9 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 			// Databases
 
 			// Data Sources
-			Struct dataSources = ConfigUtil.getAsStruct(config, root, false, "dataSources");
+			// LDEV-7110: the placeholders are replaced per datasource (see below), so an invalid placeholder in
+			// one datasource does not drop all the other datasources
+			Struct dataSources = ConfigUtil.getAsStruct(config, root, false, false, "dataSources");
 			if (accessCount == -1) accessCount = dataSources.size();
 			if (dataSources.size() < accessCount) accessCount = dataSources.size();
 
@@ -1810,6 +1813,16 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 					if (!isDataSourcesSetting(e.getKey())) {
 						log(config, Log.LEVEL_WARN, "skipping entry [" + e.getKey() + "] in [dataSources], it is not a datasource definition (struct expected)");
 					}
+					continue;
+				}
+
+				// LDEV-7110: a placeholder that can't be resolved (for example {secret:...}) skips only this datasource
+				try {
+					dataSource = (Struct) ConfigUtil.replaceConfigPlaceHolders(config, dataSource);
+				}
+				catch (Throwable th) {
+					ExceptionUtil.rethrowIfNecessary(th);
+					logDataSourceSkipped(config, e.getKey().getString(), th);
 					continue;
 				}
 
@@ -1903,6 +1916,17 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 			log(config, t);
 		}
 		return datasources;
+	}
+
+	/**
+	 * LDEV-7110: the datasource is skipped because a placeholder in its definition can't be resolved,
+	 * the message never contains a resolved value, only the name of the datasource and the reason
+	 */
+	private static void logDataSourceSkipped(Config config, String name, Throwable th) {
+		Throwable cause = th instanceof PageRuntimeException && ((PageRuntimeException) th).getPageException() != null ? ((PageRuntimeException) th).getPageException() : th;
+		String msg = "datasource [" + name + "] is skipped, a placeholder in its definition could not be resolved: " + cause.getMessage();
+		LogUtil.log(config, Log.LEVEL_ERROR, "datasource", "configuration", msg);
+		log(config, Log.LEVEL_ERROR, msg);
 	}
 
 	/**
