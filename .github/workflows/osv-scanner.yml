@@ -14,7 +14,7 @@ jobs:
         java-version: '21'
         distribution: 'temurin'
     - name: Build Lucee without using a Maven cache
-      run: ant -noinput -buildfile loader/build.xml fast
+      run: mvn -B package -DskipTests
     - name: Set up Go
       uses: actions/setup-go@v7
       with: 

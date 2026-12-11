@@ -47,6 +47,68 @@
     <copy file="${target}/${jarName}.jar" tofile="${temp}/lucee.jar" overwrite="true"/>
     <antcall target="__extract_testbox"/>
     <antcall target="__build_testbox"/>
+    <!-- LDEV-7014 starts the jar with LUCEE_ENABLE_WARMUP, as the release build did -->
+    <antcall target="test_warmup"/>
+  </target>
+
+  <!--
+    LDEV-7014 the light and zero jars, built from the shaded jar (${target}/${jarName}.jar):
+    light: no bundled extensions (empty extensions/.index), no maven folder (LDEV-6712), no Require-Extension in the manifest
+    zero:  light without the admin and the documentation (lucee-admin.lar, lucee-doc.lar)
+    same file names as before (lucee-light-<version>.jar, lucee-zero-<version>.jar), Maven attaches them with the classifiers light and zero
+  -->
+  <target name="variants">
+    <property name="mainJar" location="${target}/${jarName}.jar"/>
+    <property name="variantsDir" location="${target}/variants"/>
+    <delete dir="${variantsDir}" quiet="true"/>
+    <mkdir dir="${variantsDir}/extensions"/>
+    <touch file="${variantsDir}/extensions/.index"/>
+    <unzip src="${mainJar}" dest="${variantsDir}/main">
+      <patternset includes="META-INF/MANIFEST.MF"/>
+    </unzip>
+    <!-- the manifest without the Require-Extension header (and its continuation lines) -->
+    <copy file="${variantsDir}/main/META-INF/MANIFEST.MF" tofile="${variantsDir}/META-INF/MANIFEST.MF">
+      <filterchain>
+        <tokenfilter>
+          <filetokenizer/>
+          <replaceregex pattern="Require-Extension:[^\r\n]*(\r?\n [^\r\n]*)*\r?\n" replace=""/>
+        </tokenfilter>
+      </filterchain>
+    </copy>
+    <fail message="the manifest of the light jar still contains Require-Extension">
+      <condition>
+        <resourcecontains resource="${variantsDir}/META-INF/MANIFEST.MF" substring="Require-Extension"/>
+      </condition>
+    </fail>
+    <variantJar file="${target}/lucee-light-${version}.jar" excludes=""/>
+    <variantJar file="${target}/lucee-zero-${version}.jar" excludes="resource/context/lucee-admin.lar,resource/context/lucee-doc.lar"/>
+    <delete dir="${variantsDir}" quiet="true"/>
+  </target>
+
+  <macrodef name="variantJar">
+    <attribute name="file"/>
+    <attribute name="excludes"/>
+    <sequential>
+      <delete file="@{file}" quiet="true"/>
+      <!-- zip (not jar), so the manifest stays as it is, it is the first entry -->
+      <zip destfile="@{file}" duplicate="fail">
+        <zipfileset dir="${variantsDir}" includes="META-INF/MANIFEST.MF"/>
+        <zipfileset src="${mainJar}" excludes="META-INF/MANIFEST.MF,extensions/**,maven/**,@{excludes}"/>
+        <zipfileset dir="${variantsDir}" includes="extensions/.index"/>
+      </zip>
+      <echots message="@{file}"/>
+    </sequential>
+  </macrodef>
+
+  <!--
+    LDEV-7014 publishes the build (jar, light, zero, pom, json files) to maven.lucee-services.com with ant/upload_to_s3.cfm,
+    the Lucee of the build runs it with the base folder of the archive step (it has the S3 extension installed)
+  -->
+  <target name="publish" depends="init">
+    <copy todir="${temp}/archive" includeemptydirs="true">
+      <fileset dir="${target}/archive" includes="**"/>
+    </copy>
+    <antcall target="upload_to_s3"/>
   </target>
 
   <target name="__build_single">

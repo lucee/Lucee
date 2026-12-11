@@ -15,14 +15,14 @@ LDEV-6711: Lucee is built as a single jar by the `pom.xml` in the repository roo
 
 Always run from the repository root and pipe the output to a file.
 
-The CFML tests run against the packaged jar, so use `verify` (not `test`). Do NOT run `ant fast` before.
+The CFML tests run against the packaged jar, so use `verify` (not `test`).
 
 - Run a specific test: `mvn verify -DtestFilter="{testFilename}"`
 - Run the whole test suite: `mvn verify`
 - Build only (no tests): `mvn package -DskipTests`
 - Skip the archives, extensions and bundles (the jar is not usable, compile check only): `-Dlucee.skip.archives=true`
 
-The old build (`loader/pom.xml`, `ant fast` in `/loader`) still exists, it is used by the release (light/zero jars, `.lco`, S3 upload) until that is moved to the root pom. `lucee.version.*` and the library versions are defined in both poms, keep them in sync.
+LDEV-7014: the release is built from the same `pom.xml`, it is the only pom (there is no `loader/pom.xml` / `core/pom.xml` and no `.lco` anymore). `verify` / `install` also build the light and zero jars (`target/lucee-light-{version}.jar`, `target/lucee-zero-{version}.jar`), `lucee.version.*` and the library versions are only defined there.
 
 ### Development Environment
 
@@ -87,7 +87,4 @@ When adding new configuration options:
 2. Read variables once into a static variable using `getSystemPropOrEnvVar(String name, String defaultValue)`
 3. Document variables in `core/src/main/java/resource/setting/sysprop-envvar.json`
 
-When updating a Java library:
-
-1. Update both `pom.xml` files under `/loader` and `/core`
-2. Update the corresponding `Require-Bundle:` entry in `core/src/main/java/META-INF/MANIFEST.MF`
+When updating a Java library, update the version in the `pom.xml` in the repository root (ASM and commons-pool2: `asm.version` / `pool2.version`, they are shaded into the jar).

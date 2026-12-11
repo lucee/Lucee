@@ -909,15 +909,7 @@
 
 	</target>
 
-	<target name="check-lucee-loader-jar">
-		<available file="${cache}/${stableLoader}.jar" property="lucee.loader-jar.present"/>
-	</target>
 
-	<target name="download-lucee-loader-jar" unless="lucee.loader-jar.present">
-		<mkdir dir="${cache}"/>
-		<echo level="info">download ${stableLoader}.jar from ${stableLoaderMavenUrl}</echo>
-		<download-to-cache src="${stableLoaderMavenUrl}" dest="${cache}/${stableLoader}.jar"/>
-	</target>
 
 	<scriptdef name="copyExtensions" language="javascript" classpath="${nashorn_classpath}">
 		<attribute name="source" />

@@ -59,7 +59,11 @@ jobs:
         curl -fsSL --retry 3 -o "release-assets/lucee-$VERSION.jar" "$MVN/lucee-$VERSION.jar"
         curl -fsSL --retry 3 -o "release-assets/lucee-light-$VERSION.jar" "$MVN/lucee-$VERSION-light.jar"
         curl -fsSL --retry 3 -o "release-assets/lucee-zero-$VERSION.jar" "$MVN/lucee-$VERSION-zero.jar"
-        curl -fsSL --retry 3 -o "release-assets/$VERSION.lco" "$MVN/lucee-$VERSION.lco"
+        # LDEV-7014: Lucee 9 has no .lco, only versions built before have one
+        if ! curl -fsSL --retry 3 -o "release-assets/$VERSION.lco" "$MVN/lucee-$VERSION.lco"; then
+          rm -f "release-assets/$VERSION.lco"
+          echo "no .lco for $VERSION, not attaching one"
+        fi
     - name: Express zip (maven.lucee-services.com if published there, otherwise built from the jar)
       if: ${{ !inputs.installers_only && !inputs.war_only }}
       run: |
