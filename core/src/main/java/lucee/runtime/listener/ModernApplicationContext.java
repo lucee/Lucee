@@ -2226,18 +2226,20 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 	@Override
 	public int getQueryVarUsage() {
 		if (!initQueryVarUsage) {
-			Struct sct = Caster.toStruct(get(component, KeyConstants._query, null), null);
-			if (sct == null) sct = Caster.toStruct(get(component, KeyConstants._security, null), null);
-			if (sct != null) {
-				String str = Caster.toString(sct.get(KeyConstants._varusage, null), null);
-				if (StringUtil.isEmpty(str)) str = Caster.toString(sct.get(KeyConstants._variableusage, null), null);
-				if (!StringUtil.isEmpty(str)) queryVarUsage = AppListenerUtil.toVariableUsage(str, ((ConfigPro) config).getQueryVarUsage());
-				else queryVarUsage = ((ConfigPro) config).getQueryVarUsage();
-			}
+			String str = getVarUsage(Caster.toStruct(get(component, KeyConstants._query, null), null));
+			if (StringUtil.isEmpty(str)) str = getVarUsage(Caster.toStruct(get(component, KeyConstants._security, null), null));
+			if (!StringUtil.isEmpty(str)) queryVarUsage = AppListenerUtil.toVariableUsage(str, ((ConfigPro) config).getQueryVarUsage());
 			else queryVarUsage = ((ConfigPro) config).getQueryVarUsage();
 			initQueryVarUsage = true;
 		}
 		return queryVarUsage;
+	}
+
+	private static String getVarUsage(Struct sct) {
+		if (sct == null) return null;
+		String str = Caster.toString(sct.get(KeyConstants._varusage, null), null);
+		if (StringUtil.isEmpty(str)) str = Caster.toString(sct.get(KeyConstants._variableusage, null), null);
+		return str;
 	}
 
 	@Override
