@@ -987,13 +987,13 @@ public final class ConfigServerImpl implements ConfigServerPro {
 	@SuppressWarnings("unchecked")
 	private static Prop<Repository> metaMavenSnapshotRepository = Prop.custom(RepositoryFactory.getInstance(MavenUpdateProvider.TYPE_SNAPSHOT), Prop.TYPE_LIST)
 			.keys("snapshotRepository").parent("maven").systemPropEnvVar("lucee.mvn.repo.snapshots").description(
-					"Specifies the remote repositories used for 'Snapshot' versions of Lucee artifacts. " + "This allows the engine to pull pre-release core updates (.lco) or "
+					"Specifies the remote repositories used for 'Snapshot' versions of Lucee artifacts. " + "This allows the engine to pull "
 							+ "experimental extension versions (.lex) for testing and development. Defaults to the Sonatype Snapshot repository.");
 	private Repository[] mavenSnapshotRepository;
 	@SuppressWarnings("unchecked")
 	private static Prop<Repository> metaMavenRepository = Prop.custom(RepositoryFactory.getInstance(MavenUpdateProvider.TYPE_RELEASE), Prop.TYPE_LIST)
 			.keys("repository", "releaseRepository").parent("maven").systemPropEnvVar("lucee.mvn.repo.releases")
-			.description("Specifies the remote repositories used to resolve stable Lucee artifacts. " + "This includes the Lucee Core (.lco files), the Lucee Loader (.jar), "
+			.description("Specifies the remote repositories used to resolve stable Lucee artifacts. " + "This includes "
 					+ "Lucee Extensions (.lex), and standard third-party Java libraries. By default, this points to Maven Central, ensuring the engine can "
 					+ "autonomously download necessary components to maintain its modular core.");
 	private Repository[] mavenRepository;

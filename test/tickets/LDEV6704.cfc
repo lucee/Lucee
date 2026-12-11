@@ -22,9 +22,6 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="maven" {
 		addArtifact( repo1, "7.1.99.3", "both", true, true );
 		// only in the second repository, as lco + pom
 		addArtifact( repo2, "7.1.99.4", "second-repo", false, true );
-		// lco + pom in the first repository, the jar only in the second one
-		addArtifact( repo1, "7.1.99.5", "split", false, true );
-		addArtifact( repo2, "7.1.99.5", "split", true, false );
 
 		var OutputLevel = createObject( "java", "com.sun.net.httpserver.SimpleFileServer$OutputLevel" );
 		var addr = createObject( "java", "java.net.InetSocketAddress" ).init( createObject( "java", "java.net.InetAddress" ).getLoopbackAddress(), 0 );
@@ -43,7 +40,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="maven" {
 	}
 
 	function run( testResults, testBox ) {
-		describe( "LDEV-6704: core update looks for the .lco first and does not require the jar", function() {
+		describe( "LDEV-6704: the version detail looks for the .lco first and does not require the jar", function() {
 
 			it( "finds a version that only has .lco and pom", function() {
 				var detail = provider().detail( toVersion( "7.1.99.1" ), "jar", true );
@@ -53,28 +50,21 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="maven" {
 				expect( detail[ "lco" ] ).toBe( baseUrl & "repo1/org/lucee/lucee/7.1.99.1/lucee-7.1.99.1.lco" );
 			});
 
-			it( "downloads the core from the .lco when there is no jar", function() {
-				expect( readCore( "7.1.99.1" ) ).toBe( "lco-only:lco" );
-			});
-
-			it( "still works for a version that only has the jar, the core is extracted from it", function() {
+			it( "still works for a version that only has the jar", function() {
 				var detail = provider().detail( toVersion( "7.1.99.2" ), "jar", true );
 				expect( detail ).toHaveKey( "jar" );
 				expect( detail ).notToHaveKey( "lco" );
-				expect( readCore( "7.1.99.2" ) ).toBe( "jar-only:core-in-jar" );
 			});
 
 			it( "prefers the .lco when both exist", function() {
 				var detail = provider().detail( toVersion( "7.1.99.3" ), "jar", true );
 				expect( detail ).toHaveKey( "jar" );
 				expect( detail ).toHaveKey( "lco" );
-				expect( readCore( "7.1.99.3" ) ).toBe( "both:lco" );
 			});
 
 			it( "checks every configured repository in order", function() {
 				var detail = provider().detail( toVersion( "7.1.99.4" ), "jar", true );
 				expect( detail[ "lco" ] ).toBe( baseUrl & "repo2/org/lucee/lucee/7.1.99.4/lucee-7.1.99.4.lco" );
-				expect( readCore( "7.1.99.4" ) ).toBe( "second-repo:lco" );
 			});
 
 			it( "fails when neither .lco nor jar exist", function() {
@@ -82,30 +72,6 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="maven" {
 					provider().detail( toVersion( "7.1.99.9" ), "jar", true );
 				} ).toThrow();
 				expect( isNull( provider().detail( toVersion( "7.1.99.9" ), "jar", false ) ) ).toBeTrue();
-			});
-
-			it( "getLoader finds the jar in a later repository when the first one only has the .lco", function() {
-				expect( readCore( "7.1.99.5" ) ).toBe( "split:lco" );
-				var stream = provider().getLoader( toVersion( "7.1.99.5" ) );
-				try {
-					var zip = getTempDirectory() & "LDEV6704-" & createUUID() & ".jar";
-					fileWrite( zip, stream.readAllBytes() );
-				}
-				finally {
-					stream.close();
-				}
-				try {
-					expect( fileRead( "zip://" & zip & "!/core/core.lco" ) ).toBe( "split:core-in-jar" );
-				}
-				finally {
-					fileDelete( zip );
-				}
-			});
-
-			it( "getLoader still requires the jar", function() {
-				expect( function() {
-					provider().getLoader( toVersion( "7.1.99.1" ) );
-				} ).toThrow();
 			});
 		});
 	}
@@ -141,15 +107,5 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="maven" {
 
 	private function toVersion( required string version ) {
 		return createObject( "java", "lucee.loader.util.VersionImpl" ).parseVersion( version );
-	}
-
-	private string function readCore( required string version ) {
-		var stream = provider().getCore( toVersion( version ) );
-		try {
-			return toString( stream.readAllBytes(), "UTF-8" );
-		}
-		finally {
-			stream.close();
-		}
 	}
 }

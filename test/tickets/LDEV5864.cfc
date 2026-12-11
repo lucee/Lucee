@@ -262,62 +262,6 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="maven" {
 				});
 			});
 
-			describe( "the Maven update provider", function() {
-
-				it( title="getCore returns a core with a matching checksum", body=function() {
-					var content = "core content";
-					serve( "org/lucee/lucee/7.1.99.5864/lucee-7.1.99.5864.lco", content, {}, { "sha1": hex( content, "SHA-1" ) } );
-					var is = provider( "lucee" ).getCore( toVersion( "7.1.99.5864" ) );
-					try {
-						expect( toString( is.readAllBytes(), "UTF-8" ) ).toBe( content );
-					}
-					finally {
-						is.close();
-					}
-				});
-
-				it( title="getCore throws for a core with a mismatching checksum", body=function() {
-					serve( "org/lucee/lucee/7.1.99.5865/lucee-7.1.99.5865.lco", "core content", {}, { "sha1": hex( "something else", "SHA-1" ) } );
-					expect( function() {
-						provider( "lucee" ).getCore( toVersion( "7.1.99.5865" ) );
-					}).toThrow( type="java.io.IOException", regex="SHA1 validation failed" );
-				});
-
-				it( title="getCore returns a core without a checksum", body=function() {
-					var content = "unverified core";
-					serve( "org/lucee/lucee/7.1.99.5866/lucee-7.1.99.5866.lco", content );
-					var is = provider( "lucee" ).getCore( toVersion( "7.1.99.5866" ) );
-					try {
-						expect( toString( is.readAllBytes(), "UTF-8" ) ).toBe( content );
-					}
-					finally {
-						is.close();
-					}
-				});
-
-				it( title="getLoader throws for a loader with a mismatching checksum", body=function() {
-					serve( "org/lucee/lucee/7.1.99.5867/lucee-7.1.99.5867.jar", "loader content", {}, { "sha256": hex( "something else", "SHA-256" ) } );
-					expect( function() {
-						provider( "lucee" ).getLoader( toVersion( "7.1.99.5867" ) );
-					}).toThrow( type="java.io.IOException", regex="SHA256 validation failed" );
-				});
-
-				it( title="the checksum is validated before the signature of a Lucee artifact", body=function() {
-					serve( "org/lucee/lucee/7.1.99.5868/lucee-7.1.99.5868.lco", "core content", {}, { "sha1": hex( "something else", "SHA-1" ) } );
-					createObject( "java", "java.lang.System" ).setProperty( sigProp, "verify" );
-					createObject( "java", "lucee.runtime.config.ConfigServerImpl" ).instance.resetMavenSignatureVerification();
-					try {
-						expect( function() {
-							provider( "lucee" ).getCore( toVersion( "7.1.99.5868" ) );
-						}).toThrow( type="java.io.IOException", regex="SHA1 validation failed" );
-					}
-					finally {
-						createObject( "java", "java.lang.System" ).setProperty( sigProp, "off" );
-						createObject( "java", "lucee.runtime.config.ConfigServerImpl" ).instance.resetMavenSignatureVerification();
-					}
-				});
-			});
-
 			describe( "the extension provider", function() {
 
 				it( title="an extension with a matching checksum is installed in the local Maven repository", body=function() {
@@ -521,10 +465,6 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="maven" {
 		var repos = createObject( "java", "java.lang.reflect.Array" ).newInstance( r.getClass(), 1 );
 		repos[ 1 ] = r;
 		return repos;
-	}
-
-	private function provider( required string artifact ) {
-		return createObject( "java", "lucee.runtime.config.maven.MavenUpdateProvider" ).init( repositories(), "org.lucee", arguments.artifact );
 	}
 
 	// the constructor of the ExtensionProvider that takes the repositories is private

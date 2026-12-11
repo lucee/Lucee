@@ -18,7 +18,6 @@
 package lucee.loader.engine;
 
 import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -27,12 +26,10 @@ import java.io.FileOutputStream;
 import java.io.FilenameFilter;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.HttpURLConnection;
-import java.net.MalformedURLException;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -41,12 +38,7 @@ import java.net.UnknownHostException;
 import java.nio.file.Paths;
 import java.security.CodeSource;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
-import java.util.Map.Entry;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -55,27 +47,18 @@ import java.util.jar.Manifest;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 
 import lucee.loader.util.VersionImpl;
 import lucee.runtime.config.maven.Version;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.Node;
-import org.w3c.dom.NodeList;
 
 import com.intergral.fusiondebug.server.FDControllerFactory;
 
 import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletException;
-import lucee.VersionInfo;
 import lucee.commons.io.log.Log;
 import lucee.loader.TP;
-import lucee.loader.engine.mvn.MavenUpdateProvider;
 import lucee.loader.util.BundleInfoReader;
 import lucee.loader.util.DownloadVerifier;
-import lucee.loader.util.ExtensionFilter;
 import lucee.loader.util.Util;
 import lucee.loader.util.ZipUtil;
 import lucee.loader.util.log.Logging;
@@ -94,16 +77,10 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 	/** Compiler output root dir, e.g. /Users/mic/Projects/Lucee/ide-compiler-output-6 */
 	public static final String ARG_CLASSES_DIR = "LUCEE_CLASSES_DIR";
 
-	// set to false to disable patch loading, for example in major alpha releases
-	private static final boolean PATCH_ENABLED = true;
 	public static final Version VERSION_ZERO = VersionImpl.parseVersion("0.0.0.0", null);
-	private static final String UPDATE_LOCATION = "https://update.lucee.org"; // MUST from server.xml
 	private static final long GB1 = 1024 * 1024 * 1024;
 	private static final long MB100 = 1024 * 1024 * 100;
 	private static final int MAX_REDIRECTS = 5;
-
-	private static final Version MIN_VERSION = toVersion("7.0.0.159", null);
-	private static final Version MAX_VERSION = null; // after that the loader changed
 
 	private static CFMLEngineFactory factory;
 	// private static CFMLEngineWrapper engineListener;
@@ -111,8 +88,9 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 
 	private static File luceeServerRoot;
 
-	// the class loader of the core when it is loaded from a patch file (.lco), null when Lucee is one jar
+	// the class loader of the core when it is created from source in embedded mode, null when Lucee is one jar
 	private URLClassLoader coreClassLoader;
+	private File coreFile;
 	// private CFMLEngineWrapper engine;
 
 	private final ClassLoader mainClassLoader = new TP().getClass().getClassLoader();
@@ -298,7 +276,7 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 		if (!s.isEmpty()) {
 			pathCfml = Paths.get(s, "/core/src/main/cfml/").toString();
 			pathJava = Paths.get(s, "/core/src/main/java/").toString();
-			pathLpom = Paths.get(s, "/loader/pom.xml").toString();
+			pathLpom = Paths.get(s, "/pom.xml").toString();
 			pathClas = Paths.get(s, "/core/target/classes/").toString();
 			s = getSystemPropOrEnvVar(ARG_CLASSES_DIR, "");
 			if (!s.isEmpty()) {
@@ -524,208 +502,23 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 			initMergedEngine();
 			return;
 		}
-		long start = System.currentTimeMillis();
-		long totalStart = start;
-		final Version coreVersion = VersionInfo.getIntVersion();
-		final long coreCreated = VersionInfo.getCreateTime();
-
-		// get newest lucee version as file
-		File patcheDir = null;
-		try {
-			patcheDir = getPatchDirectory();
-			log(LoggerImpl.LOG_DEBUG, "lucee-server-root:" + patcheDir.getParent());
-		}
-		catch (final IOException e) {
-			throw new ServletException(e);
-		}
-		File lucee = null;
-		long ltmp = System.currentTimeMillis();
-		log(LoggerImpl.LOG_DEBUG, "loaded patch directory in " + (ltmp - start) + "ms");
-		start = ltmp;
-
+		// LDEV-7015: the core is never switched at runtime, it is part of the Lucee jar (merged), the only other
+		// case is the embedded mode (LUCEE_PROJECT_DIR) that creates the core from the sources
+		final long start = System.currentTimeMillis();
 		if (isEmbeddedMode()) embedded = true;
 
-		if (embedded) {
-			try {
-				lucee = createBundleFromSource();
-			}
-			catch (IOException e) {
-				throw new ServletException(e);
-			}
-			log(LoggerImpl.LOG_DEBUG, "time to create bundle from source: " + (System.currentTimeMillis() - start) + "ms");
-			start = System.currentTimeMillis();
-		}
-		String tmp = getSystemPropOrEnvVar("lucee.version", null);
-		Version specificVersion = (!Util.isEmpty(tmp, true)) ? toVersion(tmp, null) : null;
-		// validate the specific version if one was requested
-		if (specificVersion != null) {
-			if (specificVersion.equals(coreVersion)) {
-				// requested version matches the current core version, just use it
-				log(LoggerImpl.LOG_DEBUG, "specific version [" + specificVersion + "] matches core version.");
-			}
-			else if (Util.isNewerThan(MIN_VERSION, specificVersion)) {
-				log(LoggerImpl.LOG_ERROR,
-						"Lucee version requested [" + specificVersion
-								+ "] via system property 'lucee.version' or environment variable 'LUCEE_VERSION' cannot be used, this loader requires at least version ["
-								+ MIN_VERSION + "].");
-				specificVersion = null;
-			}
-			else if (MAX_VERSION != null && Util.isNewerThan(specificVersion, MAX_VERSION)) {
-				log(LoggerImpl.LOG_ERROR,
-						"Lucee version requested [" + specificVersion
-								+ "] via system property 'lucee.version' or environment variable 'LUCEE_VERSION' cannot be used, this loader only supports versions up to ["
-								+ MAX_VERSION + "].");
-				specificVersion = null;
-			}
-			else {
-				log(LoggerImpl.LOG_DEBUG, "specific version [" + specificVersion + "] defined.");
-			}
-
-			ltmp = System.currentTimeMillis();
-			log(LoggerImpl.LOG_DEBUG, "loaded specific version info in " + (ltmp - start) + "ms");
-			start = ltmp;
-		}
-
-		// read lucee core from patch directory
-		if (lucee == null) {
-
-			// load a specific version
-			Version pv;
-			final File[] patches = PATCH_ENABLED ? patcheDir.listFiles(new ExtensionFilter(new String[] { ".lco" })) : null;
-			if (patches != null) {
-				for (final File patch: patches) {
-					// invalid patches
-					if (patch.getName().startsWith("tmp.lco") || patch.length() < 1000000L) {
-						log(LoggerImpl.LOG_INFO, "delete [" + patch + "]");
-						patch.delete();
-						continue;
-					}
-
-					pv = toVersion(patch.getName(), VERSION_ZERO);
-
-					// specific version
-					if (specificVersion != null) {
-						if (pv.equals(specificVersion)) {
-							lucee = patch;
-							log(LoggerImpl.LOG_DEBUG, "specific version [" + specificVersion + "] is used.");
-							break;
-						}
-						continue;
-					}
-
-					// newest possible version
-					if ((lucee == null || Util.isNewerThan(pv, toVersion(lucee.getName(), VERSION_ZERO))) && (MAX_VERSION == null || !Util.isNewerThan(pv, MAX_VERSION))) {
-						lucee = patch;
-					}
-				}
-			}
-
-			if (specificVersion == null && lucee != null && Util.isNewerThan(coreVersion, toVersion(lucee.getName(), VERSION_ZERO))) {
-				log(LoggerImpl.LOG_INFO, "ignoring version from patch folder, it is to old");
-				lucee = null;
-			}
-		}
-		ltmp = System.currentTimeMillis();
-		log(LoggerImpl.LOG_DEBUG, "time to load core from patch directory: " + (ltmp - start) + "ms");
-		start = ltmp;
-
+		File lucee;
 		try {
-
-			// Load core version from jar when no patch available
-			if (lucee == null) {
-
-				log(LoggerImpl.LOG_DEBUG, "Load built-in Core");
-				final String coreExt = "lco";
-				// copy core
-				InputStream is = null;
-				OutputStream os = null;
-				final File rc = new File(getTempDirectory(), "tmp_" + System.currentTimeMillis() + "." + coreExt);
-				try {
-					is = new TP().getClass().getResourceAsStream("/core/core." + coreExt);
-					if (is == null) {
-						// check for custom path of Lucee core
-						String s = System.getProperty("lucee.core.path");
-						if (s != null) {
-							File dir = new File(s);
-							File[] files = dir.listFiles(new ExtensionFilter(new String[] { coreExt }));
-							if (files.length > 0) {
-								is = new FileInputStream(files[0]);
-							}
-						}
-					}
-
-					if (is != null) {
-						os = new BufferedOutputStream(new FileOutputStream(rc));
-						copy(is, os);
-					}
-					else {
-						log(LoggerImpl.LOG_ERROR,
-								"/core/core." + coreExt + " not found at " + TP.class.getProtectionDomain().getCodeSource().getLocation().getPath());
-					}
-				}
-				finally {
-					closeEL(is);
-					closeEL(os);
-				}
-
-				CFMLEngine engine = null;
-				String v = coreVersion.toString();
-
-				// in case the core version differes we download it
-				if (specificVersion != null && !specificVersion.equals(toVersion(v, specificVersion))) {
-					InputStream in = null;
-					OutputStream out = null;
-					try {
-						in = new MavenUpdateProvider().getCore(specificVersion);
-						lucee = new File(patcheDir, specificVersion + ".lco");
-						Util.copy(in, out = new FileOutputStream(lucee));
-					}
-					catch (Exception e) {
-						log(e);
-						e.printStackTrace();// TODO remove
-					}
-					finally {
-						Util.closeEL(in, out);
-					}
-				}
-				else {
-					lucee = new File(patcheDir, v + "." + coreExt);
-					try {
-						is = new FileInputStream(rc);
-						os = new BufferedOutputStream(new FileOutputStream(lucee));
-						copy(is, os);
-					}
-					finally {
-						closeEL(is);
-						closeEL(os);
-						rc.delete();
-					}
-				}
-
-				setEngine(loadAndGetEngine(lucee));
-				ltmp = System.currentTimeMillis();
-				log(LoggerImpl.LOG_DEBUG, "loaded the engine from lucee jar in " + (ltmp - start) + "ms");
-				start = ltmp;
-			}
-			else {
-				setEngine(loadAndGetEngine(lucee));
-
-				ltmp = System.currentTimeMillis();
-				log(LoggerImpl.LOG_DEBUG, "loaded bundles in " + (ltmp - start) + "ms");
-				start = ltmp;
-				log(LoggerImpl.LOG_DEBUG, "Loaded engine: [" + singelton + "]");
-				ltmp = System.currentTimeMillis();
-				log(LoggerImpl.LOG_DEBUG, "set engine in " + (ltmp - start) + "ms");
-				start = ltmp;
-			}
+			if (!embedded) throw new IOException("the core of Lucee was not found, the classes of the Lucee core must be part of the Lucee jar");
+			lucee = createBundleFromSource();
+			log(LoggerImpl.LOG_DEBUG, "time to create bundle from source: " + (System.currentTimeMillis() - start) + "ms");
+			setEngine(loadAndGetEngine(lucee));
 			version = singelton.getInfo().getVersion();
-
-			log(LoggerImpl.LOG_DEBUG, "Loaded Lucee Version [" + singelton.getInfo().getVersion() + "]");
+			log(LoggerImpl.LOG_DEBUG, "Loaded Lucee Version [" + version + "]");
 		}
 		catch (final InvocationTargetException e) {
 			log(e.getTargetException());
-			ServletException se = new ServletException(e.getTargetException());
-			throw se;
+			throw new ServletException(e.getTargetException());
 		}
 		catch (final Exception e) {
 			ServletException se = new ServletException(e);
@@ -733,7 +526,7 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 			throw se;
 		}
 
-		log(LoggerImpl.LOG_DEBUG, "loaded Lucee in " + (System.currentTimeMillis() - totalStart) + "ms");
+		log(LoggerImpl.LOG_DEBUG, "loaded Lucee in " + (System.currentTimeMillis() - start) + "ms");
 	}
 
 	private static CFMLEngineWrapper setEngine(final CFMLEngine engine) {
@@ -771,14 +564,6 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 		}
 	}
 
-	// should no longer be used, points to update provider that will no longer be available in the
-	// future
-	@Deprecated
-	public boolean update(final Password password, final Identification id) throws IOException, ServletException {
-		if (!singelton.can(CFMLEngine.CAN_UPDATE, password)) throw new IOException("Access denied to update CFMLEngine");
-		return _update(id);
-	}
-
 	public boolean restart(final Password password) throws IOException, ServletException {
 		if (!singelton.can(CFMLEngine.CAN_RESTART_ALL, password)) throw new IOException("Access denied to restart CFMLEngine");
 
@@ -811,51 +596,6 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 			log.info("loader", "Lucee restarted");
 		}
 		System.gc();
-		return true;
-	}
-
-	// should no longer be used, points to update provider that will no longer be available in the
-	// future
-	@Deprecated
-	private boolean _update(final Identification id) throws IOException, ServletException {
-		// the core is part of the jar, it cannot be updated
-		if (isMerged()) return false;
-
-		final File newLucee = downloadCore(id);
-		if (newLucee == null) return false;
-
-		if (singelton != null) singelton.reset();
-
-		final Version v = null;
-		try {
-
-			final CFMLEngine e = loadAndGetEngine(newLucee);
-			if (e == null) throw new IOException("Failed to load engine");
-			version = e.getInfo().getVersion();
-			// engine = e;
-			setEngine(e);
-			// e.reset();
-			callListeners(e);
-
-			ConfigServer cs = getConfigServer(e);
-			if (cs != null) {
-				Log log = cs.getLog("deploy");
-				log.info("loader", "Lucee Version [" + v + "] installed");
-			}
-
-		}
-		catch (final Exception e) {
-			System.gc();
-			try {
-				newLucee.delete();
-			}
-			catch (final Exception ee) {}
-			log(e);
-			e.printStackTrace();
-			return false;
-		}
-
-		log(LoggerImpl.LOG_DEBUG, "Version (" + v + ")installed");
 		return true;
 	}
 
@@ -1072,297 +812,6 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 	private boolean isWindows() {
 		String os = System.getProperty("os.name").toLowerCase();
 		return os.startsWith("windows");
-	}
-
-	// should no longer be used, points to update provider that will no longer be available in the
-	// future
-	@Deprecated
-	private File downloadCore(Identification id) throws IOException {
-		final URL updateProvider = getUpdateLocation();
-
-		if (id == null && singelton != null) id = singelton.getIdentification();
-
-		// only happens when the code runs from the debug project
-		if (version == null) version = getInstance().getInfo().getVersion();
-
-		final URL infoUrl = new URL(updateProvider, "/rest/update/provider/update-for/" + version.toString() + (id != null ? id.toQueryString() : ""));
-
-		log(LoggerImpl.LOG_DEBUG, "Checking for core update at [" + updateProvider + "]");
-
-		String strAvailableVersion = toString((InputStream) infoUrl.getContent()).trim();
-		log(LoggerImpl.LOG_DEBUG, "Update provider reports an updated core version available [" + strAvailableVersion + "] ");
-
-		strAvailableVersion = CFMLEngineFactorySupport.removeQuotes(strAvailableVersion, true);
-
-		if (strAvailableVersion.length() == 0 || !Util.isNewerThan(toVersion(strAvailableVersion, VERSION_ZERO), version)) {
-			log(LoggerImpl.LOG_DEBUG, "There is no newer Version available");
-			return null;
-		}
-
-		log(LoggerImpl.LOG_INFO,
-				"Found a newer Version \n - current Version [" + version.toString() + "]\n - available Version [" + strAvailableVersion + "]");
-
-		final URL updateUrl = new URL(updateProvider,
-				"/rest/update/provider/download/" + strAvailableVersion + (id != null ? id.toQueryString() : "") + (id == null ? "?" : "&") + "allowRedirect=true");
-		log(LoggerImpl.LOG_INFO, "Downloading core update from [" + updateUrl + "]");
-
-		// local resource
-		final File patchDir = getPatchDirectory();
-		final File newLucee = new File(patchDir, strAvailableVersion + (".lco"));
-		////
-
-		int code;
-		HttpURLConnection conn;
-		try {
-			conn = (HttpURLConnection) updateUrl.openConnection();
-			conn.setRequestMethod("GET");
-			conn.setConnectTimeout(10000);
-			conn.connect();
-			code = conn.getResponseCode();
-		}
-		catch (final UnknownHostException e) {
-			log(e);
-			throw e;
-		}
-
-		// the update provider is not providing a download for this
-		if (code != 200) {
-
-			// the update provider can also provide a different (final) location for this
-			if (code == 302) {
-				String location = conn.getHeaderField("Location");
-				// just in case we check invalid names
-				if (location == null) location = conn.getHeaderField("location");
-				if (location == null) location = conn.getHeaderField("LOCATION");
-				log(LoggerImpl.LOG_DEBUG, "download redirected to " + location);
-
-				conn.disconnect();
-				URL url = new URL(location);
-				try {
-					conn = (HttpURLConnection) url.openConnection();
-					conn.setRequestMethod("GET");
-					conn.setConnectTimeout(10000);
-					conn.connect();
-					code = conn.getResponseCode();
-				}
-				catch (final UnknownHostException e) {
-					log(e);
-					throw e;
-				}
-			}
-
-			// no download available!
-			if (code != 200) {
-				final String msg = "Lucee failed to download the core for version [" + version.toString() + "] from " + updateUrl + ", please download it manually and copy to ["
-						+ patchDir + "]";
-				log(LoggerImpl.LOG_ERROR, msg);
-				conn.disconnect();
-				throw new IOException(msg);
-			}
-		}
-
-		// copy it to local directory
-		if (newLucee.createNewFile()) {
-			// LDEV-5864: the download is verified (hash from the headers) before it is used, an invalid file is removed
-			try {
-				DownloadVerifier.download(conn, newLucee);
-			}
-			catch (IOException | RuntimeException e) {
-				newLucee.delete();
-				throw e;
-			}
-
-			// when it is a loader extract the core from it
-			File tmp = extractCoreIfLoader(newLucee);
-			if (tmp != null) {
-				log(LoggerImpl.LOG_DEBUG, "Extract core from loader");
-
-				newLucee.delete();
-				tmp.renameTo(newLucee);
-				tmp.delete();
-
-			}
-		}
-		else {
-			conn.disconnect();
-			log(LoggerImpl.LOG_DEBUG, "File for new Version already exists, won't copy new one");
-			return null;
-		}
-		return newLucee;
-	}
-
-	public static File extractCoreIfLoader(File file) {
-		try {
-			return _extractCoreIfLoader(file);
-		}
-		catch (IOException e) {
-			e.printStackTrace();
-			return null;
-		}
-	}
-
-	public static File _extractCoreIfLoader(File file) throws IOException {
-		JarFile jf = new JarFile(file);
-		try {
-			// is it a lucee loader ?
-			String value = jf.getManifest().getMainAttributes().getValue("Main-Class");
-			if (Util.isEmpty(value) || !value.equals("lucee.runtime.script.Main")) return null;
-
-			// get the core file;
-			JarEntry je = jf.getJarEntry("core/core.lco");
-			if (je == null) return null;
-
-			InputStream is = jf.getInputStream(je);
-			File trg = File.createTempFile("lucee", ".lco");
-			OutputStream os = new FileOutputStream(trg);
-			try {
-				Util.copy(is, os);
-			}
-			finally {
-				Util.closeEL(is);
-				Util.closeEL(os);
-			}
-
-			return trg;
-		}
-		finally {
-			jf.close();
-		}
-	}
-
-	public URL getUpdateLocation() throws MalformedURLException {
-		URL location = singelton == null ? null : singelton.getUpdateLocation();
-
-		// read location directly from xml
-		if (location == null) {
-			final InputStream is = null;
-
-			try {
-				final File xml = new File(getResourceRoot(), "context/lucee-server.xml");
-				if (xml.exists() || xml.length() > 0) {
-					final DocumentBuilderFactory dbFactory = DocumentBuilderFactory.newInstance();
-					final DocumentBuilder dBuilder = dbFactory.newDocumentBuilder();
-					final Document doc = dBuilder.parse(xml);
-					final Element root = doc.getDocumentElement();
-
-					final NodeList children = root.getChildNodes();
-
-					for (int i = children.getLength() - 1; i >= 0; i--) {
-						final Node node = children.item(i);
-						if (node.getNodeType() == Node.ELEMENT_NODE && node.getNodeName().equals("update")) {
-							final String loc = ((Element) node).getAttribute("location");
-							if (!Util.isEmpty(loc)) location = new URL(loc);
-						}
-					}
-				}
-
-			}
-			catch (final Throwable t) {
-				t.printStackTrace();
-			}
-			finally {
-				CFMLEngineFactorySupport.closeEL(is);
-			}
-		}
-
-		// if there is no lucee-server.xml
-		if (location == null) location = new URL(UPDATE_LOCATION);
-
-		return location;
-	}
-
-	/**
-	 * method to initialize an update of the CFML Engine. checks if there is a new Version and update it
-	 * when a new version is available
-	 *
-	 * @param password password
-	 * @return has updated
-	 * @throws IOException io exception
-	 * @throws ServletException servlet exception
-	 */
-	public boolean removeUpdate(final Password password) throws IOException, ServletException {
-		if (!singelton.can(CFMLEngine.CAN_UPDATE, password)) throw new IOException("Access denied to update CFMLEngine");
-		return removeUpdate();
-	}
-
-	/**
-	 * method to initialize an update of the CFML Engine. checks if there is a new Version and update it
-	 * when a new version is available
-	 *
-	 * @param password password for lucee
-	 * @return has updated
-	 * @throws IOException io exception
-	 * @throws ServletException servlet exception
-	 */
-	public boolean removeLatestUpdate(final Password password) throws IOException, ServletException {
-		if (!singelton.can(CFMLEngine.CAN_UPDATE, password)) throw new IOException("Access denied to update CFMLEngine");
-		return removeLatestUpdate();
-	}
-
-	/**
-	 * updates the engine when an update is available
-	 *
-	 * @return has updated
-	 * @throws IOException io exception
-	 * @throws ServletException servlet exception
-	 */
-	private boolean removeUpdate() throws IOException, ServletException {
-		final File patchDir = getPatchDirectory();
-		final File[] patches = patchDir.listFiles(new ExtensionFilter(new String[] { "rc", "rcs" }));
-
-		for (File element: patches)
-			if (!element.delete()) element.deleteOnExit();
-		_restart();
-		return true;
-	}
-
-	private boolean removeLatestUpdate() throws IOException, ServletException {
-		final File patchDir = getPatchDirectory();
-		final File[] patches = patchDir.listFiles(new ExtensionFilter(new String[] { ".lco" }));
-		File patch = null;
-		for (final File patche: patches)
-			if (patch == null || Util.isNewerThan(toVersion(patche.getName(), VERSION_ZERO), toVersion(patch.getName(), VERSION_ZERO))) patch = patche;
-		if (patch != null && !patch.delete()) patch.deleteOnExit();
-
-		_restart();
-		return true;
-	}
-
-	public String[] getInstalledPatches() throws ServletException, IOException {
-		final File patchDir = getPatchDirectory();
-		final File[] patches = patchDir.listFiles(new ExtensionFilter(new String[] { ".lco" }));
-
-		final List<String> list = new ArrayList<>();
-		String name;
-		final int extLen = "rc".length() + 1;
-		for (final File patche: patches) {
-			name = patche.getName();
-			name = name.substring(0, name.length() - extLen);
-			list.add(name);
-		}
-		final String[] arr = list.toArray(new String[list.size()]);
-		Arrays.sort(arr);
-		return arr;
-	}
-
-	/**
-	 * call all registered listener for update of the engine
-	 *
-	 * @param engine
-	 */
-	private void callListeners(final CFMLEngine engine) {
-		final Iterator<EngineChangeListener> it = listeners.iterator();
-		while (it.hasNext())
-			it.next().onUpdate();
-	}
-
-	public File getPatchDirectory() throws IOException {
-		File pd = getDirectoryByPropOrEnv("lucee.patches.dir");
-		if (pd != null) return pd;
-
-		pd = new File(getResourceRoot(), "patches");
-		if (!pd.exists()) pd.mkdirs();
-		return pd;
 	}
 
 	public File getBundleDirectory() throws IOException {
@@ -1609,8 +1058,9 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 
 	private CFMLEngine loadAndGetEngine(final File coreFile) throws IOException, ClassNotFoundException, SecurityException, NoSuchMethodException, IllegalArgumentException, IllegalAccessException, InvocationTargetException {
 		long start = System.currentTimeMillis();
-		// the core of a patch file is a plain jar, loaded by its own class loader on top of the one of the loader
+		// the core file is a plain jar, loaded by its own class loader on top of the one of the loader
 		final URLClassLoader old = coreClassLoader;
+		final File oldFile = this.coreFile;
 		final URLClassLoader cl = new URLClassLoader(new URL[] { coreFile.toURI().toURL() }, mainClassLoader);
 		final CFMLEngine engine;
 		try {
@@ -1630,6 +1080,7 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 			throw e;
 		}
 		coreClassLoader = cl;
+		this.coreFile = coreFile;
 		log(LoggerImpl.LOG_DEBUG, "getInstance().invoke (engine initialization): " + (System.currentTimeMillis() - start) + "ms");
 		if (old != null) {
 			try {
@@ -1639,6 +1090,7 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 				log(ioe);
 			}
 		}
+		if (oldFile != null && !oldFile.equals(coreFile)) oldFile.delete();
 		return engine;
 	}
 
