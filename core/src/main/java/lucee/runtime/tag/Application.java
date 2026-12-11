@@ -158,6 +158,8 @@ public final class Application extends TagImpl implements DynamicAttributes {
 	private Boolean suppress;
 	private Boolean cgiReadOnly = null;
 	private Boolean formUrlAsStruct = null;
+	private Boolean sameFormFieldsAsArray = null;
+	private Boolean sameURLFieldsAsArray = null;
 	private Boolean preciseMath = null;
 	private Integer returnFormat = null;
 	private SessionCookieData sessionCookie;
@@ -249,6 +251,8 @@ public final class Application extends TagImpl implements DynamicAttributes {
 		triggerDataMember = null;
 		cgiReadOnly = null;
 		formUrlAsStruct = null;
+		sameFormFieldsAsArray = null;
+		sameURLFieldsAsArray = null;
 		preciseMath = null;
 
 		cacheFunction = null;
@@ -728,6 +732,20 @@ public final class Application extends TagImpl implements DynamicAttributes {
 		this.formUrlAsStruct = formUrlAsStruct;
 	}
 
+	/**
+	 * LDEV-7105: same as this.sameFormFieldsAsArray in Application.cfc
+	 */
+	public void setSameformfieldsasarray(boolean sameFormFieldsAsArray) {
+		this.sameFormFieldsAsArray = sameFormFieldsAsArray;
+	}
+
+	/**
+	 * LDEV-7105: same as this.sameURLFieldsAsArray in Application.cfc
+	 */
+	public void setSameurlfieldsasarray(boolean sameURLFieldsAsArray) {
+		this.sameURLFieldsAsArray = sameURLFieldsAsArray;
+	}
+
 	public void setPrecisemath(boolean preciseMath) {
 		this.preciseMath = preciseMath;
 	}
@@ -1006,6 +1024,19 @@ public final class Application extends TagImpl implements DynamicAttributes {
 		if (formUrlAsStruct != null) {
 			if (ac instanceof ClassicApplicationContext) ((ClassicApplicationContext) ac).setFormUrlAsStruct(pageContext, formUrlAsStruct.booleanValue());
 			else if (ac instanceof ModernApplicationContext) ((ModernApplicationContext) ac).setFormUrlAsStruct(pageContext, formUrlAsStruct.booleanValue());
+		}
+		// LDEV-7105
+		if (sameFormFieldsAsArray != null) {
+			if (ac instanceof ClassicApplicationContext)
+				((ClassicApplicationContext) ac).setSameFieldAsArray(pageContext, Scope.SCOPE_FORM, sameFormFieldsAsArray.booleanValue());
+			else if (ac instanceof ModernApplicationContext)
+				((ModernApplicationContext) ac).setSameFieldAsArray(pageContext, Scope.SCOPE_FORM, sameFormFieldsAsArray.booleanValue());
+		}
+		if (sameURLFieldsAsArray != null) {
+			if (ac instanceof ClassicApplicationContext)
+				((ClassicApplicationContext) ac).setSameFieldAsArray(pageContext, Scope.SCOPE_URL, sameURLFieldsAsArray.booleanValue());
+			else if (ac instanceof ModernApplicationContext)
+				((ModernApplicationContext) ac).setSameFieldAsArray(pageContext, Scope.SCOPE_URL, sameURLFieldsAsArray.booleanValue());
 		}
 		if (blockedExtForFileUpload != null) {
 			if (ac instanceof ClassicApplicationContext) {
