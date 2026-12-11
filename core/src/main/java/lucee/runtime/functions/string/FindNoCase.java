@@ -37,7 +37,8 @@ public final class FindNoCase extends BIF {
 	}
 
 	public static Number call(PageContext pc, String sub, String str, Number number) {
-		return Find.call(pc, sub.toLowerCase(), str.toLowerCase(), number);
+		if (sub.length() == 0) return number;
+		return StringUtil.indexOfIgnoreCase(str, sub, Caster.toIntValue(number) - 1) + 1;
 	}
 
 	@Override
