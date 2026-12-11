@@ -1153,6 +1153,7 @@
       "timeoutdaysvalue": "Value days for ",
       "timeoutendvalue": "timeout must have an Integer Value",
       "timeouthoursvalue": "Value hours for ",
+      "timeoutintegervalue": " must have an Integer Value",
       "timeoutminutesvalue": "Value minutes for ",
       "timeoutsecondsvalue": "Value seconds for ",
       "web": "Here you can define the settings for how Lucee handles scopes."

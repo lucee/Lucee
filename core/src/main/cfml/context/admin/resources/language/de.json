@@ -1136,6 +1136,7 @@
 			"timeoutdaysvalue": "Der Wert Tage für ",
 			"timeoutendvalue": "den Timeout muss ein ganzzahlige Wert sein.",
 			"timeouthoursvalue": "Der Wert Stunden für ",
+			"timeoutintegervalue": " muss ein ganzzahliger Wert sein",
 			"timeoutminutesvalue": "Der Wert Minuten für ",
 			"timeoutsecondsvalue": "Der Wert Sekunden für ",
 			"web": "Hier können Sie festlegen, wie Lucee Scopes abarbeitet."
