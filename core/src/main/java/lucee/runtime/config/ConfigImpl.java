@@ -815,7 +815,7 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 				if (requestTimeout == null) {
 					TimeSpan ts = null;
 					String reqTimeout = SystemUtil.getSystemPropOrEnvVar("lucee.requesttimeout", null);
-					if (StringUtil.isEmpty(reqTimeout)) reqTimeout = ConfigFactoryImpl.getAttr(this, root, "requesttimeout");
+					if (StringUtil.isEmpty(reqTimeout, true) || Decision.isCastableToBoolean(reqTimeout.trim())) reqTimeout = ConfigFactoryImpl.getAttr(this, root, "requesttimeout");
 					if (!StringUtil.isEmpty(reqTimeout)) ts = Caster.toTimespan(reqTimeout, null);
 					if (ts != null && ts.getMillis() > 0) requestTimeout = ts;
 					else requestTimeout = new TimeSpanImpl(0, 0, 0, 50);
