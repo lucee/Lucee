@@ -753,6 +753,7 @@ public final class PageContextImpl extends PageContext {
 				variables.release(this);
 			}
 			undefined.release(this);
+			parameterLimitKnown = false;
 			urlForm.release(this);
 			request.release(this);
 			cgiR.release(this);
@@ -1523,19 +1524,28 @@ public final class PageContextImpl extends PageContext {
 
 	@Override
 	public URL urlScope() {
-		if (!url.isInitalized()) url.initialize(this);
+		if (!url.isInitalized()) {
+			url.initialize(this);
+			if (parameterLimitKnown && url instanceof ScopeSupport) ((ScopeSupport) url).checkParameterLimit(applicationContext);
+		}
 		return url;
 	}
 
 	@Override
 	public Form formScope() {
-		if (!form.isInitalized()) form.initialize(this);
+		if (!form.isInitalized()) {
+			form.initialize(this);
+			if (parameterLimitKnown && form instanceof ScopeSupport) ((ScopeSupport) form).checkParameterLimit(applicationContext);
+		}
 		return form;
 	}
 
 	@Override
 	public URLForm urlFormScope() {
-		if (!urlForm.isInitalized()) urlForm.initialize(this);
+		if (!urlForm.isInitalized()) {
+			urlForm.initialize(this);
+			if (parameterLimitKnown && form instanceof ScopeSupport) ((ScopeSupport) form).checkParameterLimit(applicationContext);
+		}
 		return urlForm;
 	}
 
@@ -4001,6 +4011,23 @@ public final class PageContextImpl extends PageContext {
 		cgiR.setScriptProtecting(applicationContext, (scriptProtect & ApplicationContext.SCRIPT_PROTECT_CGI) > 0);
 		cgiRW.setScriptProtecting(applicationContext, (scriptProtect & ApplicationContext.SCRIPT_PROTECT_CGI) > 0);
 		undefined.reinitialize(this);
+
+		checkParameterLimit();
+	}
+
+	private boolean parameterLimitKnown;
+
+	/**
+	 * Enforce the form/URL parameter limit of the current application context. The form and URL scope are
+	 * filled before Application.cfc is applied (and without throwing), so this is called as soon as the
+	 * application context is known: when it is set, or when the request has no Application.cfc. Scopes
+	 * initialized after that are checked right after their fill.
+	 */
+	public void checkParameterLimit() {
+		parameterLimitKnown = true;
+		ApplicationContext ac = getApplicationContext();
+		if (form instanceof ScopeSupport) ((ScopeSupport) form).checkParameterLimit(ac);
+		if (url instanceof ScopeSupport) ((ScopeSupport) url).checkParameterLimit(ac);
 	}
 
 	/**

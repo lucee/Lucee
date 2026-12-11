@@ -1328,14 +1328,7 @@ public final class ConfigAdmin {
 
 		// copy to jar directory
 		File jar = new File(factory.getBundleDirectory(), bf.getSymbolicName() + "-" + bf.getVersion().toString() + (".jar"));
-		InputStream is = bf.getInputStream();
-		OutputStream os = new FileOutputStream(jar);
-		try {
-			IOUtil.copy(is, os, false, false);
-		}
-		finally {
-			IOUtil.close(is, os);
-		}
+		OSGiUtil.writeBundleAtomic(bf.getInputStream(), jar, true);
 		return BundleFile.getInstance(jar);
 	}
 
@@ -6047,6 +6040,14 @@ public final class ConfigAdmin {
 		if (!hasAccess) throw new SecurityException("Accces Denied to update scope setting");
 
 		root.setEL("formUrlAsStruct", Caster.toString(formUrlAsStruct, ""));
+	}
+
+	public void updateFormMaxParameters(Integer formMaxParameters) throws SecurityException {
+		checkWriteAccess();
+		boolean hasAccess = ConfigUtil.hasAccess(config, SecurityManager.TYPE_SETTING);
+		if (!hasAccess) throw new SecurityException("Accces Denied to update scope setting");
+
+		root.setEL("formMaxParameters", Caster.toString(formMaxParameters, ""));
 	}
 
 	public void updateConfig(Struct data, boolean flushExistingData) throws SecurityException {
