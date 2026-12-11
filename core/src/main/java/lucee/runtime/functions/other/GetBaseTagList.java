@@ -72,7 +72,9 @@ public final class GetBaseTagList implements Function {
 					// custm tag
 					if (tag instanceof AppendixTag) {
 						AppendixTag atag = (AppendixTag) tag;
-						if (atag.getAppendix() != null && !(tag instanceof Module)) {
+						if (atag.getAppendix() != null) {
+							// a template called with cfmodule is listed like a cf_ custom tag (CF_<template name>)
+							if (tag instanceof Module) return "CF_" + atag.getAppendix().toUpperCase();
 							return tlt.getFullName().toUpperCase() + atag.getAppendix().toUpperCase();
 						}
 					}
