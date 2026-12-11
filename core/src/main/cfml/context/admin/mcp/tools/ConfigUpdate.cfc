@@ -3,7 +3,7 @@ component extends="lucee.admin.mcp.tools.Tool" {
 	variables.name = "config_update";
 	variables.description = "Update a Lucee configuration section via Administrator.cfc (requires write access).";
 	variables.writeTool = true;
-	variables.blockedAreas = "restart,changeversionto,runupdate,password";
+	variables.blockedAreas = "restart,password";
 
 	public function init(string accessLevel="none", any util=nullValue()) {
 		super.init(arguments.accessLevel, arguments.util);

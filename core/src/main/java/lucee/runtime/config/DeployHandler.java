@@ -99,6 +99,13 @@ public final class DeployHandler {
 								ConfigAdmin.updateArchive((ConfigPro) config, child, true);
 							}
 
+							// LDEV-7015 the core is part of the Lucee jar, it cannot be replaced at runtime
+							else if ("lco".equalsIgnoreCase(ext)) {
+								DeployHandler.moveToFailedFolder(config.getDeployDirectory(), child);
+								throw new IOException("Deploy, a Lucee core file (.lco) is no longer supported [" + child.getName()
+										+ "], the core is part of the Lucee jar, to change the Lucee version replace the Lucee jar");
+							}
+
 							// Lucee Extensions
 							else if ("lex".equalsIgnoreCase(ext)) {
 								ResetFilter filter = new ResetFilter();

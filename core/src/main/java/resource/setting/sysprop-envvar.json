@@ -1551,14 +1551,6 @@
 		"default": null
 	},
 	{
-		"sysprop": "lucee.version",
-		"envvar": "LUCEE_VERSION",
-		"desc": "Defines the version of Lucee to load. For example, setting it to 6.1.0.0 will load that version. If not available locally, Lucee will automatically download it from Maven",
-		"category": "deployment",
-		"type": "string",
-		"default": null
-	},
-	{
 		"sysprop": "lucee.web.dir",
 		"envvar": "LUCEE_WEB_DIR",
 		"desc": "Web context directory path. Overrides the default location for Lucee's web configuration directory.",

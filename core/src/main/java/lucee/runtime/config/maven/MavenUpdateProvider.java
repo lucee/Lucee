@@ -1,9 +1,6 @@
 package lucee.runtime.config.maven;
 
-import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.SequenceInputStream;
 import java.net.URL;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
@@ -12,15 +9,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.Stack;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 
 import org.xml.sax.SAXException;
 
@@ -39,8 +33,6 @@ import lucee.commons.net.http.Header;
 import lucee.loader.util.VersionImpl;
 import lucee.runtime.config.Config;
 import lucee.runtime.config.ConfigPro;
-import lucee.runtime.config.ConfigUtil;
-import lucee.runtime.engine.CFMLEngineImpl;
 import lucee.runtime.config.Prop;
 import lucee.runtime.config.PropFactory;
 import lucee.runtime.config.maven.extensionlist.ExtensionLister;
@@ -52,7 +44,6 @@ import lucee.runtime.engine.ThreadLocalPageContext;
 import lucee.runtime.exp.ApplicationException;
 import lucee.runtime.exp.PageException;
 import lucee.runtime.listener.SerializationSettings;
-import lucee.runtime.mvn.ArtifactSignature;
 import lucee.runtime.op.CastImpl;
 import lucee.runtime.op.Caster;
 import lucee.runtime.op.date.DateCaster;
@@ -345,19 +336,6 @@ public final class MavenUpdateProvider {
 		}
 	}
 
-	public InputStream getCore(Version version) throws IOException, SAXException, PageException {
-		Map<String, Object> data = detail(version, "jar", true);
-		String strURL = Caster.toString(data.get("lco"), null);
-		assertDownloadAllowed(strURL);
-		if (!StringUtil.isEmpty(strURL)) {
-			// Use HTTPDownloader with DEBUG logging for Maven operations
-			URL url = new URL(strURL);
-			// LDEV-5864: the hash is verified first, then the signature
-			return verified(HTTPEngine.getVerified(url, null, null, CONNECTION_TIMEOUT, READ_TIMEOUT, null, null, true, null), url, version);
-		}
-		return getFileStreamFromZipStream(getLoader(version));
-	}
-
 	/**
 	 * LDEV-7027: the repositories to look for a core update, by the update type of the installed
 	 * version: the release repositories for a release, all repositories for a snapshot, RC or BETA
@@ -508,28 +486,6 @@ public final class MavenUpdateProvider {
 		return true;
 	}
 
-	public InputStream getLoader(Version version) throws IOException, SAXException, PageException {
-		Map<String, Object> data = detail(version, "jar", true);
-		String strURL = Caster.toString(data.get("jar"), null);
-		// the repository found first may only have the .lco, look for the jar in the other repositories
-		if (StringUtil.isEmpty(strURL)) strURL = findArtifact(version, "jar");
-		if (StringUtil.isEmpty(strURL)) {
-			throw new IOException("No JAR artifact found for [" + group + ":" + artifact + ":" + version + "]. " + "Verify the version exists in the configured repositories.");
-		}
-
-		// Use HTTPDownloader with DEBUG logging for Maven operations
-		URL url = new URL(strURL);
-		assertDownloadAllowed(strURL);
-		return verified(HTTPEngine.getVerified(url, null, null, CONNECTION_TIMEOUT, READ_TIMEOUT, null, null, true, null), url, version);
-	}
-
-	// released org.lucee artifacts must be signed by the Lucee release key
-	private InputStream verified(InputStream is, URL url, Version version) throws IOException {
-		int requirement = ArtifactSignature.requirement(group, version.toString());
-		if (requirement == ArtifactSignature.NOT_SIGNED) return is;
-		return ArtifactSignature.verifiedStream(is, url, group + ":" + artifact + ":" + version, requirement);
-	}
-
 	/*
 	 * public static void main(String[] args) throws PageException, IOException,
 	 * GeneralSecurityException, SAXException, BundleException {
@@ -676,20 +632,6 @@ public final class MavenUpdateProvider {
 		}
 	}
 
-	private String findArtifact(Version version, String extension) throws IOException {
-		if (version.is(Version.SNAPSHOT)) return null;
-		String g = group.replace('.', '/');
-		String a = artifact.replace('.', '/');
-		String v = version.toString();
-		for (Repository repo: repos) {
-			if (!repo.handle(version)) continue;
-			URL url = new URL(repo.url + g + "/" + a + "/" + v + "/" + a + "-" + v + "." + extension);
-			HTTPDownloaderHeadResponse rsp = HTTPEngine.head(url, CONNECTION_TIMEOUT, CONNECTION_TIMEOUT, true, null);
-			if (rsp != null && validSatusCode(rsp.getStatusCode())) return url.toExternalForm();
-		}
-		return null;
-	}
-
 	private void storeNegativeToCache(Repository repository, String artifact, String version, String requiredArtifactExtension) {
 		try {
 			writeToCache(repository, artifact, version, requiredArtifactExtension, DETAIL_CACHE_NOT_FOUND);
@@ -785,19 +727,6 @@ public final class MavenUpdateProvider {
 
 	private boolean validSatusCode(int code) {
 		return code >= 200 && code < 300;
-	}
-
-	public static InputStream getFileStreamFromZipStream(InputStream zipStream) throws IOException {
-		ZipInputStream zis = new ZipInputStream(zipStream);
-		ZipEntry entry;
-		while ((entry = zis.getNextEntry()) != null) {
-			if (entry.getName().equals("core/core.lco")) {
-				// Return an InputStream which is limited to the current zip entry's data
-				Enumeration<InputStream> singleStreamEnum = Collections.enumeration(Collections.singletonList(zis));
-				return new SequenceInputStream(singleStreamEnum);
-			}
-		}
-		throw new FileNotFoundException("core/core.lco not found in zip");
 	}
 
 	private static String fromMapToJsonString(Map<String, Object> detail, boolean compact) throws PageException {
@@ -1004,19 +933,6 @@ public final class MavenUpdateProvider {
 			if (TYPE_ALL == type) return true;
 			if (TYPE_RELEASE == type) return version.is(TYPE_RELEASE);
 			return version.is(TYPE_SNAPSHOT);
-		}
-	}
-
-	private static void assertDownloadAllowed(String url) throws IOException {
-		int policy = ConfigUtil.getMavenDownloadPolicy();
-		if (policy == ConfigPro.MAVEN_DOWNLOAD_POLICY_ERROR) {
-			throw new IOException("Maven download is blocked by policy. Attempted to download [" + url + "]. "
-					+ "To allow downloads, set the " + CFMLEngineImpl.getActiveDownloadPolicySetting() + " to 'warn' or 'ignore'. "
-					+ "Alternatively, place the artifact manually in your local Maven repository (~/.m2/repository).");
-		}
-		else if (policy == ConfigPro.MAVEN_DOWNLOAD_POLICY_WARN) {
-			LogUtil.log(ConfigUtil.getConfigServerImpl().getMavenDownloadPolicyLogLevel(), "maven", "Downloading Maven artifact from [" + url
-					+ "]. Maven download policy is set to 'warn'. " + "Set the " + CFMLEngineImpl.getActiveDownloadPolicySetting() + " to 'error' to block downloads or 'ignore' to suppress this warning.");
 		}
 	}
 }

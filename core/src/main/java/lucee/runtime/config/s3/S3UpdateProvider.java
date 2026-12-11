@@ -30,7 +30,6 @@ import lucee.commons.io.log.LogUtil;
 import lucee.commons.lang.Pair;
 import lucee.commons.lang.StringUtil;
 import lucee.commons.net.http.HTTPEngine;
-import lucee.runtime.config.maven.MavenUpdateProvider;
 import lucee.runtime.op.Caster;
 import lucee.runtime.op.date.DateCaster;
 import lucee.runtime.text.xml.XMLUtil;
@@ -124,30 +123,6 @@ public final class S3UpdateProvider extends DefaultHandler {
 
 	private static String toKey(URL list, URL detail) {
 		return new StringBuilder().append(list.toExternalForm()).append(';').append(detail.toExternalForm()).toString();
-	}
-
-	public InputStream getCore(Version version) throws MalformedURLException, IOException, SAXException {
-		for (Element e: read()) {
-			if (version.equals(e.getVersion())) {
-				Artifact art = e.getLCO();
-				if (art != null) {
-					try {
-						// Use HTTPDownloader with DEBUG logging for S3 downloads
-						return HTTPEngine.get(art.getURL(), null, null, MavenUpdateProvider.CONNECTION_TIMEOUT, MavenUpdateProvider.CONNECTION_TIMEOUT, null, null, true);
-					}
-					catch (IOException ioe) {
-						// Try JAR fallback
-					}
-				}
-
-				art = e.getJAR();
-				if (art != null) {
-					return MavenUpdateProvider.getFileStreamFromZipStream(
-							HTTPEngine.get(art.getURL(), null, null, MavenUpdateProvider.CONNECTION_TIMEOUT, MavenUpdateProvider.CONNECTION_TIMEOUT, null, null, true));
-				}
-			}
-		}
-		throw new IOException("no core file found for version [" + version + "]");
 	}
 
 	public List<Element> read() throws IOException, SAXException {
