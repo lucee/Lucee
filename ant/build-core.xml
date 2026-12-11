@@ -39,21 +39,12 @@
   <property name="extImage"     value="org.lucee:image-extension:3.1.0.23"/>
 
 
-  <property name="stableLoader" value="lucee-5.3.7.48"/>
-  <property name="stableLoaderMavenUrl" value="https://maven.lucee-services.com/org/lucee/lucee/5.3.7.48/lucee-5.3.7.48.jar"/>
   <property name="javaVersionCoreDefault" value="21"/>
-  <property name="javaVersionLoader" value="21"/>
   
   <import file="../ant/build-utils.xml"/>
   <import file="../ant/build-extensions.xml"/>
   <import file="../ant/build-bundles.xml"/>
 
-  <condition property="hasJava21">
-      <javaversion atleast="21"/>
-  </condition> 
-  <condition property="hasJava17">
-      <javaversion atleast="17"/>
-  </condition> 
 <!-- TODO get the version number from manifest.mf -->
   
   <!-- https://www.coldbox.org/download/testbox -->
@@ -121,41 +112,11 @@
     <!-- a download that was interrupted leaves its part file behind, it is never used and is only removed once it is old enough to not belong to a running build -->
     <cleanStalePartFiles dir="${cache}" older_than="3600000"/>
     <cleanStalePartFiles dir="${jakarta.m2.dir}" older_than="3600000"/>
-    <property name="trgLoader" location="${rootDir}/loader/target"/>
-    <property name="trgCore" location="${rootDir}/core/target"/>
+    <property name="trgLoader" location="${rootDir}/target"/>
     <property name="srcCFML" location="${rootDir}/core/src/main/cfml"/>
     <property name="srcAll" location="${rootDir}/core/src/main"/>
     <property name="ant" location="${rootDir}/ant"/>
 
-    <!-- the versions of the libraries that get shaded, defined in loader/pom.xml (already set when Maven starts the build) -->
-    <xmlproperty file="${rootDir}/loader/pom.xml" prefix="loaderpom"/>
-    <property name="asm.version" value="${loaderpom.project.properties.asm.version}"/>
-    <property name="pool2.version" value="${loaderpom.project.properties.pool2.version}"/>
-    <!-- core/pom.xml is a standalone pom and cannot inherit the properties, so the build makes sure they are the same versions -->
-    <xmlproperty file="${rootDir}/core/pom.xml" prefix="corepom"/>
-    <fail message="asm.version in core/pom.xml [${corepom.project.properties.asm.version}] must be the same as in loader/pom.xml [${asm.version}]">
-      <condition>
-        <not>
-          <equals arg1="${corepom.project.properties.asm.version}" arg2="${asm.version}"/>
-        </not>
-      </condition>
-    </fail>
-    <fail message="pool2.version in core/pom.xml [${corepom.project.properties.pool2.version}] must be the same as in loader/pom.xml [${pool2.version}]">
-      <condition>
-        <not>
-          <equals arg1="${corepom.project.properties.pool2.version}" arg2="${pool2.version}"/>
-        </not>
-      </condition>
-    </fail>
-
-    <!-- the Maven used to call the shade plugin, the Maven that started the build when there is one -->
-    <condition property="mvn.name" value="mvn.cmd" else="mvn">
-      <os family="windows"/>
-    </condition>
-    <condition property="mvn.executable" value="${maven.home}/bin/${mvn.name}" else="${mvn.name}">
-      <isset property="maven.home"/>
-    </condition>
-    <available file="${mvn.settings}" property="mvn.settings.available"/>
 
     <property name="runtime_classpath_shaded" value="${runtime_classpath}"/>
     <property name="test" location="${rootDir}/test"/>
@@ -197,11 +158,7 @@
     <property name="temp" location="${rootDir}/temp"/>
     <property name="loader" location="${temp}/loader"/>
     <property name="core" location="${temp}/core"/>
-    <property name="core11" location="${temp}/corejvm11"/>
-    <property name="core17" location="${temp}/corejvm17"/>
-    <property name="core21" location="${temp}/corejvm21"/>
     <property name="tmpContext" location="${temp}/context"/>
-    <property name="deployLco" value=""/>    
     <!-- <property file="${rootDir}/build.properties"/> -->
 
 
@@ -405,9 +362,6 @@
 
     <!-- Create the  directory structure needed -->
     <mkdir dir="${core}"/>
-    <mkdir dir="${core11}"/>
-    <mkdir dir="${core17}"/>
-    <mkdir dir="${core21}"/>
     <mkdir dir="${loader}"/>
     <mkdir dir="${cache}"/>
     <mkdir dir="${tmpContext}"/>
@@ -431,7 +385,7 @@
         </sequential>
     </macrodef>
 
-    <target name="check" depends="check-mysql,check-mssql,check-postgre,check-s3,check-pdf,check-admin,check-doc,check-image,check-esapi,check-scheduler,check-compress,check-mail,check-ftp,check-markdown,check-smb,check-osgi,check-testbox,check-testbox-globber,check-lucee-loader-jar,download-lucee-loader-jar">
+    <target name="check" depends="check-mysql,check-mssql,check-postgre,check-s3,check-pdf,check-admin,check-doc,check-image,check-esapi,check-scheduler,check-compress,check-mail,check-ftp,check-markdown,check-smb,check-osgi,check-testbox,check-testbox-globber">
       <mkdir dir="${temp}/loader/extensions/"/>
     </target> 
 
@@ -520,226 +474,9 @@
 
   </target>
 
-  <target name="_loader" depends="copyDeployFiles" description="compile the source" >
-    <echots message="compile loader"/>
-    <!-- compie the source -->
-    <javac 
-      srcdir="${srcLoader}" 
-      source="${javaVersionLoader}" 
-      target="${javaVersionLoader}" 
-      destdir="${temp}/loader"
-      debug="true" 
-      includeantruntime="false"
-      debuglevel="lines,vars,source" 
-      classpath="${dependencies}">
-    </javac>
-    
-    <!-- copy all non java files -->
-    <copy todir="${temp}/loader">
-      <fileset dir="${srcLoader}">
-        <exclude name="**/*.java"/>
-        <exclude name=".*"/>
-      </fileset>
-    </copy>
-
-    <!-- set lucee/version file -->
-    <currentTime property="ct" />
-    <echo file="${temp}/loader/lucee/version" message="${version}:${ct}" encoding="UTF-8"/>
-  </target>
-  <!--
-    MARK: Compile Java 11
-  -->
-  <!-- temporary disbled: depends="_loader,java17core,java21core" -->
-  <target name="_core" depends="_loader" description="compile the source" >
-    <echots message="compile core, java ${javaVersionCoreDefault}, (default)"/>
-    <!-- set the loader as classpath -->
-    <path id="classpath">
-      <pathelement location="${temp}/loader" />
-      <pathelement path="${dependencies}"/>
-    </path>
-    <!-- <pathconvert property="classpathProp" refid="classpath"/> -->
-   <echo level="info" message="Using Java version ${ant.java.version}."/>
-    <!-- compile the core for Java ${javaVersionCoreDefault} -->
-    <javac 
-      srcdir="${srcCore}" 
-      source="${javaVersionCoreDefault}" 
-      target="${javaVersionCoreDefault}" 
-      destdir="${core}"
-      includeantruntime="false"
-      debug="true" 
-      debuglevel="lines,vars,source">
-       <classpath refid="classpath" />
-       <classpath path="${temp}/loader"/>
-    </javac>
-
-     <!-- stash java 11 classes as the core build directory is reused, for the following additional files -->
-     <copy todir="${core11}">
-      <fileset dir="${core}">
-      </fileset>
-    </copy>
-
-    <!-- copy all non java files from src -->
-    <copy todir="${core}">
-      <fileset dir="${srcCore}">
-        <exclude name="**/*.java"/>
-        <exclude name=".*"/>
-      </fileset>
-    </copy>
-
-    <!-- copy all non java files from temp context -->
-    <copy todir="${core}/resource/context">
-      <fileset dir="${tmpContext}/cfml-context">
-        <exclude name="**/*.java"/>
-        <exclude name="**/*.js"/>
-        <exclude name="debug/**"/>
-        <exclude name=".*"/>
-      </fileset>
-    </copy>
-
-
-    <!-- create the manifest file -->
-    <manifest file="${core}/META-INF/MANIFEST.MF" mode="update">
-      <attribute name="Lucee-Version" value="${version}"/>
-      <attribute name="Built-Date" value="${NOW}"/>
-      <!-- <attribute name="State" value="${state}"/>
-      <attribute name="Minor-Name" value="${name}"/>
-      <attribute name="Minor-Name-Explanation" value="${name.explanation}"/>-->
-    </manifest>
-  </target>
-  <!--
-    MARK: Compile Java 17
-  -->
-
-  <target name="java17core" description="compile the source" if="hasJava17">
-    <echots message="compile core, java 17"/>
-    <!-- set the loader as classpath -->
-    <path id="classpath">
-      <pathelement location="${temp}/loader" />
-      <pathelement path="${dependencies}"/>
-    </path>
- 
-    <!-- compile the core for Java 17 -->
-    <javac 
-      srcdir="${srcCore}" 
-      source="17" 
-      target="17" 
-      destdir="${core17}"
-      includeantruntime="false"
-      debug="true" 
-      debuglevel="lines,vars,source">
-       <classpath refid="classpath" />
-       <classpath path="${temp}/loader"/>
-    </javac>
-
-  </target>
-  <!--
-    MARK: Compile Java 21
-  -->
-  <target name="java21core" description="compile the source" if="hasJava21">
-    <echots message="compile core, java 21"/>
-    <!-- set the loader as classpath -->
-    <path id="classpath">
-      <pathelement location="${temp}/loader" />
-      <pathelement path="${dependencies}"/>
-    </path>
- 
-    <!-- compile the core for Java 21 -->
-    <javac 
-      srcdir="${srcCore}" 
-      source="21" 
-      target="21" 
-      destdir="${core21}"
-      includeantruntime="false"
-      debug="true" 
-      debuglevel="lines,vars,source">
-       <classpath refid="classpath" />
-       <classpath path="${temp}/loader"/>
-    </javac>
-  </target>
-
-  <target name="buildJars" depends="_core" description="generate temporary jars used to generate the archive" >    
-    <echots message="generate temporary jars used to generate the archive"/>
-    <!-- generates a jar from the core 
-          this jars are only 
-    -->
-    <shadeJar profile="core" input="${core}" manifest="${core}/META-INF/MANIFEST.MF" output="${temp}/shade-core-test"/>
-    <copy file="${temp}/shade-core-test/lucee-shaded.jar" tofile="${temp}/loader/core/core.lco" overwrite="true"/>
-
-
-    <!-- generates the jar from the loader -->
-    <jar 
-      basedir="${temp}/loader"
-      compress="false"
-      jarfile="${temp}/lucee.jar" 
-      manifest="${srcLoader}/META-INF/MANIFEST.MF"/>
-
-
-</target>
-
 <!--
-  MARK: Build Archives
+  MARK: TestBox
 -->
-<target name="__build_archives" depends="buildJars,__extract_testbox">
-    <!-- first we copy the jars in place otherwise, Lucee downloads them  -->
-    <echots message="copy bundles in place"/>
-    <addBundles
-      bundles="${dependencies}"
-      target="${temp}/archive/base/lucee-server/bundles"
-      coremanifest="${coreManifest}"/>
-
-    <!-- no we copy the extension in place otherwise, Lucee downloads them as well  -->
-    <echots message="copy extensions in place"/>
-    <copyExtensions
-      source="${cache}"
-      target="${temp}/archive/base/lucee-server/context/extensions/available"
-      extensions="${reqExt.data}">
-    </copyExtensions>
-
-    <echots message="building different archives that get bundled (admin,doc) with help of the temporary generated lucee.jar"/>
-    <echots message="generating lucee bytecode for java ${javaVersionCoreDefault}"/>
-    <!-- build the lucee-context.lar -->
-    <java classname="org.apache.tools.ant.launch.Launcher" dir="${ant}" fork="true" failonerror="false" errorproperty="exc" resultproperty="exitcode">
-      <classpath path="${java.class.path}">
-          <pathelement location="${temp}/lucee.jar"/>
-          <pathelement path="${runtime_classpath}"/>
-      </classpath>
-
-      <arg value="-f"/>
-      <arg value="${ant}/build-create-archive.xml"/>
-
-      <!---
-      <jvmarg value="-XX:StartFlightRecording=disk=true,dumponexit=true,filename=${temp}/../lucee-compile.jfr,maxsize=1024m,maxage=1d,settings=profile,path-to-gc-roots=true"/>
-      -->
-
-      <jvmarg value="-Dsrc=${tmpContext}"/>
-      <jvmarg value="-Dtemp=${temp}/archive"/>
-      <jvmarg value="-Dtestbox=${temp}/testbox"/>
-      <jvmarg value="-DcompileTestBox=${compileTestBox}"/>
-      <jvmarg value="-Dlucee.base.dir=${temp}/archive/base"/>
-      <jvmarg value="-Dlucee.web.dir=${temp}/archive/webroot"/>
-      <jvmarg value="-Dlucee.enable.dialect=true"/>
-      <jvmarg value="-Dlucee.extensions.install=true"/>
-      <jvmarg value="-Dlucee.full.null.support=false"/>
-      <!-- this checks to see that all the required bundles are provided, so that none are missing -->
-      <jvmarg value="-Dlucee.enable.bundle.download=true"/><!-- we do always download to make sure this is available -->
-      <jvmarg value="-Dlucee.cli.printExceptions=true"/>
-      <jvmarg value="-Dlucee.ssl.checkserveridentity=false"/>
-      <jvmarg value="-Dlucee.compiler.java.version=${javaVersionCoreDefault}"/>
-      <!--
-      <jvmarg value="-Dlucee.cascading.write.to.variables.log=deploy"/>
-      -->
-
-    </java>
-    <echo level="error" message="Exit code: ${exitcode}"/>
-    <echo level="error" message="Error output: ${exc}"/>
-    <fail message="Archive creation failed with exit code ${exitcode}">
-      <condition>
-        <not><equals arg1="${exitcode}" arg2="0"/></not>
-      </condition>
-    </fail>
-    <outputTrimmedString str="${exc}"/>
-</target>
-
 <target name="__extract_testbox" if="testcases">
     <echots message="extracting cached testbox"/>
     <!-- extract testbox from cache -->
@@ -886,12 +623,8 @@
   MARK: Upload to S3
 -->
 <target name="upload_to_s3">
-    <jar 
-      basedir="${outputDir}/" 
-      jarfile="${trgLoader}/lucee-${version}.jar" 
-      manifest="${goal}/META-INF/MANIFEST.MF"/>
-    <echots message="build-jar-man:${goal}/META-INF/MANIFEST.MF"/>
-
+    <!-- LDEV-7014 the jar, light and zero are built by Maven (root pom.xml), there is no .lco anymore -->
+    <property name="luceeJar" location="${trgLoader}/lucee-${version}.jar"/>
     <listDirectory directory="${test}/lib" delimiter=":" returnvalue="test_jars"/>
     <echots message="upload to S3"/>
     <echots message="${test_jars}"/>
@@ -899,8 +632,8 @@
     <!-- Upload to S3 -->
     <java classname="org.apache.tools.ant.launch.Launcher" dir="${ant}" fork="true" failonerror="true" errorproperty="exc3">
       <classpath path="${java.class.path}">
-          <pathelement location="${trgLoader}/lucee-${version}.jar"/>
-          <pathelement path="${runtime_classpath}"/>
+          <pathelement location="${luceeJar}"/>
+          <pathelement path="${runtime_classpath_shaded}"/>
           <pathelement path="${test_jars}"/>
       </classpath>
 
@@ -913,11 +646,12 @@
       <jvmarg value="-Dlucee.web.dir=${temp}/archive/webroot"/>
       <jvmarg value="-Dlucee.extensions.install=true"/>
       <jvmarg value="-Dlucee.full.null.support=false"/>
-      <jvmarg value="-Dluceejar=${trgLoader}/lucee-${version}.jar"/>
-      <jvmarg value="-DluceeCore=${trgLoader}/${version}.lco"/>
+      <jvmarg value="-Dluceejar=${luceeJar}"/>
+      <jvmarg value="-DluceeLight=${trgLoader}/lucee-light-${version}.jar"/>
+      <jvmarg value="-DluceeZero=${trgLoader}/lucee-zero-${version}.jar"/>
       <jvmarg value="-DtrgLoader=${trgLoader}"/>
       <jvmarg value="-DluceeVersion=${version}"/>
-      <jvmarg value="-DluceePom=${rootDir}/loader/.flattened-pom.xml"/>
+      <jvmarg value="-DluceePom=${rootDir}/.flattened-pom.xml"/>
       <jvmarg value="-DluceeConfigSchema=${trgLoader}/config-schema.json"/>
       <jvmarg value="-DluceeEnvVars=${trgLoader}/env-vars.json"/>
       <!--
@@ -955,213 +689,6 @@
     <echo level="info">${exc4}</echo>
 </target>
 
-<!-- MARK:
-  Stable Loader
--->
-<target name="test_stable_loader">
-    <!-- no we copy the extension in place otherwise, Lucee downloads them as well  -->
-    <echots message="copy extensions in place"/>
-    <copyExtensions
-      source="${cache}"
-      target="${temp}/stable/base/lucee-server/context/extensions/available"
-      extensions="${reqExt.data}">
-    </copyExtensions>
-
-    <!-- make a copy of the stable fat jar  -->
-    <copy file="${cache}/${stableLoader}.jar" tofile="${temp}/stable/loader.jar"/>
-    <copy file="${trgLoader}/${version}.lco" tofile="${temp}/stable/temp/core/core.lco"/>
-    <!-- update the fat jar with the current core .lco -->
-    <jar destfile="${temp}/stable/loader.jar" update="true" compress="false">
-       <fileset dir="${temp}/stable/temp"/>
-    </jar>
-
-    <!-- does not work with newer java version
-    <echots message="try running the new core build with an older stable loader"/>
-    <java classname="org.apache.tools.ant.launch.Launcher" dir="${ant}" fork="true" failonerror="true" errorproperty="exc">
-      <classpath path="${java.class.path}">
-          <pathelement location="${temp}/stable/loader.jar"/>
-          <pathelement path="${runtime_classpath}"/>
-      </classpath>
-
-      <arg value="-f"/>
-      <arg value="${ant}/build-test-stable-loader.xml"/>
-
-      <jvmarg value="-DstableLoader=${stableLoader}"/>
-      <jvmarg value="-Dlucee.base.dir=${temp}/stable/base"/>
-      <jvmarg value="-Dlucee.web.dir=${temp}/stable/webroot"/>
-      <jvmarg value="-Dlucee.enable.dialect=true"/>
-      <jvmarg value="-Dlucee.extensions.install=true"/>
-      <jvmarg value="-Dlucee.full.null.support=false"/>
-      <jvmarg value="-Dlucee.enable.bundle.download=true"/>
-      <jvmarg value="-Dlucee.cli.printExceptions=true"/>
-      <jvmarg value="-Dlucee.cascading.write.to.variables.log=deploy"/>
-    </java>
-    <outputTrimmedString str="${exc}"/> -->
-</target>
-
-
-
-  <target name="__build" depends="__build_archives,__build_testbox">
-    <!-- now we have to build the lucee.jar again, this time with the lar files -->
-    <echots message="copy generated archive in place"/>
-    <!-- copy the lucee lar -->
-    <copy file="${temp}/archive/lucee-context.lar" tofile="${core}/resource/context/lucee-context.lar"/>
-    <copy file="${temp}/archive/lucee-admin.lar" tofile="${core}/resource/context/lucee-admin.lar"/> 
-    <copy file="${temp}/archive/lucee-doc.lar" tofile="${core}/resource/context/lucee-doc.lar"/> 
-    <copy file="${temp}/archive/config-schema.json" tofile="${trgLoader}/config-schema.json"/> 
-    <copy file="${temp}/archive/env-vars.json" tofile="${trgLoader}/env-vars.json"/> 
-  </target>
-  <!--
-  MARK: Manifest
-  -->
-  <target name="createLoaderManifest" if="buildLoaderJar">
-    <!-- Manifest need merging -->
-    <loadproperties 
-      srcFile="${srcLoader}/META-INF/MANIFEST.MF"
-      prefix="mani.core."/>
-
-    <echots message="create-jar-man:${goal}/META-INF/MANIFEST.MF"/>
-    <manifest file="${goal}/META-INF/MANIFEST.MF" mode="replace">
-      <attribute name="Main-Class" value="${mani.core.Main-Class}"/>
-      <attribute name="Bundle-Description" value="${mani.core.Bundle-Description}"/>
-      <attribute name="Bundle-DocURL" value="${mani.core.Bundle-DocURL}"/>
-      <attribute name="Bundle-License" value="${mani.core.Bundle-License}"/>
-      <attribute name="Bundle-Vendor" value="${mani.core.Bundle-Vendor}"/>
-
-      <attribute name="Built-By" value="Lucee build process"/>
-      <attribute name="Created-By" value="Lucee build process"/>
-
-    </manifest>
-    <!-- TODO load dyn -->
-  </target>
-
-  <!--
-  MARK: Shade
-  copies the third party libraries the core always needs into a folder and relocates them, using the Maven
-  shade plugin (ant/shade/pom.xml); this is temporary, when the jar is built by Maven alone the shade plugin
-  moves to loader/pom.xml. The maven that started the build, its settings, local repository and offline mode
-  are used when there is one.
-  -->
-  <macrodef name="shadeJar">
-    <attribute name="profile"/><!-- core (ASM, commons-pool2), see ant/shade/pom.xml -->
-    <attribute name="input"/><!-- the folder that gets shaded -->
-    <attribute name="manifest"/><!-- the manifest of the result -->
-    <attribute name="output"/><!-- the folder that receives lucee-shaded.jar and the licenses -->
-    <sequential>
-      <delete dir="@{output}" quiet="true"/>
-      <exec executable="${mvn.executable}" failonerror="true">
-        <arg value="-B"/>
-        <arg value="-q"/>
-        <arg value="-o" if:true="${mvn.offline}"/>
-        <arg value="-s" if:set="mvn.settings.available"/>
-        <arg file="${mvn.settings}" if:set="mvn.settings.available"/>
-        <arg value="-Dmaven.repo.local=${mvn.localRepository}" if:set="mvn.localRepository"/>
-        <arg value="-f"/>
-        <arg file="${ant}/shade/pom.xml"/>
-        <arg value="package"/>
-        <arg value="-P@{profile}"/>
-        <arg value="-Dasm.version=${asm.version}"/>
-        <arg value="-Dpool2.version=${pool2.version}"/>
-        <arg value="-Dshade.input=@{input}"/>
-        <arg value="-Dshade.manifest=@{manifest}"/>
-        <arg value="-Dshade.output=@{output}"/>
-      </exec>
-    </sequential>
-  </macrodef>
-
-  <target name="setMvnEnv" description="set the variable right for ant">
-    <property name="goal" location="${outputDir}"/>
-  </target>
-
-  <target 
-    name="buildLoaderMaven" 
-    depends="_buildLoaderMaven,upload_to_s3" 
-    description="generate the loader jar" >
-  </target>
-
-  <!-- temporary disabled: depends="createCore17,createCore21" -->
-  <!--
-    MARK: Create Core
-  -->
-  <target name="createCore" >
-    <echots message="build core .lco"/>
-    <echots message="output dir ${outputDir}"/>
-    <echots message="temp dir ${temp}"/>
-
-     <!--- copy Java 11 in place (core dir is reused, with additional files) -->
-     <copy todir="${core}" overwrite="true">
-      <fileset dir="${core11}">
-      </fileset>
-    </copy>
-
-    <!-- create the lucee core with the default Java version -->
-    <shadeJar profile="core" input="${core}" manifest="${core}/META-INF/MANIFEST.MF" output="${temp}/shade-core"/>
-    <copy file="${temp}/shade-core/lucee-shaded.jar" tofile="${trgLoader}/${version}.jvm${javaVersionCoreDefault}.lco" overwrite="true"/>
-    <echots message="create lco:${trgLoader}/${version}.jvm${javaVersionCoreDefault}.lco"/>
-
-    <!-- temporary disabled -->
-    <!--
-      temporary disabled: 
-    <copy 
-        file="${trgLoader}/${version}.jvm${javaVersionCoreDefault}.lco"
-        tofile="${trgLoader}/${version}.lco"/>
-    instead:
-    -->
-    <move 
-        file="${trgLoader}/${version}.jvm${javaVersionCoreDefault}.lco"
-        tofile="${trgLoader}/${version}.lco"/>
-
-
-    <!-- copy to core to the classes folder -->
-    <copy 
-        file="${trgLoader}/${version}.lco"
-        tofile="${outputDir}/core/core.lco"/>
-    <echots message="copy ${trgLoader}/${version}.lco to ${outputDir}/core/core.lco"/>
-
-    <!-- copy to core to the fat jar folder -->
-    <copy 
-        file="${trgLoader}/${version}.lco"
-        tofile="${temp}/loader/core/core.lco"/>
-    <echots message="copy ${trgLoader}/${version}.jvm${javaVersionCoreDefault}.lco to ${temp}/loader/core/core.lco"/>
-
-
-    <!-- optionally copy lco file to an existing Lucee install -->
-    <deployLco
-      srcdir="${trgLoader}" 
-      deploydir="${deployLco}"
-      name="${version}.lco"/>
-    <echots message="deployLco:${deployLco}"/>
-  </target>
-
-  <target name="createCore17" if="hasJava17">
-    <echots message="build core .lco, java 17"/>
-    
-    <!--- copy Java 17 in place -->
-     <copy todir="${core}" overwrite="true">
-      <fileset dir="${core17}">
-      </fileset>
-    </copy>
-
-    <!-- create the lucee core with the Java 17 version -->
-    <shadeJar profile="core" input="${core}" manifest="${core}/META-INF/MANIFEST.MF" output="${temp}/shade-core"/>
-    <copy file="${temp}/shade-core/lucee-shaded.jar" tofile="${trgLoader}/${version}.jvm17.lco" overwrite="true"/>
-    <echots message="create lco:${trgLoader}/${version}.jvm17.lco"/>   
-  </target>
-
-  <target name="createCore21"  if="hasJava21">
-    <echots message="build core .lco, java 21"/>
-
-    <!--- copy Java 21 in place -->
-     <copy todir="${core}" overwrite="true">
-      <fileset dir="${core21}">
-      </fileset>
-    </copy>
-
-    <!-- create the lucee core with the Java 21 version -->
-    <shadeJar profile="core" input="${core}" manifest="${core}/META-INF/MANIFEST.MF" output="${temp}/shade-core"/>
-    <copy file="${temp}/shade-core/lucee-shaded.jar" tofile="${trgLoader}/${version}.jvm21.lco" overwrite="true"/>
-    <echots message="create lco:${trgLoader}/${version}.jvm21.lco"/>
-  </target>
 
   <!--
     copy the maven folder of the bundled (full) extensions into ${goal}/maven
@@ -1184,52 +711,5 @@
       <arg value="${extURLCDN}"/>
     </java>
   </target>
-
-  <target name="createLoader" if="buildLoaderJar">
-     <!-- generates the jar from the loader -->
-    <echots message="build loader .jar - ${goal}"/>
-    
-    <jar 
-      basedir="${goal}" 
-      jarfile="${trgLoader}/lucee-${version}.jar" 
-      manifest="${goal}/META-INF/MANIFEST.MF"/>
-    <echots message="build-jar-ant:${goal}/META-INF/MANIFEST.MF"/>  
-  </target>
-
-  <target name="_buildLoaderMaven" depends="__build,setMvnEnv,addExtensions,addMavenDependencies,addBundles,createLoaderManifest,createCore,createLoader,test_warmup,test_stable_loader" description="generate the loader jar">
-    <!-- version -->
-    <currentTime property="ct" />
-    <echo file="${outputDir}/lucee/version" message="${version}:${ct}" encoding="UTF-8"/>
-    
-    <delete dir="${temp}"/>
-    <echots message="done with the ant part, now maven build the loader"/>
-    
-  </target>
-
-  <target name="setAntEnv" description="set the variable right for ant">
-    <echo level="info">before:${goal}</echo>
-    <property name="goal" location="${temp}/loader"/>
-    <echo level="info">after:${goal}</echo>  
-  </target>
-
-  <target name="buildLoaderAnt" depends="__build,setAntEnv,addExtensions,addMavenDependencies,addBundles,createLoaderManifest,createCore,createLoader,test_warmup,test_stable_loader" description="generate the loader jar" >
-    <!-- version -->
-    <currentTime property="ct" />
-    <echo file="${temp}/loader/lucee/version" message="${version}:${ct}" encoding="UTF-8"/>
-    
-    <delete dir="${temp}"/>
-    <echots message="done"/>
-  </target>
-
-  <target name="buildLoaderFast" depends="__build,setAntEnv,addExtensions,addMavenDependencies,addBundles,createLoaderManifest,createCore,createLoader" 
-    description="quick/fast generate the loader jar" >
-    <!-- version -->
-    <currentTime property="ct" />
-    <echo file="${temp}/loader/lucee/version" message="${version}:${ct}" encoding="UTF-8"/>
-    
-    <!-- <delete dir="${temp}"/> -->
-    <echots message="done"/>
-  </target>
-
 
 </project>

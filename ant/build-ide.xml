@@ -9,8 +9,8 @@
         <property name="lib.dir" value="${project.dir}/dev/lib" />        
         <echo level="info" message="Lib dir    : ${lib.dir}" />
 
-        <property name="loader.pom" value="${project.dir}/loader/pom.xml" />        
-        <echo level="info" message="Loader POM : ${loader.pom}" />
+        <property name="project.pom" value="${project.dir}/pom.xml" />
+        <echo level="info" message="POM        : ${project.pom}" />
     </target>
 
     <target name="lib-clean" depends="setup" description="Deletes JAR files from dev/lib">
@@ -28,7 +28,7 @@
 
         <exec executable="mvn">
             <arg value="-f" />
-            <arg value="${loader.pom}" />
+            <arg value="${project.pom}" />
             <arg value="dependency:copy-dependencies" />
             <arg value="-DoutputDirectory=${lib.dir}" />
         </exec>

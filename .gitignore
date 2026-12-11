@@ -49,3 +49,4 @@ buildVersionNumber.txt
 .project
 node_modules/
 .flattened-pom.xml
+dependency-reduced-pom.xml

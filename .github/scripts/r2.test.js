@@ -38,9 +38,11 @@ test('keys: Maven layout, SNAPSHOTs below the snapshot prefix, both below R2_PRE
   assert.equal(r2Key(r2Config({ ...full, R2_PREFIX: 'p' }), k, '7.1.0.10'), 'p/' + k);
 });
 
-function buildOutput(v) {
+function buildOutput(v, withLco = true) {
   const d = mkdtempSync(join(tmpdir(), 'core-r2-'));
-  for (const n of [`lucee-${v}.jar`, `lucee-light-${v}.jar`, `lucee-zero-${v}.jar`, `${v}.lco`, `${v}.jvm21.lco`]) writeFileSync(join(d, n), 'content of ' + n);
+  const names = [`lucee-${v}.jar`, `lucee-light-${v}.jar`, `lucee-zero-${v}.jar`];
+  if (withLco) names.push(`${v}.lco`, `${v}.jvm21.lco`);
+  for (const n of names) writeFileSync(join(d, n), 'content of ' + n);
   const pom = join(d, '.flattened-pom.xml');
   writeFileSync(pom, `<project><version>${v}</version></project>`);
   return { d, pom };
@@ -64,7 +66,21 @@ test('core files are mapped to the Maven names, with sha1, sha256, sha512 and ve
   }
   assert.equal(puts.find(p => p.key === `${base}lucee-${v}-light.jar`).body.toString(), `content of lucee-light-${v}.jar`);
   assert.ok(puts.every(p => p.key.startsWith(base)), 'nothing outside the version folder');
-  assert.match(versionMetadataXml(v, '1'), /<extension>lco<\/extension>/);
+  assert.match(puts.find(p => p.key === `${base}maven-metadata.xml`).body, /<extension>lco<\/extension>/);
+});
+test('LDEV-7014 a build without .lco (Lucee 9) uploads jar, light, zero and pom, the metadata has no lco', () => {
+  const v = '9.0.0.10-SNAPSHOT';
+  const { d, pom } = buildOutput(v, false);
+  const puts = buildPuts(coreFiles(d, pom, v), v, '20261030120000');
+  const base = `org/lucee/lucee/${v}/`;
+  assert.deepEqual(puts.map(p => p.key).sort(), [
+    'lucee-' + v + '.jar', 'lucee-' + v + '-light.jar', 'lucee-' + v + '-zero.jar', 'lucee-' + v + '.pom'
+  ].flatMap(n => [base + n, base + n + '.sha1', base + n + '.sha256', base + n + '.sha512']).concat(base + 'maven-metadata.xml').sort());
+  const meta = puts.find(p => p.key === `${base}maven-metadata.xml`).body;
+  assert.doesNotMatch(meta, /<extension>lco<\/extension>/);
+  assert.match(meta, /<extension>jar<\/extension>/);
+  assert.match(meta, /<extension>pom<\/extension>/);
+  assert.doesNotMatch(versionMetadataXml(v, '1'), /lco/);
 });
 test('a missing build output file is an error', () => {
   const v = '7.1.0.10';

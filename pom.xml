@@ -52,7 +52,7 @@
     <tag>${project.version}</tag>
   </scm>
 
-  <!-- the version properties (lucee.version.*) and the library versions (asm, pool2) are the same as in loader/pom.xml, keep them in sync until loader/pom.xml is gone -->
+  <!-- LDEV-7014 the only pom: the version (lucee.version.*) and the library versions are defined here, the release is built from it -->
   <!-- loader/src and core/src stay where they are so 8.0 can still be merged into 9.0, both are compiled into one jar -->
   <properties>
     <!-- LDEV-6516: CI-friendly version; GHA overrides -Drevision=base.build[-QUALIFIER] -->
@@ -64,6 +64,8 @@
     <!-- true: only compile and package, without the archives, the extensions and the bundles (the jar is not usable) -->
     <lucee.skip.archives>false</lucee.skip.archives>
     <skipTests>false</skipTests>
+    <!-- LDEV-7014 false: publish the build to maven.lucee-services.com (ant/upload_to_s3.cfm) after the tests, set by .github/workflows/main.yml for the builds that get published -->
+    <lucee.skip.publish>true</lucee.skip.publish>
     <!-- the version of ASM that gets shaded into the core -->
     <asm.version>9.11.1</asm.version>
     <!-- the version of commons-pool2 that gets shaded into the core -->
@@ -149,6 +151,76 @@
                 <source>loader/src/main/java</source>
                 <source>core/src/main/java</source>
               </sources>
+            </configuration>
+          </execution>
+          <!-- LDEV-7014 the light and zero jars and the json files (built in pre-integration-test, see the execution "variants"),
+               not on Maven Central (profile maven-central), only on maven.lucee-services.com and the GitHub release -->
+          <execution>
+            <id>attach-artifact-zero</id>
+            <phase>integration-test</phase>
+            <goals>
+              <goal>attach-artifact</goal>
+            </goals>
+            <configuration>
+              <skipAttach>${lucee.skip.archives}</skipAttach>
+              <artifacts>
+                <artifact>
+                  <file>${project.build.directory}/lucee-zero-${project.version}.jar</file>
+                  <type>jar</type>
+                  <classifier>zero</classifier>
+                </artifact>
+              </artifacts>
+            </configuration>
+          </execution>
+          <execution>
+            <id>attach-artifact-light</id>
+            <phase>integration-test</phase>
+            <goals>
+              <goal>attach-artifact</goal>
+            </goals>
+            <configuration>
+              <skipAttach>${lucee.skip.archives}</skipAttach>
+              <artifacts>
+                <artifact>
+                  <file>${project.build.directory}/lucee-light-${project.version}.jar</file>
+                  <type>jar</type>
+                  <classifier>light</classifier>
+                </artifact>
+              </artifacts>
+            </configuration>
+          </execution>
+          <execution>
+            <id>attach-artifact-config-schema</id>
+            <phase>integration-test</phase>
+            <goals>
+              <goal>attach-artifact</goal>
+            </goals>
+            <configuration>
+              <skipAttach>${lucee.skip.archives}</skipAttach>
+              <artifacts>
+                <artifact>
+                  <file>${project.build.directory}/config-schema.json</file>
+                  <type>json</type>
+                  <classifier>config-schema</classifier>
+                </artifact>
+              </artifacts>
+            </configuration>
+          </execution>
+          <execution>
+            <id>attach-artifact-env-vars</id>
+            <phase>integration-test</phase>
+            <goals>
+              <goal>attach-artifact</goal>
+            </goals>
+            <configuration>
+              <skipAttach>${lucee.skip.archives}</skipAttach>
+              <artifacts>
+                <artifact>
+                  <file>${project.build.directory}/env-vars.json</file>
+                  <type>json</type>
+                  <classifier>env-vars</classifier>
+                </artifact>
+              </artifacts>
             </configuration>
           </execution>
         </executions>
@@ -249,14 +321,25 @@ Built-Date: ${maven.build.timestamp}</echo>
               </target>
             </configuration>
           </execution>
-        </executions>
-      </plugin>
-
-      <!-- runs the CFML test cases (mvn test -DtestFilter="..." / -DtestLabels="..."), against the jar that is built, skipped with -DskipTests -->
-      <plugin>
-        <artifactId>maven-antrun-plugin</artifactId>
-        <version>3.1.0</version>
-        <executions>
+          <!-- LDEV-7014 the light (no bundled extensions) and zero (also no admin and documentation) jars, built from the shaded jar -->
+          <execution>
+            <id>variants</id>
+            <phase>pre-integration-test</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <skip>${lucee.skip.archives}</skip>
+              <target>
+                <property name="version" value="${project.version}"/>
+                <property name="target" value="${project.build.directory}"/>
+                <property name="rootDir" value="${basedir}"/>
+                <property name="jarName" value="${project.build.finalName}"/>
+                <ant antfile="ant/build-single-jar.xml" target="variants"/>
+              </target>
+            </configuration>
+          </execution>
+          <!-- runs the CFML test cases (mvn verify -DtestFilter="..." / -DtestLabels="..."), against the jar that is built, skipped with -DskipTests -->
           <execution>
             <id>tests</id>
             <phase>verify</phase>
@@ -289,8 +372,38 @@ Built-Date: ${maven.build.timestamp}</echo>
               </target>
             </configuration>
           </execution>
+          <!-- LDEV-7014 publishes the build to maven.lucee-services.com after the tests (ant/upload_to_s3.cfm), only with -Dlucee.skip.publish=false (set by .github/workflows/main.yml) -->
+          <execution>
+            <id>publish</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <skip>${lucee.skip.publish}</skip>
+              <target>
+                <path id="nashorn.classpath">
+                  <pathelement path="ant/lib/nashorn-core-15.4.jar"/>
+                  <pathelement path="ant/lib/asm-9.5.jar"/>
+                  <pathelement path="ant/lib/asm-util-9.5.jar"/>
+                  <pathelement path="ant/lib/asm-commons-9.5.jar"/>
+                  <pathelement path="ant/lib/asm-tree-9.5.jar"/>
+                </path>
+                <pathconvert property="nashorn_classpath" refid="nashorn.classpath"/>
+                <property name="version" value="${project.version}"/>
+                <property name="runtime_classpath" refid="maven.runtime.classpath"/>
+                <property name="outputDir" value="${project.build.outputDirectory}"/>
+                <property name="target" value="${project.build.directory}"/>
+                <property name="baseDir" value="${basedir}"/>
+                <property name="rootDir" value="${basedir}"/>
+                <property name="jarName" value="${project.build.finalName}"/>
+                <ant antfile="ant/build-single-jar.xml" target="publish"/>
+              </target>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
+
 
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -303,7 +416,7 @@ Built-Date: ${maven.build.timestamp}</echo>
           </archive>
         </configuration>
         <executions>
-          <!-- Maven Central requires a javadoc jar, a minimal one (the folder moves to the root with loader/pom.xml gone) -->
+          <!-- Maven Central requires a javadoc jar, a minimal one -->
           <execution>
             <id>attach-minimal-javadoc</id>
             <phase>package</phase>
@@ -312,7 +425,7 @@ Built-Date: ${maven.build.timestamp}</echo>
             </goals>
             <configuration>
               <classifier>javadoc</classifier>
-              <classesDirectory>${project.basedir}/loader/src/central/javadoc</classesDirectory>
+              <classesDirectory>${project.basedir}/src/central/javadoc</classesDirectory>
             </configuration>
           </execution>
         </executions>
@@ -346,7 +459,7 @@ Built-Date: ${maven.build.timestamp}</echo>
       </plugin>
 
       <!-- ASM (org.objectweb.asm -> lucee.shaded.asm) and commons-pool2
-           (org.apache.commons.pool2 -> lucee.shaded.pool2) are copied into the jar and relocated, same as ant/shade/pom.xml does for the two jars -->
+           (org.apache.commons.pool2 -> lucee.shaded.pool2) are copied into the jar and relocated -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-shade-plugin</artifactId>
@@ -358,7 +471,9 @@ Built-Date: ${maven.build.timestamp}</echo>
               <goal>shade</goal>
             </goals>
             <configuration>
-              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <!-- LDEV-7014 the published pom must not list ASM and commons-pool2, they are in the jar (relocated): the dependency reduced pom
+                   (dependency-reduced-pom.xml, without the shaded artifacts) becomes the pom of the project, flatten (next plugin, also in package) resolves ${revision} in it -->
+              <createDependencyReducedPom>true</createDependencyReducedPom>
               <shadeSourcesContent>false</shadeSourcesContent>
               <minimizeJar>false</minimizeJar>
 
@@ -421,19 +536,20 @@ Built-Date: ${maven.build.timestamp}</echo>
           </execution>
         </executions>
       </plugin>
-      <!-- LDEV-7014 resolves ${revision} for install/deploy and writes .flattened-pom.xml (the pom that is uploaded) -->
+      <!-- LDEV-7014 resolves ${revision} for install/deploy and writes .flattened-pom.xml (the pom that is uploaded),
+           runs after the shade plugin, so it flattens the dependency reduced pom -->
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>flatten-maven-plugin</artifactId>
         <version>1.8.0</version>
         <configuration>
-          <flattenMode>resolveCiFriendliesOnly</flattenMode>
+          <flattenMode>ossrh</flattenMode>
           <updatePomFile>true</updatePomFile>
         </configuration>
         <executions>
           <execution>
             <id>flatten</id>
-            <phase>process-resources</phase>
+            <phase>package</phase>
             <goals>
               <goal>flatten</goal>
             </goals>
@@ -613,6 +729,52 @@ Built-Date: ${maven.build.timestamp}</echo>
                   <goal>sign</goal>
                 </goals>
               </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <!--
+      LDEV-6708: what a Lucee 9 release publishes on Maven Central: only the main jar, its pom, the sources jar
+      and a minimal javadoc jar (Central requires both). Activated by the release build in .github/workflows/main.yml.
+      Light/zero, the JSON files, WAR and Express go to GitHub Releases and maven.lucee-services.com only.
+      Only final versions: a version with a qualifier (-SNAPSHOT, -RC, -BETA, -ALPHA, ...) fails the build.
+    -->
+    <profile>
+      <id>maven-central</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-enforcer-plugin</artifactId>
+            <version>3.5.0</version>
+            <executions>
+              <execution>
+                <id>maven-central-final-version-only</id>
+                <phase>validate</phase>
+                <goals>
+                  <goal>enforce</goal>
+                </goals>
+                <configuration>
+                  <rules>
+                    <requireProperty>
+                      <property>project.version</property>
+                      <regex>^[0-9]+(\.[0-9]+)*$</regex>
+                      <regexMessage>Only final versions go to Maven Central (LDEV-6708), [${project.version}] has a qualifier.</regexMessage>
+                    </requireProperty>
+                  </rules>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>build-helper-maven-plugin</artifactId>
+            <executions>
+              <execution><id>attach-artifact-zero</id><phase>none</phase></execution>
+              <execution><id>attach-artifact-light</id><phase>none</phase></execution>
+              <execution><id>attach-artifact-config-schema</id><phase>none</phase></execution>
+              <execution><id>attach-artifact-env-vars</id><phase>none</phase></execution>
             </executions>
           </plugin>
         </plugins>

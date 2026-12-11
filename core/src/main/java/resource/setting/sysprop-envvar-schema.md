@@ -177,7 +177,7 @@ Example: `"7.0"`
    - Leave empty arrays if none apply (do not omit the fields)
 
 7. **Add version info** - If this is a new property:
-   - `"introduced"`: Current version from `loader/pom.xml` (format: `"X.Y.Z.B"`)
+   - `"introduced"`: Current version from `pom.xml` (`lucee.version.base`, format: `"X.Y.Z.B"`)
    - `"deprecated"`: If replacing an old property
 
 8. **Validate JSON** - Ensure the file is still valid JSON after your changes

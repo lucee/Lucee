@@ -27,4 +27,4 @@ jobs:
           !~/.m2/repository/org/lucee/lucee/
         key: ${{ runner.os }}-m2
     - name: Build Lucee with Maven
-      run: ant -noinput -buildfile loader/build.xml -DtestDebug="true" -DtestDebugAbort="true"
+      run: mvn -B verify -DtestDebug="true" -DtestDebugAbort="true"

@@ -8,8 +8,8 @@
 	//                    RC/BETA/final builds only go to the Maven layout, the bucket root is no longer written.
 	S3_CUTOFF = createDateTime( 2027, 3, 1, 0, 0, 0, 0, "UTC" );
 	CDN_RETIRED = now() GTE S3_CUTOFF;
-	IS_SNAPSHOT = findNoCase( "-SNAPSHOT", server.system.properties.luceeVersion ?: listLast( server.system.properties.luceeCore, "\/" ) ) GT 0;
-	IS_ALPHA = findNoCase( "-ALPHA", server.system.properties.luceeVersion ?: listLast( server.system.properties.luceeCore, "\/" ) ) GT 0;
+	IS_SNAPSHOT = findNoCase( "-SNAPSHOT", server.system.properties.luceeVersion ) GT 0;
+	IS_ALPHA = findNoCase( "-ALPHA", server.system.properties.luceeVersion ) GT 0;
 	// LDEV-6708: alpha versions are only published when released with "[release]" in the commit message (FORCE_RELEASE in main.yml),
 	// then they go to the Maven layout only (maven.lucee-services.com), not to Maven Central and not to the bucket root
 	FORCE_RELEASE = server.system.environment.FORCE_RELEASE ?: false;
@@ -20,9 +20,9 @@
 	_logger( "" );
 	_logger( " #### Publish Builds to S3" );
 	if ( DO_DEPLOY && SKIP_ALPHA ) {
-		_logger( "Not publishing ALPHA to S3, alpha versions are only published with [release] in the commit message (LDEV-6708), only building Light and Zero" );
+		_logger( "Not publishing ALPHA to S3, alpha versions are only published with [release] in the commit message (LDEV-6708)" );
 	} else if ( DO_DEPLOY && !PUBLISH_TO_S3 ) {
-		_logger( "Not publishing SNAPSHOT to S3, since #dateTimeFormat( S3_CUTOFF, "yyyy-mm-dd", "UTC" )# snapshots are only on Sonatype (LDEV-6537), only building Light and Zero" );
+		_logger( "Not publishing SNAPSHOT to S3, since #dateTimeFormat( S3_CUTOFF, "yyyy-mm-dd", "UTC" )# snapshots are only on Sonatype (LDEV-6537)" );
 	} else if ( PUBLISH_TO_S3 && !PUBLISH_TO_S3_ROOT ) {
 		_logger( "Publishing to the Maven layout only, the bucket root is retired since #dateTimeFormat( S3_CUTOFF, "yyyy-mm-dd", "UTC" )# (LDEV-6537)" );
 	}
@@ -50,20 +50,18 @@
 		//trg.dir = "";
 	}
 
-	NL = "
-";
-
+	// LDEV-7014 the jar, the light and the zero jar are built by Maven (root pom.xml), Lucee 9 has no .lco anymore
 	src.jar = server.system.properties.luceejar;
-	src.core = server.system.properties.luceeCore;
-	src.dir = getDirectoryFromPath( src.jar );
+	src.light = server.system.properties.luceeLight;
+	src.zero = server.system.properties.luceeZero;
+	src.version = server.system.properties.luceeVersion;
 	src.jarName = listLast( src.jar,"\/" );
-	src.coreName = listLast( src.core,"\/" );
-	src.version = mid( src.coreName,1,len( src.coreName )-4 );
+	src.lightName = listLast( src.light,"\/" );
+	src.zeroName = listLast( src.zero,"\/" );
 
 	src.mvnJarName = "lucee-"&src.version&".jar";
 	src.mvnJarLightName = "lucee-"&src.version&"-light.jar";
 	src.mvnJarZeroName = "lucee-"&src.version&"-zero.jar";
-	src.mvnLCOName = "lucee-"&src.version&".lco";
 	src.mvnPomName = "lucee-"&src.version&".pom";
 	src.mvnMetadataName = "maven-metadata.xml";
 	// flattened pom (${revision} resolved) written by flatten-maven-plugin
@@ -74,10 +72,11 @@
 	src.mvnConfigSchemaName = "lucee-"&src.version&"-config-schema.json";
 	src.mvnEnvVarsName = "lucee-"&src.version&"-env-vars.json";
 	// lucee-6.2.2.78-SNAPSHOT.jar
-	if ( ! FileExists( src.jar ) || ! FileExists( src.core ) ){
+	if ( ! FileExists( src.jar ) || ! FileExists( src.light ) || ! FileExists( src.zero ) ){
 		_logger( src.jar & " exists: " & FileExists( src.jar ) );
-		_logger( src.core & " exists: " & FileExists( src.core ) );
-		throw "missing jar or .lco file";
+		_logger( src.light & " exists: " & FileExists( src.light ) );
+		_logger( src.zero & " exists: " & FileExists( src.zero ) );
+		throw "missing jar, light or zero jar";
 	}
 
 	trg = {};
@@ -91,7 +90,6 @@
 		trg.mvnDirRel =  "org/lucee/lucee/#src.version#/";
 		
 		trg.jar = trg.dir & src.jarName;
-		trg.core = trg.dir & src.coreName;
 
 		_logger( "Testing S3 Bucket Access" );
 		// it usually will throw an error, rather than even reach this throw, if it fails
@@ -103,12 +101,12 @@
 		}
 	} 
 	else if ( !DO_DEPLOY ) {
-		_logger( "Not publishing to S3 as DO_DEPLOY is false, only building Light and Zero" );
+		_logger( "Not publishing to S3 as DO_DEPLOY is false" );
 	}
 
 	// we only upload / publish artifacts once LDEV-3921
 	buildExistsOnS3 = false;
-	if ( PUBLISH_TO_S3 && fileExists( trg.mvnDir & src.mvnJarName ) && ( !PUBLISH_TO_S3_ROOT || ( fileExists( trg.jar ) && fileExists( trg.core ) ) ) ){
+	if ( PUBLISH_TO_S3 && fileExists( trg.mvnDir & src.mvnJarName ) && ( !PUBLISH_TO_S3_ROOT || fileExists( trg.jar ) ) ){
 		_logger( "Build artifacts have already been uploaded to s3 for this version" );
 		buildExistsOnS3 = true;
 	}
@@ -117,48 +115,16 @@
 		// copy jar
 		if ( PUBLISH_TO_S3_ROOT ) publishToS3( src.jar, trg.jar, "Publish [#src.jar#] to S3: ");
 		publishToS3( src.jar, trg.mvnDir & src.mvnJarName, "Publish [#src.jar#] to [#trg.mvnDirRel & src.mvnJarName#] on S3: ");
-
-
-		// copy core
-		if ( PUBLISH_TO_S3_ROOT ) publishToS3( src.core, trg.core, "Publish [#src.core#] to S3: ");
-		publishToS3( src.core, trg.mvnDir & src.mvnLCOName, "Publish [#src.core#] to [#trg.mvnDirRel & src.mvnLCOName#] on S3: ");
 	}
 
 	// Lucee light build (no extensions)
-	src.lightName = "lucee-light-" & src.version & ".jar";
-	src.light = src.dir & src.lightName;
-	if ( PUBLISH_TO_S3 ){
-		if ( !buildExistsOnS3 ){
-			_logger( "Build and upload [#src.light#] to S3 / maven" );
-		} else {
-			_logger( "Build and upload [#src.light#] to maven (already published to s3)" );
-		}
-	} else {
-		_logger( "Build #src.light#" );
-	}
-
-	createLight( src.jar,src.light,src.version, false );
 	if ( PUBLISH_TO_S3 && !buildExistsOnS3 ){
 		trg.light = trg.dir & src.lightName;
 		if ( PUBLISH_TO_S3_ROOT ) publishToS3( src.light, trg.light, "Publish Light build to s3: ");
 		publishToS3( src.light, trg.mvnDir & src.mvnJarLightName, "Publish [#src.light#] to [#trg.mvnDirRel & src.mvnJarLightName#] on S3: ");
 	}
 
-	// Lucee zero build, built from light but also no admin or docs
-	src.zeroName = "lucee-zero-" & src.version & ".jar";
-	src.zero = src.dir & src.zeroName;
-	if ( PUBLISH_TO_S3 ){
-		if ( !buildExistsOnS3 ){
-			_logger( "Build and upload [#src.zero#] to S3 / maven" );
-		} else{
-			_logger( "Build and upload [#src.zero#] to maven (already published to s3)" );
-		}
-	} else {
-		_logger( "Build #src.zero#"  );
-	}
-
-	createLight( src.light, src.zero, src.version, true );
-
+	// Lucee zero build, light but also no admin or docs
 	if ( PUBLISH_TO_S3 && !buildExistsOnS3 ) {
 		trg.zero = trg.dir & src.zeroName;
 		if ( PUBLISH_TO_S3_ROOT ) publishToS3( src.zero, trg.zero, "Publish Zero build to s3: " );
@@ -231,72 +197,6 @@
 	}
 
 	// the Lucee Docker build is triggered by .github/workflows/main.yml after the maven deploy (LDEV-6536)
-
-	// express
-
-	private function createLight( string loader, string trg, version, boolean noArchives=false ) {
-		var sep = server.separator.file;
-		var tmpDir = getTempDirectory();
-
-		local.tmpLoader = tmpDir & "lucee-loader-" & createUniqueId(  ); // the jar
-		if ( directoryExists( tmpLoader ) )
-			directoryDelete( tmpLoader,true );
-		directoryCreate( tmpLoader );
-
-		// unzip
-		zip action = "unzip" file = loader destination = tmpLoader;
-
-		// remove extensions
-		var extDir = tmpLoader&sep&"extensions";
-		if ( directoryExists( extDir ) )
-			directoryDelete( extDir, true ); // deletes directory with all files inside
-		directoryCreate( extDir ); // create empty dir again ( maybe Lucee expect this directory to exist )
-		fileWrite( extDir & sep & ".index", "" ); // empty index, no bundled extensions
-
-		// remove the maven folder, it only holds the maven dependencies of the bundled extensions (LDEV-6560) LDEV-6712
-		var mavenDir = tmpLoader & sep & "maven";
-		if ( directoryExists( mavenDir ) )
-			directoryDelete( mavenDir, true );
-
-		// unzip core
-		var lcoFile = tmpLoader & sep & "core" & sep & "core.lco";
-		local.tmpCore = tmpDir & "lucee-core-" & createUniqueId(  ); // the jar
-		directoryCreate( tmpCore );
-		zip action = "unzip" file = lcoFile destination = tmpCore;
-
-		if (arguments.noArchives) {
-			// delete the lucee-admin.lar and lucee-docs.lar
-			var lightContext =  tmpCore & sep & "resource/context" & sep;
-			loop list="lucee-admin.lar,lucee-doc.lar" item="local.larFile" {
-				fileDelete( lightContext & larFile );
-			}
-		}
-
-		// rewrite manifest
-		var manifest = tmpCore & sep & "META-INF" & sep & "MANIFEST.MF";
-		var content = fileRead( manifest );
-		var index = find( 'Require-Extension',content );
-		if ( index > 0 )
-			content = mid( content, 1, index - 1 ) & variables.NL;
-		fileWrite( manifest,content );
-
-		// zip core
-		fileDelete( lcoFile );
-		zip action = "zip" source = tmpCore file = lcoFile;
-
-		// zip loader
-		if ( fileExists( trg ) )
-			fileDelete( trg );
-		zip action = "zip" source = tmpLoader file = trg;
-
-		// LDEV-6712 light and zero have no bundled extensions, so they must not contain the maven folder
-		zip action = "list" file = trg name = "local.qEntries";
-		loop query = qEntries {
-			if ( left( replace( qEntries.name, "\", "/", "all" ), 6 ) == "maven/" )
-				_logger( message="[#trg#] still contains the maven folder [#qEntries.name#]", throw=true );
-		}
-		_logger( "[#listLast( trg, sep )#] contains no maven folder, size #numberFormat( getFileInfo( trg ).size / 1024 / 1024, "0.0" )# MB" );
-	}
 
 	function _logger( string message="", boolean throw=false ){
 		systemOutput( arguments.message, true );
@@ -398,11 +298,6 @@
       </snapshotVersion>
       <snapshotVersion>
         <extension>pom</extension>
-        <value>#arguments.version#</value>
-        <updated>#dateStr#</updated>
-      </snapshotVersion>
-      <snapshotVersion>
-        <extension>lco</extension>
         <value>#arguments.version#</value>
         <updated>#dateStr#</updated>
       </snapshotVersion>
