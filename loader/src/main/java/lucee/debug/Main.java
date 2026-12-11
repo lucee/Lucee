@@ -1,8 +1,5 @@
 package lucee.debug;
 
-import static lucee.loader.engine.CFMLEngineFactory.ARG_CLASSES_DIR;
-import static lucee.loader.engine.CFMLEngineFactory.ARG_PROJECT_DIR;
-
 import java.io.File;
 import java.nio.file.Paths;
 
@@ -25,39 +22,11 @@ public class Main {
 
 	public static void main(String[] args) throws Exception {
 
-		boolean isRunningInJar = false;
 		Class<Main> clazz = Main.class;
 		String binpath = clazz.getProtectionDomain().getCodeSource().getLocation().getPath();
 		String s;
 
 		System.out.println("Lucee is running from binaries at " + binpath);
-
-		try {
-			isRunningInJar = clazz.getClassLoader().getResource("").getProtocol().equals("jar");
-		}
-		catch (Exception ignored) {}
-
-		if (!isRunningInJar) {
-			s = Util.getSystemPropOrEnvVar(ARG_PROJECT_DIR, "");
-			if (s.isEmpty()) {
-				s = Paths.get("").toAbsolutePath().toString();
-				System.out.println(ARG_PROJECT_DIR + " is not set, using " + s);
-				System.setProperty(convertEnvVarToSysProp(ARG_PROJECT_DIR), s);
-			}
-			else {
-				System.out.println(ARG_PROJECT_DIR + " is set to " + s);
-			}
-
-			s = Util.getSystemPropOrEnvVar(ARG_CLASSES_DIR, "");
-			if (s.isEmpty()) {
-				s = Paths.get(binpath).getParent().toString();
-				System.out.println(ARG_CLASSES_DIR + " is not set, using " + s);
-				System.setProperty(convertEnvVarToSysProp(ARG_CLASSES_DIR), s);
-			}
-			else {
-				System.out.println(ARG_CLASSES_DIR + " is set to " + s);
-			}
-		}
 
 		s = Util.getSystemPropOrEnvVar(ARG_BASE, "");
 		if (s.isEmpty()) {
@@ -117,27 +86,4 @@ public class Main {
 
 		server.await();
 	}
-
-	/**
-	 * converts a System property format to its equivalent Environment variable, e.g. an input of
-	 * "lucee.conf.name" will return "LUCEE_CONF_NAME"
-	 *
-	 * @param name the System property name
-	 * @return the equivalent Environment variable name
-	 */
-	private static String convertSysPropToEnvVar(String name) {
-		return name.replace('.', '_').toUpperCase();
-	}
-
-	/**
-	 * converts an Environment variable format to its equivalent System property, e.g. an input of
-	 * "LUCEE_CONF_NAME" will return "lucee.conf.name"
-	 *
-	 * @param name the System property name
-	 * @return the equivalent Environment variable name
-	 */
-	private static String convertEnvVarToSysProp(String name) {
-		return name.replace('_', '.').toLowerCase();
-	}
-
 }

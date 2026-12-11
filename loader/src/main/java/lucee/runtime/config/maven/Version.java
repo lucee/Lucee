@@ -25,7 +25,7 @@ import lucee.StableInMajor;
  *   qualifier ::= any non-empty string (SNAPSHOT, BETA, RC1, Final, ...)
  * </pre>
  * <p>
- * The implementation is {@code lucee.loader.util.VersionImpl}, use {@code CFMLEngineFactorySupport.toVersion}
+ * The implementation is {@code lucee.loader.util.VersionImpl}, use {@code CFMLEngineFactory.toVersion}
  * to get an instance.
  */
 @StableInMajor

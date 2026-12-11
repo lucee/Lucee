@@ -93,7 +93,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="version" {
 			});
 
 			it( "the loader ignores a name that is not a version (strict toVersion)", function() {
-				var support = createObject( "java", "lucee.loader.engine.CFMLEngineFactorySupport" );
+				var support = createObject( "java", "lucee.loader.engine.CFMLEngineFactory" );
 				var zero = VersionClass.parseVersion( "0.0.0.0" );
 				expect( support.toVersion( "foo", zero ).toString() ).toBe( "0.0.0.0" );
 				expect( support.toVersion( "abc.lco", zero ).toString() ).toBe( "0.0.0.0" );

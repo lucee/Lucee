@@ -82,8 +82,6 @@ import lucee.commons.net.http.HTTPEngine;
 import lucee.intergral.fusiondebug.server.FDControllerImpl;
 import lucee.loader.engine.CFMLEngine;
 import lucee.loader.engine.CFMLEngineFactory;
-import lucee.loader.engine.CFMLEngineFactorySupport;
-import lucee.loader.engine.CFMLEngineWrapper;
 import lucee.loader.util.Util;
 import lucee.runtime.CFMLFactory;
 import lucee.runtime.CFMLFactoryImpl;
@@ -193,8 +191,6 @@ import lucee.transformer.library.tag.TagLibFactory;
  * The CFMl Engine
  */
 public final class CFMLEngineImpl implements CFMLEngine {
-
-	private static final boolean IS_WINDOWS = SystemUtil.isWindows();
 
 	static {
 		System.setProperty("javax.xml.bind.context.factory", "com.sun.xml.bind.v2.ContextFactory");
@@ -838,19 +834,8 @@ public final class CFMLEngineImpl implements CFMLEngine {
 	 * @return CFMLEngine
 	 */
 	public static synchronized CFMLEngine getInstance(CFMLEngineFactory factory) {
-		if (engine == null) {
-			if (SystemUtil.getLoaderVersion() < 6.0D) {
-				// windows needs 6.0 because restart is not working with older versions
-				if (IS_WINDOWS)
-					throw new RuntimeException("You need to update a newer lucee.jar to run this version, you can download the latest jar from https://download.lucee.org.");
-				else if (SystemUtil.getLoaderVersion() < 5.8D)
-					throw new RuntimeException("You need to update your lucee.jar to run this version, you can download the latest jar from https://download.lucee.org.");
-				else if (SystemUtil.getLoaderVersion() < 5.9D) LogUtil.log(Log.LEVEL_INFO, "startup",
-						"To use all features Lucee provides, you need to update your lucee.jar, you can download the latest jar from https://download.lucee.org.");
-			}
-			engine = new CFMLEngineImpl(factory);
-
-		}
+		// LDEV-7016: loader and core are one jar, there is no loader version to check
+		if (engine == null) engine = new CFMLEngineImpl(factory);
 		return engine;
 	}
 
@@ -1664,8 +1649,7 @@ public final class CFMLEngineImpl implements CFMLEngine {
 	public boolean isRunning() {
 		try {
 			CFMLEngine other = CFMLEngineFactory.getInstance();
-			// FUTURE patch, do better impl when changing loader
-			if (other != this && controlerState.active() && !(other instanceof CFMLEngineWrapper)) {
+			if (other != this && controlerState.active()) {
 				LogUtil.log(configServer, Log.LEVEL_INFO, "startup",
 						"CFMLEngine is still set to true but no longer valid, " + lucee.runtime.config.Constants.NAME + " disable this CFMLEngine.");
 				controlerState.setActive(false);
@@ -2183,13 +2167,11 @@ public final class CFMLEngineImpl implements CFMLEngine {
 
 	public static CFMLEngineImpl toCFMLEngineImpl(CFMLEngine e) throws CasterException {
 		if (e instanceof CFMLEngineImpl) return (CFMLEngineImpl) e;
-		if (e instanceof CFMLEngineWrapper) return toCFMLEngineImpl(((CFMLEngineWrapper) e).getEngine());
 		throw new CasterException(e, CFMLEngineImpl.class);
 	}
 
 	public static CFMLEngineImpl toCFMLEngineImpl(CFMLEngine e, CFMLEngineImpl defaultValue) {
 		if (e instanceof CFMLEngineImpl) return (CFMLEngineImpl) e;
-		if (e instanceof CFMLEngineWrapper) return toCFMLEngineImpl(((CFMLEngineWrapper) e).getEngine(), defaultValue);
 		return defaultValue;
 	}
 
@@ -2202,9 +2184,6 @@ public final class CFMLEngineImpl implements CFMLEngine {
 	}
 
 	public static boolean quick(CFMLEngine engine) {
-		while (engine instanceof CFMLEngineWrapper) {
-			engine = ((CFMLEngineWrapper) engine).getEngine();
-		}
 		if (engine instanceof CFMLEngineImpl) return ((CFMLEngineImpl) engine).quick;
 		return false;
 	}

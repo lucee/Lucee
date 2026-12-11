@@ -42,7 +42,6 @@ import lucee.commons.lang.ExceptionUtil;
 import lucee.commons.lang.StringUtil;
 import lucee.loader.engine.CFMLEngine;
 import lucee.loader.engine.CFMLEngineFactory;
-import lucee.loader.engine.CFMLEngineWrapper;
 import lucee.runtime.CFMLFactory;
 import lucee.runtime.CFMLFactoryImpl;
 import lucee.runtime.CIPage;
@@ -199,9 +198,6 @@ public final class PageContextUtil {
 					if (servletConfig == null) servletConfig = configs[0];
 				}
 				CFMLEngine e = engine;
-				if (engine instanceof CFMLEngineWrapper) {
-					e = ((CFMLEngineWrapper) engine).getEngine();
-				}
 				if (e instanceof CFMLEngineImpl && config instanceof ConfigServerImpl) factory = ((CFMLEngineImpl) e).getCFMLFactory((ConfigServerImpl) config, servletConfig, req);
 				else {
 					try {
