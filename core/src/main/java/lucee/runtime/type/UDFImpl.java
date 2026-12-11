@@ -308,12 +308,35 @@ public class UDFImpl extends MemberSupport implements UDFPlus, Externalizable, C
 		return pc.getCachedWithin(Config.CACHEDWITHIN_FUNCTION);
 	}
 
+	/**
+	 * LDEV-7098: fills the arguments scope outside of _call (cachedWithin, getCacheId), so the new
+	 * arguments (and a fresh local) scope are bound while the defaults are evaluated, otherwise a
+	 * default like b=a sees the caller's scopes instead of the arguments of this call.
+	 */
+	private void defineArgumentsBound(PageContextImpl pc, Object[] args, Struct values, Argument newArgs) throws PageException {
+		newArgs.setFunctionArgumentNames(properties.getArgumentsSet());
+		LocalImpl newLocal = pc.getScopeFactory().getLocalInstance();
+		Undefined undefined = pc.undefinedScope();
+		Argument oldArgs = pc.argumentsScope();
+		Local oldLocal = pc.localScope();
+		pc.setFunctionScopes(newLocal, newArgs);
+		int oldCheckArgs = undefined.setMode((properties.getLocalMode() == null ? pc.getApplicationContext().getLocalMode() : properties.getLocalMode().intValue()));
+		try {
+			if (args != null) defineArguments(pc, getFunctionArguments(), args, newArgs);
+			else defineArguments(pc, getFunctionArguments(), values, newArgs);
+		}
+		finally {
+			pc.setFunctionScopes(oldLocal, oldArgs);
+			undefined.setMode(oldCheckArgs);
+			pc.getScopeFactory().recycle(pc, newLocal);
+		}
+	}
+
 	private Object _callCachedWithin(PageContext pc, Collection.Key calledName, Object[] args, Struct values, boolean doIncludePath) throws PageException {
 		PageContextImpl pci = (PageContextImpl) pc;
 
 		Argument newArgs = pci.getScopeFactory().getArgumentInstance();
-		if (args != null) defineArguments(pci, getFunctionArguments(), args, newArgs);
-		else defineArguments(pci, getFunctionArguments(), values, newArgs);
+		defineArgumentsBound(pci, args, values, newArgs);
 
 		Object cachedWithin = getCachedWithin(pc);
 		String cacheId = CacheHandlerCollectionImpl.createId(this, null, newArgs);
@@ -773,13 +796,13 @@ public class UDFImpl extends MemberSupport implements UDFPlus, Externalizable, C
 			Argument newArgs = pc.getScopeFactory().getArgumentInstance();
 			try {
 				if (arguments instanceof Struct) {
-					defineArguments(pc, getFunctionArguments(), (Struct) Duplicator.duplicate(arguments, false), newArgs);
+					defineArgumentsBound(pc, null, (Struct) Duplicator.duplicate(arguments, false), newArgs);
 					return CacheHandlerCollectionImpl.createId(this, null, newArgs);
 				}
 				if (Decision.isCastableToArray(arguments)) {
 					Object[] arr = Caster.toNativeArray(arguments, null);
 					if (arr != null) {
-						defineArguments(pc, getFunctionArguments(), arr, newArgs);
+						defineArgumentsBound(pc, arr, null, newArgs);
 						return CacheHandlerCollectionImpl.createId(this, null, newArgs);
 					}
 				}

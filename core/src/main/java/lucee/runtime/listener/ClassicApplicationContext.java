@@ -171,6 +171,7 @@ public final class ClassicApplicationContext extends ApplicationContextSupport {
 	private Boolean preciseMath;
 	private Short dateParser;
 	private Boolean formUrlAsStruct;
+	private Integer formMaxParameters;
 	private Boolean variableNameExpressions;
 
 	private Integer returnFormat;
@@ -288,6 +289,7 @@ public final class ClassicApplicationContext extends ApplicationContextSupport {
 		dbl.sessionCookie = sessionCookie;
 		dbl.authCookie = authCookie;
 		dbl.formUrlAsStruct = formUrlAsStruct;
+		dbl.formMaxParameters = formMaxParameters;
 		dbl.variableNameExpressions = variableNameExpressions;
 		return dbl;
 	}
@@ -865,6 +867,16 @@ public final class ClassicApplicationContext extends ApplicationContextSupport {
 	public boolean getFormUrlAsStruct() {
 		if (formUrlAsStruct == null) return cp.getFormUrlAsStruct();
 		return formUrlAsStruct;
+	}
+
+	public void setFormMaxParameters(int formMaxParameters) {
+		this.formMaxParameters = formMaxParameters;
+	}
+
+	@Override
+	public int getFormMaxParameters() {
+		if (formMaxParameters == null) return cp.getFormMaxParameters();
+		return formMaxParameters.intValue();
 	}
 
 	@Override

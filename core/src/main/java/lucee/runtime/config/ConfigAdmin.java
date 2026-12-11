@@ -6044,6 +6044,14 @@ public final class ConfigAdmin {
 		root.setEL("formUrlAsStruct", Caster.toString(formUrlAsStruct, ""));
 	}
 
+	public void updateFormMaxParameters(Integer formMaxParameters) throws SecurityException {
+		checkWriteAccess();
+		boolean hasAccess = ConfigUtil.hasAccess(config, SecurityManager.TYPE_SETTING);
+		if (!hasAccess) throw new SecurityException("Accces Denied to update scope setting");
+
+		root.setEL("formMaxParameters", Caster.toString(formMaxParameters, ""));
+	}
+
 	public void updateConfig(Struct data, boolean flushExistingData) throws SecurityException {
 		checkWriteAccess();
 		if (flushExistingData) root.clear();

@@ -905,11 +905,12 @@ public final class OpUtil {
 	}
 
 	public static double intdiv(PageContext pc, Object left, Object right) throws PageException {
-		return Double.valueOf(Caster.toIntValue(left) / Caster.toIntValue(right));
+		// LDEV-4668: long, not int, so values outside the int range are not truncated / clamped
+		return Caster.toLongValue(left) / Caster.toLongValue(right);
 	}
 
 	public static double intdiv(PageContext pc, Number left, Number right) {
-		return Double.valueOf(left.intValue() / right.intValue());
+		return left.longValue() / right.longValue();
 	}
 
 	public static float exponent(PageContext pc, float left, float right) {
@@ -1064,11 +1065,11 @@ public final class OpUtil {
 	}
 
 	public static Number intdivRef(PageContext pc, Object left, Object right) throws PageException {
-		return Caster.toDouble(Caster.toIntValue(left) / Caster.toIntValue(right));
+		return Caster.toDouble(Caster.toLongValue(left) / Caster.toLongValue(right));
 	}
 
 	public static Number intdivRef(PageContext pc, Number left, Number right) {
-		return Caster.toDouble(Caster.toIntValue(left) / Caster.toIntValue(right));
+		return Caster.toDouble(left.longValue() / right.longValue());
 	}
 
 	public static Number exponentRef(PageContext pc, Object left, Object right) throws PageException {

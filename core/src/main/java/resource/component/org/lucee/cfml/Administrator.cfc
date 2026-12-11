@@ -2037,7 +2037,7 @@ component {
 	*/
 	public void function updateScope( string scopeCascadingType, boolean allowImplicidQueryCall, boolean mergeFormAndUrl, boolean sessionManagement, boolean clientManagement, 
 		boolean domainCookies, boolean clientCookies, timespan clientTimeout, timespan sessionTimeout, string clientStorage, string sessionStorage, 
-		timespan applicationTimeout, string sessionType, string localMode, boolean cgiReadonly, boolean formUrlAsStruct){
+		timespan applicationTimeout, string sessionType, string localMode, boolean cgiReadonly, boolean formUrlAsStruct, numeric formMaxParameters){
 		var existing = getScope();
 		admin
 			action="updateScope"
@@ -2059,6 +2059,7 @@ component {
 			localMode=isNull(arguments.localMode) || isEmpty(arguments.localMode) ? existing.localMode : arguments.localMode
 			cgiReadonly=isNull(arguments.cgiReadonly) || isEmpty(arguments.cgiReadonly) ? existing.cgiReadonly : arguments.cgiReadonly
 			formUrlAsStruct=isNull(arguments.formUrlAsStruct) || isEmpty(arguments.formUrlAsStruct) ? existing.formUrlAsStruct : arguments.formUrlAsStruct
+			formMaxParameters=isNull(arguments.formMaxParameters) || isEmpty(arguments.formMaxParameters) ? existing.formMaxParameters : arguments.formMaxParameters
 			remoteClients="#variables.remoteClients#";
 	}
 
@@ -2086,6 +2087,7 @@ component {
 			localMode=""
 			cgiReadonly=""
 			formUrlAsStruct=""
+			formMaxParameters=""
 			remoteClients="#variables.remoteClients#";
 	}
 

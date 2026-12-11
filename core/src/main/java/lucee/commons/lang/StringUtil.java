@@ -952,7 +952,14 @@ public final class StringUtil {
 
 	public static int indexOfIgnoreCase(String haystack, String needle, int offset) {
 		if (StringUtil.isEmpty(haystack) || StringUtil.isEmpty(needle)) return -1;
-		return haystack.toLowerCase().indexOf(needle.toLowerCase(), offset);
+		String lcHaystack = haystack.toLowerCase();
+		String lcNeedle = needle.toLowerCase();
+		// lower casing kept the length (the normal case), so positions in the lower case string are valid
+		// in the original
+		if (lcHaystack.length() == haystack.length() && lcNeedle.length() == needle.length()) return lcHaystack.indexOf(lcNeedle, offset);
+		// some characters change their length when lower cased (e.g. U+0130 becomes 2 chars), compare in
+		// place so the position is an offset in the original string (LDEV-6114)
+		return indexOfIgnoreCaseSameLength(haystack, needle, offset < 0 ? 0 : offset);
 	}
 
 	/**
