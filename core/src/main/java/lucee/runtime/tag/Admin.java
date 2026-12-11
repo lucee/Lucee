@@ -3230,8 +3230,8 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 
 	private void doUpdatePerformanceSettings() throws SecurityException, PageException {
 
-		admin.updateInspectTemplate(getString("admin", action, "inspectTemplate"), getInt("inspectTemplateIntervalSlow", ConfigPro.INSPECT_INTERVAL_UNDEFINED),
-				getInt("inspectTemplateIntervalFast", ConfigPro.INSPECT_INTERVAL_UNDEFINED));
+		admin.updateInspectTemplate(getString("admin", action, "inspectTemplate"), getInspectTemplateInterval("inspectTemplateIntervalSlow"),
+				getInspectTemplateInterval("inspectTemplateIntervalFast"));
 
 		admin.updateTypeChecking(getBoolObject("admin", action, "typeChecking"));
 
@@ -3352,6 +3352,16 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 			}
 		}
 		return sct;
+	}
+
+	private int getInspectTemplateInterval(String attributeName) throws ApplicationException {
+		Object value = attributes.get(attributeName, null);
+		if (StringUtil.isEmpty(value, true)) return ConfigPro.INSPECT_INTERVAL_UNDEFINED;
+		String str = Caster.toString(value, "").trim();
+		if ("-1".equals(str)) return ConfigPro.INSPECT_INTERVAL_UNDEFINED;
+		int interval = str.matches("[0-9]{1,9}") ? Integer.parseInt(str) : ConfigPro.INSPECT_INTERVAL_UNDEFINED;
+		if (interval <= 0) throw new ApplicationException("Attribute [" + attributeName + "] must be an integer between 1 and 999999999");
+		return interval;
 	}
 
 	private void doGetPerformanceSettings() throws ApplicationException, PageException {
