@@ -60,16 +60,14 @@ public final class Future implements Objects {
 
 	public Future then(PageContext pc, UDF udf, long timeout) throws PageException {
 		if (this.hasError) return this;
-		try {
-			Object arg = get(pc, -1);
-			ExecutorService executor = Executors.newSingleThreadExecutor();
-			java.util.concurrent.Future<Object> f = executor.submit(new CallableUDF(pc, udf, arg));
-			executor.shutdown();
-			return new Future(f, timeout);
-		}
-		catch (Exception e) {
-			return handleExecutionError(pc, e);
-		}
+		return chain(pc, udf, timeout, false);
+	}
+
+	private Future chain(PageContext pc, UDF udf, long timeout, boolean errorHandler) {
+		ExecutorService executor = Executors.newSingleThreadExecutor();
+		java.util.concurrent.Future<Object> f = executor.submit(new CallableUDF(pc, udf, this.future, this.timeout, errorHandler));
+		executor.shutdown();
+		return new Future(f, timeout);
 	}
 
 	public Object get(PageContext pc, long timeout) throws PageException {
@@ -89,23 +87,7 @@ public final class Future implements Objects {
 		if (this.hasError) {
 			return executeErrorHandler(pc, udf, timeout, this.exception);
 		}
-		try {
-			this.future.get();
-			return this;
-		}
-		catch (Exception e) {
-			return executeErrorHandler(pc, udf, timeout, e);
-		}
-	}
-
-	private Future handleExecutionError(PageContext pc, Exception e) throws PageException {
-		setHasError(true);
-		this.exception = e;
-		if (!this.hasCustomErrorHandler) {
-			ThreadLocalPageContext.getLog(pc, "application").error("Async", e);
-			throw Caster.toPageException(e);
-		}
-		return this;
+		return chain(pc, udf, timeout, true);
 	}
 
 	private Future executeErrorHandler(PageContext pc, UDF udf, long timeout, Exception e) {
