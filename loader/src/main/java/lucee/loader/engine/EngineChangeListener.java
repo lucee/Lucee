@@ -20,7 +20,11 @@ package lucee.loader.engine;
 
 /**
  * Listener for Engine changes
+ *
+ * @deprecated LDEV-7016: Lucee is one jar, the engine is never replaced at runtime, so the listener is not called
+ *             anymore, it only stays so existing implementations keep working
  */
+@Deprecated
 public interface EngineChangeListener {
 
 	/**

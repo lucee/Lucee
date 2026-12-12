@@ -26,7 +26,6 @@ import java.text.SimpleDateFormat;
 
 import lucee.loader.TP;
 import lucee.loader.engine.CFMLEngineFactory;
-import lucee.loader.engine.CFMLEngineFactorySupport;
 
 /**
  * returns th current built in version
@@ -70,7 +69,7 @@ public class VersionInfo {
 		}
 
 		final int index = content.indexOf(':');
-		version = CFMLEngineFactorySupport.toVersion(content.substring(0, index), CFMLEngineFactory.VERSION_ZERO);
+		version = CFMLEngineFactory.toVersion(content.substring(0, index), CFMLEngineFactory.VERSION_ZERO);
 		final String d = content.substring(index + 1);
 		try {
 			created = Long.parseLong(d);

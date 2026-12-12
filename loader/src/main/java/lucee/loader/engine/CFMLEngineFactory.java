@@ -19,31 +19,22 @@ package lucee.loader.engine;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.OutputStream;
+import java.io.InputStreamReader;
+import java.io.BufferedReader;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.io.FilenameFilter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.net.HttpURLConnection;
-import java.net.URISyntaxException;
 import java.net.URL;
-import java.net.URLClassLoader;
 import java.net.URLDecoder;
 import java.net.UnknownHostException;
-import java.nio.file.Paths;
 import java.security.CodeSource;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.jar.Attributes;
-import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
-import java.util.jar.JarOutputStream;
-import java.util.jar.Manifest;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -57,6 +48,7 @@ import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletException;
 import lucee.commons.io.log.Log;
 import lucee.loader.TP;
+import lucee.runtime.engine.CFMLEngineImpl;
 import lucee.loader.util.BundleInfoReader;
 import lucee.loader.util.DownloadVerifier;
 import lucee.loader.util.Util;
@@ -69,13 +61,7 @@ import lucee.runtime.config.Password;
 /**
  * Factory to load CFML Engine
  */
-public class CFMLEngineFactory extends CFMLEngineFactorySupport {
-
-	/** Project sources root dir, e.g. /Users/mic/Projects/Lucee/Lucee6 */
-	public static final String ARG_PROJECT_DIR = "LUCEE_PROJECT_DIR";
-
-	/** Compiler output root dir, e.g. /Users/mic/Projects/Lucee/ide-compiler-output-6 */
-	public static final String ARG_CLASSES_DIR = "LUCEE_CLASSES_DIR";
+public class CFMLEngineFactory {
 
 	public static final Version VERSION_ZERO = VersionImpl.parseVersion("0.0.0.0", null);
 	private static final long GB1 = 1024 * 1024 * 1024;
@@ -83,19 +69,12 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 	private static final int MAX_REDIRECTS = 5;
 
 	private static CFMLEngineFactory factory;
-	// private static CFMLEngineWrapper engineListener;
-	private static CFMLEngineWrapper singelton;
+	private static CFMLEngine singelton;
 
 	private static File luceeServerRoot;
 
-	// the class loader of the core when it is created from source in embedded mode, null when Lucee is one jar
-	private URLClassLoader coreClassLoader;
-	private File coreFile;
-	// private CFMLEngineWrapper engine;
-
 	private final ClassLoader mainClassLoader = new TP().getClass().getClassLoader();
 	private Version version;
-	private final List<EngineChangeListener> listeners = new ArrayList<>();
 	private File resourceRoot;
 
 	// private PrintWriter out;
@@ -104,8 +83,6 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 
 	// do not remove/ranme, grapped by core directly
 	protected ServletConfig config;
-
-	private boolean embedded;
 
 	protected CFMLEngineFactory(final ServletConfig config) {
 		Logging.startupLog();
@@ -135,8 +112,7 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 	}
 
 	/**
-	 * returns instance of this factory (singelton = always the same instance) do auto update when
-	 * changes occur
+	 * returns instance of this factory (singelton = always the same instance)
 	 *
 	 * @param config servlet config
 	 * @return Singelton Instance of the Factory
@@ -157,14 +133,11 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 		factory.initEngineIfNecessary();
 		singelton.addServletConfig(config);
 
-		// add listener for update
-		// factory.addListener(singelton);
 		return singelton;
 	}
 
 	/**
-	 * returns instance of this factory (singelton = always the same instance) do auto update when
-	 * changes occur
+	 * returns instance of this factory (singelton = always the same instance)
 	 *
 	 * @return Singelton Instance of the Factory
 	 * @throws RuntimeException runtime exception
@@ -175,7 +148,6 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 	}
 
 	public static void registerInstance(final CFMLEngine engine) {
-		if (engine instanceof CFMLEngineWrapper) throw new RuntimeException("That should not happen!");
 		setEngine(engine);
 	}
 
@@ -183,20 +155,13 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 	 * returns instance of this factory (singelton always the same instance)
 	 *
 	 * @param config servlet config
-	 * @param listener listener
+	 * @param listener not used anymore, the engine is never replaced at runtime (LDEV-7016)
 	 * @return Singelton Instance of the Factory
 	 * @throws ServletException servlet exception
 	 */
 	public static CFMLEngine getInstance(final ServletConfig config, final EngineChangeListener listener) throws ServletException {
 		getInstance(config);
-
-		// add listener for update
-		factory.addListener(listener);
-
-		// read init param from config
-		factory.readInitParam(config);
-
-		factory.initEngineIfNecessary();
+		// register the config of this servlet, getInstance(config) does not when the engine already exists
 		singelton.addServletConfig(config);
 
 		// make the FDController visible for the FDClient
@@ -207,13 +172,6 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 
 	void readInitParam(final ServletConfig config) {
 		if (luceeServerRoot != null) return;
-
-		String strEmbedded = config.getInitParameter("embedded");
-		embedded = false;
-		if (!Util.isEmpty(strEmbedded, true)) {
-			strEmbedded.trim().toLowerCase();
-			embedded = strEmbedded.equals("true") || strEmbedded.equals("yes");
-		}
 
 		String initParam = config.getInitParameter("lucee-server-directory");
 		if (Util.isEmpty(initParam)) initParam = config.getInitParameter("lucee-server-root");
@@ -243,315 +201,35 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 	}
 
 	/**
-	 * adds a listener to the factory that will be informed when a new engine will be loaded.
-	 *
-	 * @param listener
-	 */
-	private void addListener(final EngineChangeListener listener) {
-		if (!listeners.contains(listener)) listeners.add(listener);
-	}
-
-	/**
 	 * @throws ServletException
 	 */
 	private void initEngineIfNecessary() throws ServletException {
 		if (singelton == null) initEngine();
 	}
 
-	public static void main(String[] args) throws IOException {
-		createBundleFromSource();
-
-	}
-
-	public static File createBundleFromSource() throws IOException {
-
-		// Users/mic/Projects/Lucee/Lucee6/core/target/classes/META-INF/MANIFEST.MF
-		String resPrefix = "../../../";
-		String pathClas = "../core/target/classes/";
-		String pathCfml = "../core/src/main/cfml/";
-		String pathJava = "../core/src/main/java/";
-		String pathLpom = "./pom.xml";
-
-		String s = getSystemPropOrEnvVar(ARG_PROJECT_DIR, "");
-		if (!s.isEmpty()) {
-			pathCfml = Paths.get(s, "/core/src/main/cfml/").toString();
-			pathJava = Paths.get(s, "/core/src/main/java/").toString();
-			pathLpom = Paths.get(s, "/pom.xml").toString();
-			pathClas = Paths.get(s, "/core/target/classes/").toString();
-			s = getSystemPropOrEnvVar(ARG_CLASSES_DIR, "");
-			if (!s.isEmpty()) {
-				// Lucee core classes should be in $ARG_CLASSES_DIR/core
-				pathClas = Paths.get(s, "core").toString();
-			}
-		}
-
-		String pathJres = Paths.get(pathJava, "resource/").toString();
-
-		// LUCEE_CLASS_DIR allows to set custom compiler output directory for embedded mode if it is not at
-		// ${LUCEE_SOURCE_DIR}/core/target/classes,
-		// e.g. LUCEE_CLASS_DIR=/workspace/src/lucee/idea-compiler-output-6/production/core
-		File classesDirectory = load("classes directory", "the directory containing all compiled class files from the core project", "LUCEE_CLASS_DIR", pathClas,
-				resPrefix + pathClas, true);
-		System.out.println("LUCEE_CLASS_DIR: " + classesDirectory);
-
-		// read source cfml directory
-		File sourceCfml = load("source directory", "the directory containg all CFML source files from the core project", "SOURCE_DIRECTORY", pathCfml, resPrefix + pathCfml, true);
-		System.out.println("SOURCE_DIRECTORY: " + sourceCfml);
-
-		// read source java directory
-		File sourceJava = load("source java directory", "the directory containing Java source files from the core project", "SOURCE_JAVA_DIR", pathJava, resPrefix + pathJava,
-				true);
-		System.out.println("SOURCE_JAVA_DIR: " + sourceJava);
-
-		File resourceJava = load("resource java directory", "the directory containing resources in the Java source of the core project", "", pathJres,
-				resPrefix + pathJava + "resource/", true);
-		System.out.println("RESOURCE_JAVA_DIR: " + resourceJava);
-
-		// read POM File
-		File pomFile = load("pom file", "the pom.xml file from the core project", "POM_FILE", pathLpom, "../../../pom.xml", false);
-		System.out.println("POM: " + pomFile);
-
-		// if (true) return null;
-		File manifestFile = new File(sourceJava, "META-INF/MANIFEST.MF");
-
-		Manifest manifest = new Manifest();
-		// Assuming the manifest file is correct and complete
-		try (InputStream is = new FileInputStream(manifestFile)) {
-			manifest.read(is);
-		}
-		Attributes main = manifest.getMainAttributes();
-		String bundleName = "lucee.core";
-		String bundleVersion = readVersionFromPOM(pomFile);
-		System.out.println("VERSION: " + bundleVersion);
-
-		main.put(new Attributes.Name("Lucee-Version"), bundleVersion);
-		// the source manifest has no build date, InfoImpl needs one
-		java.text.SimpleDateFormat builtDate = new java.text.SimpleDateFormat("yyyy/MM/dd HH:mm:ss 'UTC'", java.util.Locale.ENGLISH);
-		builtDate.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
-		main.put(new Attributes.Name("Built-Date"), builtDate.format(new java.util.Date()));
-
-		File bundleFile = File.createTempFile(bundleName + "-", ".lco");
-		bundleFile.deleteOnExit();
-		// bundleFile = new File("/Users/mic/tmp8/" + bundleName + "-" + bundleVersion + "-" +
-		// System.currentTimeMillis() + ".lco");
-
-		System.out.println("LCO: " + bundleFile);
-
-		// Output file for the JAR
-		JarOutputStream jos = null;
-		// FileInputStream fis = null;
-
-		try {
-			jos = new JarOutputStream(new FileOutputStream(bundleFile), manifest);
-			addDirectoryToJar(jos, classesDirectory, "", new FilenameFilter() {
-
-				@Override
-				public boolean accept(File dir, String name) {
-					return !name.equals(".DS_Store");
-					// return !name.equals(".DS_Store") && !name.endsWith(".java");
-				}
-			});
-
-			// TODO this does not all copied in the right place
-			addDirectoryToJar(jos, sourceCfml, "resource/", new FilenameFilter() {
-
-				@Override
-				public boolean accept(File dir, String name) {
-					return !name.endsWith(".DS_Store") && !name.endsWith(".java");
-				}
-			});
-
-			addDirectoryToJar(jos, resourceJava, "resource/", new FilenameFilter() {
-
-				@Override
-				public boolean accept(File dir, String name) {
-					return !name.endsWith(".DS_Store") && !name.endsWith(".java");
-				}
-			});
-
-			File f = new File(sourceJava, "License.txt");
-			addFileToJar(jos, f, "");
-		}
-		finally {
-			// Util.closeEL(fis);
-			Util.closeEL(jos);
-		}
-		return bundleFile;
-	}
-
-	private static File load(String subject, String desc, String envVarName, String relpath, String relResource, boolean dir) throws IOException {
-		String env = getSystemPropOrEnvVar(envVarName, "");
-		File file;
-		if (!Util.isEmpty(env)) {
-			file = new File(env.trim());
-			if ((dir && !file.isDirectory()) || (!dir && !file.isFile()))
-				throw new IOException("the " + subject + " [" + file + "] (" + desc + ") you have defined via environment variable [" + envVarName + "] does not exist!");
-		}
-		// try to figure out based on current location
-		else {
-			// try to load it relative with java.io.File
-			file = new File(relpath).getCanonicalFile(); // should work
-
-			// try to load via resource
-			if ((dir && !file.isDirectory()) || (!dir && !file.isFile())) {
-				file = null;
-				URL res = new TP().getClass().getClassLoader().getResource("");
-				File f;
-				try {
-					f = new File(res.toURI());
-					if (f.isDirectory()) {
-						file = new File(f, relResource).getCanonicalFile();
-					}
-				}
-				catch (URISyntaxException e) {}
-			}
-			if (file == null || ((dir && !file.isDirectory()) || (!dir && !file.isFile()))) {
-				throw new IOException("could not find the " + subject + " (" + desc + "), please set the environment variable [" + envVarName + "] that points to it.");
-			}
-		}
-		return file;
-	}
-
-	private static String readVersionFromPOM(File pomFile) throws IOException {
-		String versionTagStart = "<version>";
-		String versionTagEnd = "</version>";
-		ByteArrayOutputStream baos = new ByteArrayOutputStream();
-		Util.copy(new FileInputStream(pomFile), baos, true, true);
-		String xml = new String(baos.toByteArray());
-		int startIndex = xml.indexOf(versionTagStart) + versionTagStart.length();
-		int endIndex = xml.indexOf(versionTagEnd);
-
-		if (startIndex < versionTagStart.length() || endIndex == -1) {
-			throw new IOException("Version tag not found");
-		}
-
-		return xml.substring(startIndex, endIndex).trim();
-	}
-
-	private static void addFileToJar(JarOutputStream jos, File file, String archivePath) {
-		JarEntry entry = new JarEntry(archivePath + file.getName());
-		entry.setTime(file.lastModified());
-		try {
-			jos.putNextEntry(entry);
-			// Write file to JAR
-			try (BufferedInputStream bis = new BufferedInputStream(new FileInputStream(file))) {
-				byte[] buffer = new byte[4096];
-				int count;
-				while ((count = bis.read(buffer)) != -1) {
-					jos.write(buffer, 0, count);
-				}
-			}
-			jos.closeEntry();
-		}
-		catch (Exception ex) {}
-	}
-
-	private static void addDirectoryToJar(JarOutputStream jos, File folder, String parentEntryName, FilenameFilter filter) throws IOException {
-
-		// Recursively add files to the jar
-		String name;
-		for (File file: folder.listFiles()) {
-			if (file.isDirectory()) {
-				name = (parentEntryName + file.getName() + "/").replace("//", "/");
-				// System.out.println("dir:" + name);
-				addDirectoryToJar(jos, file, name, filter); // Recursive call
-			}
-			else {
-				name = (parentEntryName + file.getName()).replace("//", "/");
-				// System.out.println(name);
-				if ((filter != null && !filter.accept(folder, name)) || name.equals(JarFile.MANIFEST_NAME)) {
-					// System.out.println(" - skipped");
-					continue; // Skip the manifest file since it's already added
-				}
-				addFileToJar(jos, file, parentEntryName);
-			}
-		}
-	}
-
-	/**
-	 * Lucee is one jar when the classes of the core are visible to the classloader of the loader, then there is no core file (.lco) to
-	 * load and no core to update.
-	 */
-	private boolean isMerged() {
-		return mainClassLoader.getResource("lucee/runtime/engine/CFMLEngineImpl.class") != null;
-	}
-
-	private void initMergedEngine() throws ServletException {
-		long start = System.currentTimeMillis();
-		try {
-			final Class<?> clazz = Class.forName("lucee.runtime.engine.CFMLEngineImpl", true, mainClassLoader);
-			final Method m = clazz.getMethod("getInstance", new Class[] { CFMLEngineFactory.class });
-			setEngine((CFMLEngine) m.invoke(null, new Object[] { this }));
-			version = singelton.getInfo().getVersion();
-			log(LoggerImpl.LOG_DEBUG, "Loaded Lucee Version [" + version + "]");
-		}
-		catch (final InvocationTargetException e) {
-			log(e.getTargetException());
-			throw new ServletException(e.getTargetException());
-		}
-		catch (final Exception e) {
-			ServletException se = new ServletException(e);
-			Util.initCauseEL(se, e);
-			throw se;
-		}
-		log(LoggerImpl.LOG_DEBUG, "loaded Lucee in " + (System.currentTimeMillis() - start) + "ms");
-	}
-
 	private void initEngine() throws ServletException {
-		if (isMerged()) {
-			initMergedEngine();
-			return;
-		}
-		// LDEV-7015: the core is never switched at runtime, it is part of the Lucee jar (merged), the only other
-		// case is the embedded mode (LUCEE_PROJECT_DIR) that creates the core from the sources
+		// LDEV-7016: loader and core are one jar, the engine is created directly, there is no core to load or to switch
 		final long start = System.currentTimeMillis();
-		if (isEmbeddedMode()) embedded = true;
-
-		File lucee;
 		try {
-			if (!embedded) throw new IOException("the core of Lucee was not found, the classes of the Lucee core must be part of the Lucee jar");
-			lucee = createBundleFromSource();
-			log(LoggerImpl.LOG_DEBUG, "time to create bundle from source: " + (System.currentTimeMillis() - start) + "ms");
-			setEngine(loadAndGetEngine(lucee));
+			setEngine(CFMLEngineImpl.getInstance(this));
 			version = singelton.getInfo().getVersion();
 			log(LoggerImpl.LOG_DEBUG, "Loaded Lucee Version [" + version + "]");
-		}
-		catch (final InvocationTargetException e) {
-			log(e.getTargetException());
-			throw new ServletException(e.getTargetException());
 		}
 		catch (final Exception e) {
 			ServletException se = new ServletException(e);
 			Util.initCauseEL(se, e);
 			throw se;
 		}
-
 		log(LoggerImpl.LOG_DEBUG, "loaded Lucee in " + (System.currentTimeMillis() - start) + "ms");
 	}
 
-	private static CFMLEngineWrapper setEngine(final CFMLEngine engine) {
-		// new RuntimeException("setEngine").printStackTrace();
-		if (singelton == null) singelton = new CFMLEngineWrapper(engine);
-		else if (!singelton.isIdentical(engine)) {
-			singelton.setEngine(engine); // reset of the old is made before
-		}
-		else {
-			// new RuntimeException("useless call").printStackTrace();
-		}
-
+	private static CFMLEngine setEngine(final CFMLEngine engine) {
+		singelton = engine;
 		return singelton;
 	}
 
 	protected static String getSystemPropOrEnvVar(String name, String defaultValue) {
 		return Util.getSystemPropOrEnvVar(name, defaultValue);
-	}
-
-	public boolean isEmbeddedMode() {
-		String s = getSystemPropOrEnvVar(ARG_PROJECT_DIR, null);
-		if (s == null) return false;
-		boolean result = (new File(s)).isDirectory();
-		if (!result) System.out.println(ARG_PROJECT_DIR + " is set but is not pointing to a valid directory (" + s + ")");
-		return result;
 	}
 
 	public void log(final Throwable t) {
@@ -600,25 +278,7 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 	}
 
 	private ConfigServer getConfigServer(CFMLEngine engine) {
-		if (engine == null) return null;
-		if (engine instanceof CFMLEngineWrapper) engine = ((CFMLEngineWrapper) engine).getEngine();
-
-		try {
-			// newer Lucee version engine provide this
-			Method m = engine.getClass().getDeclaredMethod("getExistingConfigServer", new Class[] {});
-			return (ConfigServer) m.invoke(engine, new Object[] {});
-		}
-		catch (Exception e) {
-			// older version
-			try {
-				Method m = engine.getClass().getDeclaredMethod("getConfigServerImpl", new Class[] {});
-				m.setAccessible(true);
-				return (ConfigServer) m.invoke(engine, new Object[] {});
-			}
-			catch (Exception e2) {
-				e2.printStackTrace();
-			}
-		}
+		if (engine instanceof CFMLEngineImpl) return ((CFMLEngineImpl) engine).getExistingConfigServer();
 		return null;
 	}
 
@@ -1056,46 +716,257 @@ public class CFMLEngineFactory extends CFMLEngineFactorySupport {
 		return file;
 	}
 
-	private CFMLEngine loadAndGetEngine(final File coreFile) throws IOException, ClassNotFoundException, SecurityException, NoSuchMethodException, IllegalArgumentException, IllegalAccessException, InvocationTargetException {
-		long start = System.currentTimeMillis();
-		// the core file is a plain jar, loaded by its own class loader on top of the one of the loader
-		final URLClassLoader old = coreClassLoader;
-		final File oldFile = this.coreFile;
-		final URLClassLoader cl = new URLClassLoader(new URL[] { coreFile.toURI().toURL() }, mainClassLoader);
-		final CFMLEngine engine;
-		try {
-			final Class<?> clazz = cl.loadClass("lucee.runtime.engine.CFMLEngineImpl");
-			log(LoggerImpl.LOG_DEBUG, "loadClass(CFMLEngineImpl): " + (System.currentTimeMillis() - start) + "ms");
-			final Method m = clazz.getMethod("getInstance", new Class[] { CFMLEngineFactory.class });
-			start = System.currentTimeMillis();
-			engine = (CFMLEngine) m.invoke(null, new Object[] { this });
-		}
-		catch (final Exception | Error e) {
-			try {
-				cl.close();
-			}
-			catch (final IOException ioe) {
-				log(ioe);
-			}
-			throw e;
-		}
-		coreClassLoader = cl;
-		this.coreFile = coreFile;
-		log(LoggerImpl.LOG_DEBUG, "getInstance().invoke (engine initialization): " + (System.currentTimeMillis() - start) + "ms");
-		if (old != null) {
-			try {
-				old.close();
-			}
-			catch (final IOException ioe) {
-				log(ioe);
-			}
-		}
-		if (oldFile != null && !oldFile.equals(coreFile)) oldFile.delete();
-		return engine;
-	}
-
 	public LoggerImpl getLogger() {
 		return logger;
 	}
 
+	// LDEV-7016: the utility methods of the former CFMLEngineFactorySupport
+	private static File tempFile;
+	private static File homeFile;
+
+
+	/**
+	 * copy an inputstream to an outputstream
+	 * 
+	 * @param in input stream
+	 * @param out output stream
+	 * @throws IOException in case the process fails
+	 */
+	public final static void copy(final InputStream in, final OutputStream out) throws IOException {
+		final byte[] buffer = new byte[0xffff];
+		int len;
+		try {
+			while ((len = in.read(buffer)) != -1)
+				out.write(buffer, 0, len);
+		}
+		finally {
+			closeEL(in);
+			closeEL(out);
+		}
+	}
+
+	/**
+	 * close inputstream without an Exception
+	 * 
+	 * @param is input stream
+	 */
+	public final static void closeEL(final InputStream is) {
+		try {
+			if (is != null) is.close();
+		}
+		catch (final Throwable e) {
+		}
+	}
+
+	/**
+	 * close outputstream without an Exception
+	 * 
+	 * @param os output stream
+	 */
+	public final static void closeEL(final OutputStream os) {
+		try {
+			if (os != null) os.close();
+		}
+		catch (final Throwable e) {
+		}
+	}
+
+	/**
+	 * read String data from an InputStream and returns it as String Object
+	 * 
+	 * @param is InputStream to read data from.
+	 * @return readed data from InputStream
+	 * @throws IOException io exception
+	 */
+	public static String toString(final InputStream is) throws IOException {
+		final BufferedReader br = new BufferedReader(new InputStreamReader(is));
+		final StringBuilder content = new StringBuilder();
+
+		String line = br.readLine();
+		if (line != null) {
+			content.append(line);
+			while ((line = br.readLine()) != null)
+				content.append("\n" + line);
+		}
+		br.close();
+		return content.toString();
+	}
+
+	/**
+	 * cast a lucee string version to an int version
+	 * 
+	 * @param version input version
+	 * @param defaultValue default value
+	 * @return int version
+	 */
+	public static Version toVersion(String version, final Version defaultValue) {
+		// remove extension if there is any
+		final int rIndex = version.lastIndexOf(".lco");
+		if (rIndex != -1) version = version.substring(0, rIndex);
+
+		return VersionImpl.parse(version, true, defaultValue);
+	}
+
+	public static String removeQuotes(String str, final boolean trim) {
+		if (str == null) return str;
+		if (trim) str = str.trim();
+		if (str.length() < 2) return str;
+
+		final char first = str.charAt(0);
+		final char last = str.charAt(str.length() - 1);
+
+		if ((first == '"' || first == '\'') && first == last) return str.substring(1, str.length() - 1);
+
+		return str;
+	}
+
+	/**
+	 * replace path placeholder with the real path, placeholders are
+	 * [{temp-directory},{system-directory},{home-directory}]
+	 * 
+	 * @param path path
+	 * @return updated path
+	 */
+	public static String parsePlaceHolder(String path) {
+		if (path == null) return path;
+		// Temp
+		if (path.startsWith("{temp")) {
+			if (path.startsWith("}", 5)) path = new File(getTempDirectory(), path.substring(6)).toString();
+			else if (path.startsWith("-dir}", 5)) path = new File(getTempDirectory(), path.substring(10)).toString();
+			else if (path.startsWith("-directory}", 5)) path = new File(getTempDirectory(), path.substring(16)).toString();
+		}
+		// System
+		else if (path.startsWith("{system")) {
+			if (path.charAt(7) == ':') {
+				// now we read the properties name
+				int end = path.indexOf('}', 8);
+				if (end > 8) {
+					String name = path.substring(8, end);
+					String prop = System.getProperty(name);
+					if (prop != null) return new File(new File(prop), path.substring(end + 1)).getAbsolutePath();
+				}
+			}
+			else if (path.startsWith("}", 7)) path = new File(getSystemDirectory(), path.substring(8)).toString();
+			else if (path.startsWith("-dir}", 7)) path = new File(getSystemDirectory(), path.substring(12)).toString();
+			else if (path.startsWith("-directory}", 7)) path = new File(getSystemDirectory(), path.substring(18)).toString();
+		}
+
+		// env
+		else if (path.startsWith("{env:")) {
+			// now we read the properties name
+			int end = path.indexOf('}', 5);
+			if (end > 5) {
+				String name = path.substring(5, end);
+				String env = System.getenv(name);
+				if (env != null) return new File(new File(env), path.substring(end + 1)).getAbsolutePath();
+			}
+		}
+
+		// Home
+		else if (path.startsWith("{home")) {
+			if (path.startsWith("}", 5)) path = new File(getHomeDirectory(), path.substring(6)).toString();
+			else if (path.startsWith("-dir}", 5)) path = new File(getHomeDirectory(), path.substring(10)).toString();
+			else if (path.startsWith("-directory}", 5)) path = new File(getHomeDirectory(), path.substring(16)).toString();
+		}
+		// ClassLoaderDir
+		if (path.startsWith("{classloader")) {
+			if (path.startsWith("}", 12)) path = new File(getClassLoaderDirectory(), path.substring(13)).toString();
+			else if (path.startsWith("-dir}", 12)) path = new File(getClassLoaderDirectory(), path.substring(17)).toString();
+			else if (path.startsWith("-directory}", 12)) path = new File(getClassLoaderDirectory(), path.substring(23)).toString();
+		}
+
+		return path;
+	}
+
+	public static File getHomeDirectory() {
+		if (homeFile != null) return homeFile;
+
+		final String homeStr = System.getProperty("user.home");
+		if (homeStr != null) {
+			homeFile = new File(homeStr);
+			homeFile = getCanonicalFileEL(homeFile);
+		}
+		return homeFile;
+	}
+
+	public static File getClassLoaderDirectory() {
+		return getClassLoaderRoot(TP.class.getClassLoader());
+	}
+
+	/**
+	 * returns the Temp Directory of the System
+	 * 
+	 * @return temp directory
+	 */
+	public static File getTempDirectory() {
+		if (tempFile != null) return tempFile;
+
+		final String tmpStr = System.getProperty("java.io.tmpdir");
+		if (tmpStr != null) {
+			tempFile = new File(tmpStr);
+			if (tempFile.exists()) {
+				tempFile = getCanonicalFileEL(tempFile);
+				return tempFile;
+			}
+		}
+		try {
+			final File tmp = File.createTempFile("engine-check-temp-dir", ".tmp");
+			tempFile = tmp.getParentFile();
+			tempFile = getCanonicalFileEL(tempFile);
+			tmp.delete();
+		}
+		catch (final IOException ioe) {
+		}
+
+		return tempFile;
+	}
+
+	/**
+	 * @return return System directory
+	 */
+	public static File getSystemDirectory() {
+		final String pathes = System.getProperty("java.library.path");
+		if (pathes != null) {
+			final String[] arr = pathes.split(File.pathSeparator);
+			// String[] arr=List.toStringArrayEL(List.listToArray(pathes,File.pathSeparatorChar));
+			for (final String element: arr)
+				if (element.toLowerCase().indexOf("windows\\system") != -1) {
+					final File file = new File(element);
+					if (file.exists() && file.isDirectory() && file.canWrite()) return getCanonicalFileEL(file);
+
+				}
+			for (final String element: arr)
+				if (element.toLowerCase().indexOf("windows") != -1) {
+					final File file = new File(element);
+					if (file.exists() && file.isDirectory() && file.canWrite()) return getCanonicalFileEL(file);
+
+				}
+			for (final String element: arr)
+				if (element.toLowerCase().indexOf("winnt") != -1) {
+					final File file = new File(element);
+					if (file.exists() && file.isDirectory() && file.canWrite()) return getCanonicalFileEL(file);
+
+				}
+			for (final String element: arr)
+				if (element.toLowerCase().indexOf("win") != -1) {
+					final File file = new File(element);
+					if (file.exists() && file.isDirectory() && file.canWrite()) return getCanonicalFileEL(file);
+
+				}
+			for (final String element: arr) {
+				final File file = new File(element);
+				if (file.exists() && file.isDirectory() && file.canWrite()) return getCanonicalFileEL(file);
+			}
+		}
+		return null;
+	}
+
+	private static File getCanonicalFileEL(final File file) {
+		try {
+			return file.getCanonicalFile();
+		}
+		catch (final IOException e) {
+			return file;
+		}
+	}
 }
