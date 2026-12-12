@@ -127,6 +127,7 @@ import lucee.runtime.debug.Debugger;
 import lucee.runtime.engine.CFMLEngineImpl;
 import lucee.runtime.engine.ExecutionLogFactory;
 import lucee.runtime.engine.ThreadLocalPageContext;
+import lucee.runtime.engine.ThreadQueue;
 import lucee.runtime.exp.ApplicationException;
 import lucee.runtime.exp.CasterException;
 import lucee.runtime.exp.DatabaseException;
@@ -4371,7 +4372,11 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 	private void doUpdateQueueSettings() throws PageException {
 		admin.updateQueue(getInteger("admin", action, "max"), getInteger("admin", action, "timeout"), getBoolObject("admin", action, "enable"));
 		store();
-		ConfigUtil.getConfigServerImpl(config).resetQueueEnable().resetQueueMax().resetQueueTimeout();
+		ConfigServerImpl cs = ConfigUtil.getConfigServerImpl(config);
+		cs.resetQueueEnable().resetQueueMax().resetQueueTimeout();
+		ThreadQueue queue = cs.getThreadQueue();
+		short mode = cs.getQueueEnable() ? ThreadQueue.MODE_ENABLED : ThreadQueue.MODE_DISABLED;
+		if (queue.getMode() != mode) queue.setMode(mode);
 		adminSync.broadcast(attributes, config);
 	}
 
