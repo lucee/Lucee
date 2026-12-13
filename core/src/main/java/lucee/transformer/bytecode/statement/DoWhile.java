@@ -69,13 +69,14 @@ public final class DoWhile extends StatementBaseNoFinal implements FlowControlBr
 		beforeEnd = new Label();
 		end = new Label();
 		GeneratorAdapter adapter = bc.getAdapter();
-		final int loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
+		final int interval = InterruptHandlerInjector.getInterval();
+		final int loopCounter = InterruptHandlerInjector.writeLoopInit(adapter, interval);
 
 		adapter.visitLabel(begin);
 		body.writeOut(bc);
 
 		adapter.visitLabel(beforeEnd);
-		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter, interval);
 
 		expr.writeOut(bc, Expression.MODE_VALUE);
 		adapter.ifZCmp(Opcodes.IFNE, begin);

@@ -33,19 +33,24 @@ public final class DoWhileVisitor implements LoopVisitor {
 	private Label end;
 	private Label beforeEnd;
 	private int loopCounter;
+	private final int interval;
+
+	public DoWhileVisitor(int interval) {
+		this.interval = interval;
+	}
 
 	public void visitBeginBody(GeneratorAdapter mv) {
 		end = new Label();
 		beforeEnd = new Label();
 
 		begin = new Label();
-		loopCounter = InterruptHandlerInjector.writeLoopInit(mv);
+		loopCounter = InterruptHandlerInjector.writeLoopInit(mv, interval);
 		mv.visitLabel(begin);
 	}
 
 	public void visitEndBodyBeginExpr(GeneratorAdapter mv) {
 		mv.visitLabel(beforeEnd);
-		InterruptHandlerInjector.writeLoopTick(mv, loopCounter);
+		InterruptHandlerInjector.writeLoopTick(mv, loopCounter, interval);
 	}
 
 	public void visitEndExpr(GeneratorAdapter mv) {

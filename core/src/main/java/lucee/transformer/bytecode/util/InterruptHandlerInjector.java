@@ -96,26 +96,26 @@ public final class InterruptHandlerInjector {
 	}
 
 	/** allocates the iteration counter, loaded with the number of iterations until the next poll. No counter (-1) when the polling is disabled. */
-	public static int writeLoopInit(GeneratorAdapter adapter) {
-		if (INTERVAL == OFF) return -1;
+	public static int writeLoopInit(GeneratorAdapter adapter, int interval) {
+		if (interval == OFF) return -1;
 		final int counter = adapter.newLocal(Type.INT_TYPE);
-		adapter.push(INTERVAL);
+		adapter.push(interval);
 		adapter.storeLocal(counter, Type.INT_TYPE);
 		return counter;
 	}
 
 	/**
 	 * counts one iteration down, and polls the interrupt state when the counter reaches zero (every
-	 * INTERVAL iterations). Counting down to zero keeps the hot path to a decrement and a test against
+	 * interval iterations). Counting down to zero keeps the hot path to a decrement and a test against
 	 * zero, the reload of the counter only happens on the slow path.
 	 */
-	public static void writeLoopTick(GeneratorAdapter adapter, int counter) {
-		if (INTERVAL == OFF) return;
+	public static void writeLoopTick(GeneratorAdapter adapter, int counter, int interval) {
+		if (interval == OFF) return;
 		Label skip = new Label();
 		adapter.iinc(counter, -1);
 		adapter.loadLocal(counter, Type.INT_TYPE);
 		adapter.ifZCmp(Opcodes.IFNE, skip);
-		adapter.push(INTERVAL);
+		adapter.push(interval);
 		adapter.storeLocal(counter, Type.INT_TYPE);
 		adapter.invokeStatic(TYPE_CHECK, METHOD_CHECK);
 		adapter.visitLabel(skip);

@@ -78,9 +78,10 @@ public final class While extends StatementBaseNoFinal implements FlowControlBrea
 		begin = new Label(); // LDEV-5922 fresh labels per emission, a finally body is written more than once
 		end = new Label();
 		GeneratorAdapter adapter = bc.getAdapter();
-		final int loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
+		final int interval = InterruptHandlerInjector.getInterval();
+		final int loopCounter = InterruptHandlerInjector.writeLoopInit(adapter, interval);
 		adapter.visitLabel(begin);
-		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter, interval);
 
 		expr.writeOut(bc, Expression.MODE_VALUE);
 		adapter.ifZCmp(Opcodes.IFEQ, end);
