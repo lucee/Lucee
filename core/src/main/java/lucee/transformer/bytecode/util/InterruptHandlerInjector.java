@@ -28,6 +28,12 @@ import lucee.commons.io.log.Log;
 import lucee.commons.io.log.LogUtil;
 import lucee.commons.lang.StringUtil;
 import lucee.runtime.util.InterruptCheck;
+import lucee.transformer.bytecode.BytecodeContext;
+import lucee.transformer.bytecode.PageImpl;
+import lucee.transformer.bytecode.statement.udf.Function;
+import lucee.transformer.expression.literal.Literal;
+import lucee.transformer.statement.Statement;
+import lucee.transformer.statement.tag.Tag;
 
 /**
  * Emits cheap interruption polling into loops, so a request timeout (thread interrupt) can end a
@@ -84,6 +90,58 @@ public final class InterruptHandlerInjector {
 	/** the number of loop iterations between two polls of the interrupt state, OFF if the polling is disabled */
 	public static int getInterval() {
 		return INTERVAL;
+	}
+
+	/**
+	 * Validates the value of a loopInterruptInterval attribute: a constant integer of 1 or more. Returns
+	 * 0 if it is not.
+	 */
+	public static int parseScoped(Literal value) {
+		String str = value == null ? null : value.getString();
+		if (StringUtil.isEmpty(str, true)) return 0;
+		try {
+			int val = Integer.parseInt(str.trim());
+			return val >= MIN_INTERVAL ? val : 0;
+		}
+		catch (NumberFormatException e) {
+			return 0;
+		}
+	}
+
+	/**
+	 * Combines the interval asked for by a template, block or function (0 if none) with the server
+	 * interval. They can only tighten it, never weaken it: a larger value is lowered to the server
+	 * interval, and a server with the polling disabled stays disabled.
+	 */
+	public static int resolveInterval(int scoped, int server) {
+		if (server == OFF) return OFF;
+		if (scoped < MIN_INTERVAL) return server;
+		return Math.min(scoped, server);
+	}
+
+	/**
+	 * The interval to bake into a loop: the one of the innermost enclosing function (loopInterruptInterval
+	 * attribute) or processingdirective block that sets one, else the one of the template
+	 * (processingdirective without a body), else the server value. A closure or inner function that sets
+	 * none inherits the value of the function it is declared in.
+	 */
+	public static int getInterval(BytecodeContext bc, Statement loop) {
+		if (INTERVAL == OFF) return OFF;
+		int scoped = 0;
+		for (Statement s = loop == null ? null : loop.getParent(); s != null && scoped == 0; s = s.getParent()) {
+			if (s instanceof Function) {
+				scoped = ((Function) s).getLoopInterruptInterval();
+			}
+			else if (s instanceof Tag) {
+				Tag tag = (Tag) s;
+				if ("processingdirective".equalsIgnoreCase(tag.getTagLibTag().getName()) && tag.getBody() != null && tag.getBody().hasStatements()
+						&& tag.containsAttribute("loopinterruptinterval")) {
+					scoped = parseScoped(ASMUtil.getAttributeLiteral(tag, "loopinterruptinterval", null));
+				}
+			}
+		}
+		if (scoped == 0 && bc.getPage() instanceof PageImpl) scoped = ((PageImpl) bc.getPage()).getLoopInterruptInterval();
+		return resolveInterval(scoped, INTERVAL);
 	}
 
 	/**

@@ -44,7 +44,7 @@ public final class TagWhile extends TagBaseNoFinal implements FlowControlBreak, 
 	 */
 	@Override
 	public void _writeOut(BytecodeContext bc) throws TransformerException {
-		wv = new WhileVisitor(InterruptHandlerInjector.getInterval());
+		wv = new WhileVisitor(InterruptHandlerInjector.getInterval(bc, this));
 		wv.visitBeforeExpression(bc);
 		getAttribute("condition").getValue().writeOut(bc, Expression.MODE_VALUE);
 		wv.visitAfterExpressionBeforeBody(bc);

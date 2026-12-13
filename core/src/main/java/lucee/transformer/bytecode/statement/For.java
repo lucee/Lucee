@@ -79,7 +79,7 @@ public final class For extends StatementBaseNoFinal implements FlowControlBreak,
 		Label beforeInit = new Label();
 		Label afterInit = new Label();
 		Label afterUpdate = new Label();
-		final int interval = InterruptHandlerInjector.getInterval();
+		final int interval = InterruptHandlerInjector.getInterval(bc, this);
 		final int loopCounter = InterruptHandlerInjector.writeLoopInit(adapter, interval);
 
 		bc.visitLine(getStart());

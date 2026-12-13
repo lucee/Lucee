@@ -210,7 +210,7 @@ public final class TagLoop extends TagGroup implements FlowControlBreak, FlowCon
 			break;
 		case TYPE_NOTHING:
 			GeneratorAdapter a = bc.getAdapter();
-			DoWhileVisitor dwv = new DoWhileVisitor(InterruptHandlerInjector.getInterval());
+			DoWhileVisitor dwv = new DoWhileVisitor(InterruptHandlerInjector.getInterval(bc, this));
 			setLoopVisitor(dwv);
 			dwv.visitBeginBody(a);
 			getBody().writeOut(bc);
@@ -234,7 +234,7 @@ public final class TagLoop extends TagGroup implements FlowControlBreak, FlowCon
 		ExpressionUtil.writeOutSilent(timesExpr, bc, Expression.MODE_VALUE);
 		adapter.storeLocal(times);
 
-		ForVisitor fiv = new ForVisitor(InterruptHandlerInjector.getInterval());
+		ForVisitor fiv = new ForVisitor(InterruptHandlerInjector.getInterval(bc, this));
 		loopVisitor = fiv;
 		fiv.visitBegin(adapter, 1, false);
 		getBody().writeOut(bc);
@@ -278,7 +278,7 @@ public final class TagLoop extends TagGroup implements FlowControlBreak, FlowCon
 		boolean hasIndexAndItem = index != -1 && item != -1;
 		boolean hasItem = item != -1;
 
-		WhileVisitor whileVisitor = new WhileVisitor(InterruptHandlerInjector.getInterval());
+		WhileVisitor whileVisitor = new WhileVisitor(InterruptHandlerInjector.getInterval(bc, this));
 		loopVisitor = whileVisitor;
 		// java.util.Iterator it=Caster.toIterator(@collection');
 		int it = adapter.newLocal(Types.ITERATOR);
@@ -359,7 +359,7 @@ public final class TagLoop extends TagGroup implements FlowControlBreak, FlowCon
 	 * @throws TemplateException
 	 */
 	private void writeOutTypeCondition(BytecodeContext bc) throws TransformerException {
-		WhileVisitor whileVisitor = new WhileVisitor(InterruptHandlerInjector.getInterval());
+		WhileVisitor whileVisitor = new WhileVisitor(InterruptHandlerInjector.getInterval(bc, this));
 		loopVisitor = whileVisitor;
 		whileVisitor.visitBeforeExpression(bc);
 		bc.getFactory().toExprBoolean(getAttribute("condition").getValue()).writeOut(bc, Expression.MODE_VALUE);
@@ -376,7 +376,7 @@ public final class TagLoop extends TagGroup implements FlowControlBreak, FlowCon
 	 * @throws TemplateException
 	 */
 	private void writeOutTypeFile(BytecodeContext bc) throws TransformerException {
-		WhileVisitor whileVisitor = new WhileVisitor(InterruptHandlerInjector.getInterval());
+		WhileVisitor whileVisitor = new WhileVisitor(InterruptHandlerInjector.getInterval(bc, this));
 		loopVisitor = whileVisitor;
 		GeneratorAdapter adapter = bc.getAdapter();
 
@@ -599,7 +599,7 @@ public final class TagLoop extends TagGroup implements FlowControlBreak, FlowCon
 	 * @throws TemplateException
 	 */
 	private void writeOutTypeFromTo(BytecodeContext bc) throws TransformerException {
-		ForDoubleVisitor forDoubleVisitor = new ForDoubleVisitor(InterruptHandlerInjector.getInterval());
+		ForDoubleVisitor forDoubleVisitor = new ForDoubleVisitor(InterruptHandlerInjector.getInterval(bc, this));
 		loopVisitor = forDoubleVisitor;
 		GeneratorAdapter adapter = bc.getAdapter();
 
@@ -734,7 +734,7 @@ public final class TagLoop extends TagGroup implements FlowControlBreak, FlowCon
 	 * @throws TemplateException
 	 */
 	private void writeOutTypeListArray(BytecodeContext bc, boolean isArray) throws TransformerException {
-		ForVisitor forVisitor = new ForVisitor(InterruptHandlerInjector.getInterval());
+		ForVisitor forVisitor = new ForVisitor(InterruptHandlerInjector.getInterval(bc, this));
 		loopVisitor = forVisitor;
 		GeneratorAdapter adapter = bc.getAdapter();
 
