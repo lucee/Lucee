@@ -41,22 +41,25 @@ public final class InterruptHandlerInjector {
 	private InterruptHandlerInjector() {
 	}
 
-	/** allocates and zeroes the iteration counter, returns its local slot */
+	/** allocates the iteration counter, loaded with the number of iterations until the next poll */
 	public static int writeLoopInit(GeneratorAdapter adapter) {
 		final int counter = adapter.newLocal(Type.INT_TYPE);
-		adapter.push(0);
+		adapter.push(CHECK_EVERY);
 		adapter.storeLocal(counter, Type.INT_TYPE);
 		return counter;
 	}
 
-	/** counts one iteration, and polls the interrupt state once every CHECK_EVERY iterations */
+	/**
+	 * counts one iteration down, and polls the interrupt state when the counter reaches zero (every
+	 * CHECK_EVERY iterations). Counting down to zero keeps the hot path to a decrement and a test against
+	 * zero, the reload of the counter only happens on the slow path.
+	 */
 	public static void writeLoopTick(GeneratorAdapter adapter, int counter) {
 		Label skip = new Label();
-		adapter.iinc(counter, 1);
+		adapter.iinc(counter, -1);
 		adapter.loadLocal(counter, Type.INT_TYPE);
+		adapter.ifZCmp(Opcodes.IFNE, skip);
 		adapter.push(CHECK_EVERY);
-		adapter.ifICmp(Opcodes.IFLT, skip);
-		adapter.push(0);
 		adapter.storeLocal(counter, Type.INT_TYPE);
 		adapter.invokeStatic(TYPE_CHECK, METHOD_CHECK);
 		adapter.visitLabel(skip);
