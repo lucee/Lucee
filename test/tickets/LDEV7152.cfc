@@ -108,6 +108,55 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="thread" {
 				expect( failed ).toBeEmpty( "not ended by the request timeout: #serializeJSON( failed )#" );
 			});
 
+			// the request timeout is an Abort (like cfabort), which the generated try/catch code rethrows before it matches any catch.
+			// The loop poll throws it wrapped (PageRuntimeException), the wrapped Abort is not catchable either. Every style of catch is
+			// started side by side in its own thread, which is given a short request timeout, so the specs wait for the controller once.
+			it( title="the request timeout is not caught by any kind of catch, and a finally still runs", body=function( currentSpec ) {
+				var modes = [ "any", "typeany", "exception", "inline", "nested", "special", "tag", "finally" ];
+				var id = createUniqueId();
+				server[ "ldev7152_catch" ] = server.ldev7152_catch ?: {};
+				var names = {};
+				try {
+					loop array=modes item="local.mode" {
+						var key = id & "_" & mode;
+						server.ldev7152_catch[ key ] = {};
+						var tname = "ldev7152_" & key;
+						names[ mode ] = tname;
+						thread name=tname mode=mode id=key {
+							setting requesttimeout="1";
+							thread.started = true;
+							catchScenario( attributes.mode, server.ldev7152_catch[ attributes.id ] );
+						}
+					}
+					thread action="join" name=structValueArray( names ).toList() timeout=40000;
+					var failed = [];
+					loop struct=names index="local.mode" item="local.tn" {
+						var t = cfthread[ tn ];
+						var m = server.ldev7152_catch[ id & "_" & mode ];
+						// the thread ended with the timeout, the catch did not run and neither did the code after the try
+						if ( !( t.started ?: false ) || t.status != "TERMINATED" || !findNoCase( "timeout", t.error.message ?: "" ) ) arrayAppend( failed, "#mode#: not ended by the timeout: #serializeJSON( t )#" );
+						else if ( m.keyExists( "caught" ) ) arrayAppend( failed, "#mode#: the timeout was caught" );
+						else if ( m.keyExists( "after" ) ) arrayAppend( failed, "#mode#: the code after the try ran" );
+						else if ( mode == "finally" && ( m.finallyCount ?: 0 ) != 50000 ) arrayAppend( failed, "#mode#: the loop of the finally block did not run to completion: #serializeJSON( m )#" );
+					}
+					expect( failed ).toBeEmpty( serializeJSON( failed ) );
+				}
+				finally {
+					loop array=modes item="local.mode" { structDelete( server.ldev7152_catch, id & "_" & mode ); }
+				}
+			});
+
+			it( title="exceptions other than the timeout are still caught", body=function( currentSpec ) {
+				var caught = "";
+				try { throw( type="custom", message="x" ); }
+				catch ( any e ) { caught = e.type; }
+				expect( caught ).toBe( "custom" );
+				caught = "";
+				try { throw( type="custom", message="x" ); }
+				catch ( "custom" e ) { caught = "specific"; }
+				expect( caught ).toBe( "specific" );
+			});
+
 			it( title="a finite loop is not affected", body=function( currentSpec ) {
 				var c = 0;
 				loop from=1 to=100000 index="local.i" { c++; }
@@ -150,6 +199,54 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="thread" {
 			case "cfloopindex": loop from=1 to=2147483647 index="local.n" { i++; } break;
 			case "cfloopindexstep": loop from=1 to=2147483647 step=2 index="local.n" { i++; } break;
 			case "cflooptimes": loop times=2147483647 { i++; } break;
+		}
+	}
+
+	// the code of the "request timeout is not caught" spec, m records what ran after the loop was stopped
+	private function catchScenario( required string mode, required struct m ) {
+		switch ( arguments.mode ) {
+			case "any":
+				try { spin( "while" ); }
+				catch ( any e ) { m.caught = true; }
+				m.after = true;
+				break;
+			case "typeany":
+				try { spin( "while" ); }
+				catch ( "any" e ) { m.caught = true; }
+				m.after = true;
+				break;
+			case "exception":
+				try { spin( "while" ); }
+				catch ( Exception e ) { m.caught = true; }
+				m.after = true;
+				break;
+			case "inline":
+				try { while ( true ) { } }
+				catch ( any e ) { m.caught = true; }
+				m.after = true;
+				break;
+			case "nested":
+				var inner = function() { try { while ( true ) { } } catch ( any e ) { m.caught = true; } return 1; };
+				inner();
+				m.after = true;
+				break;
+			case "special":
+				try { spin( "while" ); }
+				catch ( "lucee.runtime.exp.RequestTimeoutException" e ) { m.caught = true; }
+				m.after = true;
+				break;
+			case "tag":
+				include template="LDEV7152/tag_catch.cfm";
+				break;
+			case "finally":
+				try { spin( "while" ); }
+				finally {
+					var c = 0;
+					loop from=1 to=50000 index="local.i" { c++; }
+					m.finallyCount = c;
+				}
+				m.after = true;
+				break;
 		}
 	}
 }
