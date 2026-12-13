@@ -702,6 +702,15 @@
 		"default": null
 	},
 	{
+		"sysprop": "lucee.loop.interrupt.interval",
+		"envvar": "LUCEE_LOOP_INTERRUPT_INTERVAL",
+		"desc": "Number of loop iterations between two checks of the thread interrupt state (request timeout, thread terminate) in compiled CFML loops, an integer between 1 and 65536. Read once at startup, changing it recompiles the cached templates. A lower value stops a timed out request sooner, at a slightly higher cost per iteration.",
+		"category": "performance",
+		"type": "numeric",
+		"introduced": "8.0.0.0",
+		"default": 1024
+	},
+	{
 		"sysprop": "lucee.lsp.component",
 		"envvar": "LUCEE_LSP_COMPONENT",
 		"desc": "CFC component path for the LSP (Language Server Protocol) handler",
