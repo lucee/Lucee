@@ -234,7 +234,7 @@ public final class TagGroupUtil {
 			}
 		}, null);
 		tfv.visitTryBegin(bc);
-		WhileVisitor wv = new WhileVisitor(InterruptHandlerInjector.getInterval());
+		WhileVisitor wv = new WhileVisitor(InterruptHandlerInjector.getInterval(bc, tag));
 		if (tag instanceof TagLoop) ((TagLoop) tag).setLoopVisitor(wv);
 		wv.visitBeforeExpression(bc);
 
@@ -357,7 +357,7 @@ public final class TagGroupUtil {
 		adapter.visitInsn(Opcodes.ISUB);
 		adapter.storeLocal(icurrent);
 
-		WhileVisitor wv = new WhileVisitor(InterruptHandlerInjector.getInterval());
+		WhileVisitor wv = new WhileVisitor(InterruptHandlerInjector.getInterval(bc, tag));
 		if (tag instanceof TagLoop) ((TagLoop) tag).setLoopVisitor(wv);
 		wv.visitBeforeExpression(bc);
 
@@ -456,7 +456,7 @@ public final class TagGroupUtil {
 		adapter.visitInsn(Opcodes.ISUB);
 		adapter.storeLocal(icurrent);
 
-		WhileVisitor wv = new WhileVisitor(InterruptHandlerInjector.getInterval());
+		WhileVisitor wv = new WhileVisitor(InterruptHandlerInjector.getInterval(bc, tag));
 		if (tag instanceof TagLoop) ((TagLoop) tag).setLoopVisitor(wv);
 		wv.visitBeforeExpression(bc);
 
@@ -534,7 +534,7 @@ public final class TagGroupUtil {
 		adapter.visitInsn(Opcodes.ISUB);
 		adapter.storeLocal(icurrent);
 
-		WhileVisitor wv = new WhileVisitor(InterruptHandlerInjector.getInterval());
+		WhileVisitor wv = new WhileVisitor(InterruptHandlerInjector.getInterval(bc, tag));
 		if (tag instanceof TagLoop) ((TagLoop) tag).setLoopVisitor(wv);
 		wv.visitBeforeExpression(bc);
 

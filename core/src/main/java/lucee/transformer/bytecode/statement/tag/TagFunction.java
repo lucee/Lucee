@@ -42,6 +42,7 @@ import lucee.transformer.bytecode.statement.PrintOut;
 import lucee.transformer.bytecode.statement.udf.Function;
 import lucee.transformer.bytecode.statement.udf.FunctionImpl;
 import lucee.transformer.bytecode.util.ASMUtil;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.expression.Expression;
 import lucee.transformer.expression.literal.LitBoolean;
 import lucee.transformer.expression.literal.LitString;
@@ -277,6 +278,14 @@ public final class TagFunction extends TagBase implements IFunction {
 		attr = removeAttribute("localmode");
 		Expression localMode = (attr == null) ? null : attr.getValue();
 
+		// loopInterruptInterval, removed so it does not end up in the metadata
+		int loopInterruptInterval = 0;
+		attr = removeAttribute("loopinterruptinterval");
+		if (attr != null) {
+			loopInterruptInterval = attr.getValue() instanceof Literal ? InterruptHandlerInjector.parseScoped((Literal) attr.getValue()) : 0;
+			if (loopInterruptInterval == 0) throw new TransformerException(bc, "Attribute [loopInterruptInterval] of the tag [function] must be a constant integer of 1 or more", getStart());
+		}
+
 		// cachedWithin
 		Literal cachedWithin = null;
 		attr = getAttribute("cachedwithin");
@@ -297,6 +306,7 @@ public final class TagFunction extends TagBase implements IFunction {
 			metadatas.put(attr.getName(), attr);
 		}
 		func.setMetaData(metadatas);
+		func.setLoopInterruptInterval(loopInterruptInterval);
 		return func;
 	}
 

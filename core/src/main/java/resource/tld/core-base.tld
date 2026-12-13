@@ -4085,6 +4085,13 @@ Lucee uses the number of characters in the file.</description>
 	        <description>Controls whether execution time logging is enabled for this template. When set to true, Lucee will log performance metrics for this template, which can be valuable for debugging and optimization. Example: executionLog="true"</description>
 	    </attribute>
 	    <attribute>
+	        <type>number</type>
+	        <name>loopInterruptInterval</name>
+	        <required>false</required>
+	        <rtexprvalue>false</rtexprvalue>
+	        <description>Number of loop iterations between two checks for a request timeout or a terminated thread in the loops of this template, or in the loops of the body of the tag when it has one. Must be a constant integer of 1 or more. It can only make the check more frequent: a value above the server wide interval (system property lucee.loop.interrupt.interval, default 1024) is lowered to it. Example: loopInterruptInterval="64"</description>
+	    </attribute>
+	    <attribute>
 	        <type>string</type>
 	        <name>pageEncoding</name>
 	        <required>false</required>

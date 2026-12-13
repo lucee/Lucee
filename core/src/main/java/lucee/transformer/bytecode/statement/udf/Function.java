@@ -59,6 +59,7 @@ import lucee.transformer.bytecode.statement.StatementBaseNoFinal;
 import lucee.transformer.bytecode.util.ASMConstants;
 import lucee.transformer.bytecode.util.ASMUtil;
 import lucee.transformer.bytecode.util.ExpressionUtil;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.bytecode.util.Types;
 import lucee.transformer.cfml.evaluator.EvaluatorException;
 import lucee.transformer.expression.ExprBoolean;
@@ -162,6 +163,16 @@ public abstract class Function extends StatementBaseNoFinal implements Opcodes, 
 	ExprInt localMode;
 	// protected int localIndex = -1;
 	Literal cachedWithin;
+	private int loopInterruptInterval; // 0 if not set
+
+	/** interval of the loopInterruptInterval attribute, 0 if not set */
+	public final int getLoopInterruptInterval() {
+		return loopInterruptInterval;
+	}
+
+	public final void setLoopInterruptInterval(int interval) {
+		this.loopInterruptInterval = interval;
+	}
 	Expression sourceCachedWithin; // Original expression for AST fidelity (before evaluation)
 	int modifier;
 	protected JavaFunction jf;
@@ -667,6 +678,12 @@ public abstract class Function extends StatementBaseNoFinal implements Opcodes, 
 			catch (EvaluatorException e) {
 				throw new TemplateException(e.getMessage());
 			}
+		}
+		else if ("loopinterruptinterval".equals(name)) {
+			Expression v = attr.getValue();
+			int val = v instanceof Literal ? InterruptHandlerInjector.parseScoped((Literal) v) : 0;
+			if (val == 0) throw new TransformerException(bc, "Attribute [loopInterruptInterval] of the function must be a constant integer of 1 or more", getStart());
+			setLoopInterruptInterval(val);
 		}
 		else if ("modifier".equals(name)) {
 			Expression val = attr.getValue();
