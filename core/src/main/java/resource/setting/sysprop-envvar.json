@@ -704,7 +704,7 @@
 	{
 		"sysprop": "lucee.loop.interrupt.interval",
 		"envvar": "LUCEE_LOOP_INTERRUPT_INTERVAL",
-		"desc": "Number of loop iterations between two checks of the thread interrupt state (request timeout, thread terminate) in compiled CFML loops, an integer between 1 and 65536. Read once at startup, changing it recompiles the cached templates. A lower value stops a timed out request sooner, at a slightly higher cost per iteration.",
+		"desc": "Number of loop iterations between two checks of the thread interrupt state (request timeout, thread terminate) in compiled CFML loops, an integer between 1 and 65536, or 0 / off to not poll at all (a timed out request or a terminated thread then does not stop a tight loop). Read once at startup, changing it recompiles the cached templates. A lower value stops a timed out request sooner, at a slightly higher cost per iteration.",
 		"category": "performance",
 		"type": "numeric",
 		"introduced": "8.0.0.0",
