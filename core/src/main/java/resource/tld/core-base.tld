@@ -3873,6 +3873,14 @@ Lucee uses the number of characters in the file.</description>
 
 
 		<attribute>
+			<type>number</type>
+			<name>loopInterruptInterval</name>
+			<script-support>optional</script-support>
+			<required>false</required>
+			<rtexprvalue>false</rtexprvalue>
+			<description>Number of iterations between two checks for a request timeout or a terminated thread in this loop. Must be a constant integer of 1 or more. It only applies to this loop, not to the loops inside of it, and it can only make the check more frequent: a value above the server wide interval (system property lucee.loop.interrupt.interval, default 1024) is lowered to it. Example: loopInterruptInterval="64"</description>
+		</attribute>
+		<attribute>
 			<type>string</type>
 			<name>label</name>
 			<required>false</required>
@@ -6473,6 +6481,13 @@ To use cached data, the current query must use the same SQL statement, data sour
 			<name>condition</name>
 			<noname>true</noname>
 			<description>condition o the expression</description>
+		</attribute>
+		<attribute>
+			<type>number</type>
+			<name>loopInterruptInterval</name>
+			<required>false</required>
+			<rtexprvalue>false</rtexprvalue>
+			<description>Number of iterations between two checks for a request timeout or a terminated thread in this loop. Must be a constant integer of 1 or more. It only applies to this loop, not to the loops inside of it, and it can only make the check more frequent: a value above the server wide interval (system property lucee.loop.interrupt.interval, default 1024) is lowered to it. Example: loopInterruptInterval="64"</description>
 		</attribute>
 		<attribute>
 			<type>string</type>

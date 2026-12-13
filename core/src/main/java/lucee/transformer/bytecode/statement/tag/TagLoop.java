@@ -57,6 +57,16 @@ import lucee.transformer.statement.tag.Attribute;
 
 public final class TagLoop extends TagGroup implements FlowControlBreak, FlowControlContinue {
 
+	private int loopInterruptInterval; // 0 if not set
+
+	public void setLoopInterruptInterval(int interval) {
+		this.loopInterruptInterval = interval;
+	}
+
+	public int getLoopInterruptInterval() {
+		return loopInterruptInterval;
+	}
+
 	public static final int TYPE_FILE = 1;
 	public static final int TYPE_LIST = 2;
 	public static final int TYPE_FROM_TO = 3;

@@ -59,6 +59,15 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="thread" {
 				expect( stopsPromptly( "interval_function_plain" ) ).toBeFalse();
 			});
 
+			it( title="the loopInterruptInterval attribute of a loop applies to that loop only, not to the loops inside of it", skip=!defaultServer, body=function( currentSpec ) {
+				expect( stopsPromptly( "interval_loop" ) ).toBeTrue();
+				expect( stopsPromptly( "interval_loop_inner" ) ).toBeFalse();
+			});
+
+			it( title="the loopInterruptInterval attribute of a cfwhile applies to that loop", skip=!defaultServer, body=function( currentSpec ) {
+				expect( stopsPromptly( "interval_cfwhile" ) ).toBeTrue();
+			});
+
 			it( title="the loopInterruptInterval attribute of a cffunction tag applies to its loops only, and does not end up in the metadata", skip=!defaultServer, body=function( currentSpec ) {
 				expect( stopsPromptly( "interval_cffunction" ) ).toBeTrue();
 				expect( stopsPromptly( "interval_cffunction_plain" ) ).toBeFalse();
@@ -75,7 +84,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="thread" {
 			});
 
 			it( title="0, negative and dynamic values are rejected at compile time", body=function( currentSpec ) {
-				loop array=[ "zero", "negative", "dynamic", "function", "cffunction" ] item="local.kind" {
+				loop array=[ "zero", "negative", "dynamic", "function", "cffunction", "loop", "loop_zero" ] item="local.kind" {
 					var tpl = "LDEV7158/interval_invalid_" & kind & ".cfm";
 					expect( function() { include template=tpl; } ).toThrow( regex="loopInterruptInterval", message="[#kind#] was not rejected for the attribute" );
 				}
