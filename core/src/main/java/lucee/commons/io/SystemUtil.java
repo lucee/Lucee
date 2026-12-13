@@ -1530,14 +1530,21 @@ public final class SystemUtil {
 		// ThreadUtil.isInNativeMethod(thread, false)) return;
 		if (thread == null || !thread.isAlive() || thread == Thread.currentThread()) return;
 		Log log = null;
+		PageContextImpl pci = null;
 		// in case it is the request thread
 		if (pc instanceof PageContextImpl && thread == pc.getThread()) {
-			((PageContextImpl) pc).setTimeoutStackTrace();
+			pci = (PageContextImpl) pc;
+			pci.setTimeoutStackTrace();
 			log = ThreadLocalPageContext.getLog(pc, "requesttimeout");
 		}
 
 		// first we try to interupt, the we force a stop
-		if (!_stop(thread, log, false)) _stop(thread, log, true);
+		if (pci != null) pci.rearmInterrupt();
+		if (!_stop(thread, log, false)) {
+			// still running, interrupt again and let the loops raise again
+			if (pci != null) pci.rearmInterrupt();
+			_stop(thread, log, true);
+		}
 	}
 
 	private static boolean _stop(Thread thread, Log log, boolean force) {
