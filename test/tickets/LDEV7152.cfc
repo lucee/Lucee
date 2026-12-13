@@ -1,4 +1,4 @@
-component extends="org.lucee.cfml.test.LuceeTestCase" {
+component extends="org.lucee.cfml.test.LuceeTestCase" labels="thread" {
 
 	function run( testResults, testBox ) {
 		describe( "LDEV-7152 tight loops poll the interrupt state", function() {
@@ -84,10 +84,29 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
 				expect( cfthread[ tn ].done ?: false ).toBeTrue();
 			});
 
-			// the request timeout is enforced by the controller on (child) threads, it checks every ~5 seconds
-			loop array=[ "while", "dowhile", "for", "forcontinue", "cfloopindex", "cflooptimes" ] item="local.kind" {
-				it( title="a #kind# loop ends with the request timeout", body=timeoutBody( kind ) );
-			}
+			// the request timeout is enforced by the controller on (child) threads, it checks every ~5 seconds. So the loops run
+			// side by side in one thread each, and the specs wait once, terminate has already covered every kind.
+			it( title="loops end with the request timeout", body=function( currentSpec ) {
+				var names = {};
+				loop array=[ "while", "dowhile", "for", "forcontinue", "cfloopindex", "cflooptimes" ] item="local.kind" {
+					var tn = "ldev7152_" & kind & "_" & createUniqueId();
+					names[ kind ] = tn;
+					thread name=tn kind=kind {
+						setting requesttimeout="1";
+						thread.started = true;
+						spin( attributes.kind );
+					}
+				}
+				var start = getTickCount();
+				thread action="join" name=structValueArray( names ).toList() timeout=40000;
+				expect( getTickCount() - start ).toBeLT( 35000, "the request timeout did not stop the loops" );
+				var failed = [];
+				loop struct=names index="local.kind" item="local.tn" {
+					var t = cfthread[ tn ];
+					if ( !( t.started ?: false ) || t.status != "TERMINATED" || !findNoCase( "timeout", t.error.message ?: "" ) ) arrayAppend( failed, kind & ": " & serializeJSON( t ) );
+				}
+				expect( failed ).toBeEmpty( "not ended by the request timeout: #serializeJSON( failed )#" );
+			});
 
 			it( title="a finite loop is not affected", body=function( currentSpec ) {
 				var c = 0;
@@ -114,24 +133,6 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
 			var t = cfthread[ tn ];
 			expect( t.started ?: false ).toBeTrue( "the thread never started the loop: #serializeJSON( t )#" );
 			expect( t.status ).toBe( "TERMINATED" );
-		};
-	}
-
-	private function timeoutBody( required string kind ) {
-		return function( currentSpec ) {
-			var tn = "ldev4696_" & createUniqueId();
-			thread name=tn kind=kind {
-				setting requesttimeout="1";
-				thread.started = true;
-				spin( attributes.kind );
-			}
-			var start = getTickCount();
-			thread action="join" name=tn timeout=40000;
-			expect( getTickCount() - start ).toBeLT( 35000, "the request timeout did not stop the loop" );
-			var t = cfthread[ tn ];
-			expect( t.started ?: false ).toBeTrue( "the thread never started: #serializeJSON( t )#" );
-			expect( t.status ).toBe( "TERMINATED" );
-			expect( t.error.message ).toMatch( "timeout" );
 		};
 	}
 
