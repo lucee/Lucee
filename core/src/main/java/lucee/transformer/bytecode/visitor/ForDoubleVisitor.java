@@ -35,27 +35,32 @@ public final class ForDoubleVisitor implements Opcodes, LoopVisitor {
 	public Label beforeUpdate = new Label(), afterUpdate = new Label();
 	public int i;
 	private int loopCounter;
+	private final int interval;
+
+	public ForDoubleVisitor(int interval) {
+		this.interval = interval;
+	}
 
 	/** for callers writing the loop by hand, instead of through visitBeforeExpression */
 	public void writeInterruptInit(GeneratorAdapter adapter) {
-		loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
+		loopCounter = InterruptHandlerInjector.writeLoopInit(adapter, interval);
 	}
 
 	/** the poll, to be written at the continue target of a hand written loop */
 	public void writeInterruptTick(GeneratorAdapter adapter) {
-		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter, interval);
 	}
 
 	public int visitBeforeExpression(GeneratorAdapter adapter, int start, int step, boolean isLocal) {
 		// init
-		loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
+		loopCounter = InterruptHandlerInjector.writeLoopInit(adapter, interval);
 		adapter.visitLabel(beforeInit);
 		forInit(adapter, start, isLocal);
 		adapter.goTo(beforeExpr);
 
 		// update
 		adapter.visitLabel(beforeUpdate);
-		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter, interval);
 		forUpdate(adapter, step, isLocal);
 
 		// expression

@@ -30,13 +30,18 @@ public final class WhileVisitor implements LoopVisitor {
 	private Label begin;
 	private Label end;
 	private int loopCounter;
+	private final int interval;
+
+	public WhileVisitor(int interval) {
+		this.interval = interval;
+	}
 
 	public void visitBeforeExpression(BytecodeContext bc) {
 		begin = new Label();
 		end = new Label();
-		loopCounter = InterruptHandlerInjector.writeLoopInit(bc.getAdapter());
+		loopCounter = InterruptHandlerInjector.writeLoopInit(bc.getAdapter(), interval);
 		bc.getAdapter().visitLabel(begin);
-		InterruptHandlerInjector.writeLoopTick(bc.getAdapter(), loopCounter);
+		InterruptHandlerInjector.writeLoopTick(bc.getAdapter(), loopCounter, interval);
 	}
 
 	public void visitAfterExpressionBeforeBody(BytecodeContext bc) {

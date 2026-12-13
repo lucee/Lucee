@@ -37,9 +37,14 @@ public final class ForVisitor implements Opcodes, LoopVisitor {
 	private Label lend = new Label();
 	private Label lbegin = new Label();
 	private int loopCounter;
+	private final int interval;
+
+	public ForVisitor(int interval) {
+		this.interval = interval;
+	}
 
 	public int visitBegin(GeneratorAdapter adapter, int start, boolean isLocal) {
-		loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
+		loopCounter = InterruptHandlerInjector.writeLoopInit(adapter, interval);
 
 		adapter.visitLabel(l0);
 
@@ -56,7 +61,7 @@ public final class ForVisitor implements Opcodes, LoopVisitor {
 		GeneratorAdapter adapter = bc.getAdapter();
 
 		adapter.visitLabel(lbegin);
-		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter, interval);
 		forUpdate(adapter);
 
 		bc.visitLine(startline);
