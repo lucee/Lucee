@@ -32,6 +32,16 @@ import lucee.transformer.expression.Expression;
 
 public final class TagWhile extends TagBaseNoFinal implements FlowControlBreak, FlowControlContinue {
 
+	private int loopInterruptInterval; // 0 if not set
+
+	public void setLoopInterruptInterval(int interval) {
+		this.loopInterruptInterval = interval;
+	}
+
+	public int getLoopInterruptInterval() {
+		return loopInterruptInterval;
+	}
+
 	private WhileVisitor wv;
 	private String label;
 

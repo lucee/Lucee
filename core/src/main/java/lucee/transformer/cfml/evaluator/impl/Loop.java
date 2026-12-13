@@ -26,6 +26,7 @@ import lucee.transformer.bytecode.BytecodeFactory;
 import lucee.transformer.bytecode.PageImpl;
 import lucee.transformer.bytecode.statement.tag.TagLoop;
 import lucee.transformer.bytecode.util.ASMUtil;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.cfml.Data;
 import lucee.transformer.cfml.ExprTransformer;
 import lucee.transformer.cfml.TransfomerSettings;
@@ -67,6 +68,8 @@ public final class Loop extends EvaluatorSupport {
 	@Override
 	public void evaluate(Tag tag, TagLibTag tagLibTag, FunctionLib flibs) throws EvaluatorException {
 		TagLoop loop = (TagLoop) tag;
+
+		loop.setLoopInterruptInterval(InterruptHandlerInjector.readAndRemoveAttribute(tag));
 
 		// attribute maxrows and endrow not allowd at the same time
 		if (tag.containsAttribute("maxrows") && tag.containsAttribute("endrow"))

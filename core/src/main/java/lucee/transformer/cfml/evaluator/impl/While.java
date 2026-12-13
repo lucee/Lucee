@@ -21,6 +21,7 @@ package lucee.transformer.cfml.evaluator.impl;
 import lucee.commons.lang.StringUtil;
 import lucee.transformer.bytecode.statement.tag.TagWhile;
 import lucee.transformer.bytecode.util.ASMUtil;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.cfml.evaluator.EvaluatorException;
 import lucee.transformer.cfml.evaluator.EvaluatorSupport;
 import lucee.transformer.expression.literal.LitString;
@@ -32,6 +33,8 @@ public final class While extends EvaluatorSupport {
 	@Override
 	public void evaluate(Tag tag, TagLibTag tagLibTag, FunctionLib flibs) throws EvaluatorException {
 		TagWhile whil = (TagWhile) tag;
+
+		whil.setLoopInterruptInterval(InterruptHandlerInjector.readAndRemoveAttribute(tag));
 
 		// label
 		if (ASMUtil.isLiteralAttribute(tag, "label", ASMUtil.TYPE_STRING, false, true)) {

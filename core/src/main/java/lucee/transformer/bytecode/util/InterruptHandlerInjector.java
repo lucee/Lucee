@@ -30,7 +30,10 @@ import lucee.commons.lang.StringUtil;
 import lucee.runtime.util.InterruptCheck;
 import lucee.transformer.bytecode.BytecodeContext;
 import lucee.transformer.bytecode.PageImpl;
+import lucee.transformer.bytecode.statement.tag.TagLoop;
+import lucee.transformer.bytecode.statement.tag.TagWhile;
 import lucee.transformer.bytecode.statement.udf.Function;
+import lucee.transformer.cfml.evaluator.EvaluatorException;
 import lucee.transformer.expression.literal.Literal;
 import lucee.transformer.statement.Statement;
 import lucee.transformer.statement.tag.Tag;
@@ -109,6 +112,18 @@ public final class InterruptHandlerInjector {
 	}
 
 	/**
+	 * Reads the loopInterruptInterval attribute of a loop tag (cfloop, cfwhile), validates it and removes
+	 * it, so it does not reach the runtime. Returns 0 if it is not set.
+	 */
+	public static int readAndRemoveAttribute(Tag tag) throws EvaluatorException {
+		if (!tag.containsAttribute("loopinterruptinterval")) return 0;
+		int interval = parseScoped(ASMUtil.getAttributeLiteral(tag, "loopinterruptinterval", null));
+		if (interval == 0) throw new EvaluatorException("The attribute [loopInterruptInterval] must be a constant integer of 1 or more.");
+		tag.removeAttribute("loopinterruptinterval");
+		return interval;
+	}
+
+	/**
 	 * Combines the interval asked for by a template, block or function (0 if none) with the server
 	 * interval. They can only tighten it, never weaken it: a larger value is lowered to the server
 	 * interval, and a server with the polling disabled stays disabled.
@@ -120,14 +135,17 @@ public final class InterruptHandlerInjector {
 	}
 
 	/**
-	 * The interval to bake into a loop: the one of the innermost enclosing function (loopInterruptInterval
-	 * attribute) or processingdirective block that sets one, else the one of the template
-	 * (processingdirective without a body), else the server value. A closure or inner function that sets
-	 * none inherits the value of the function it is declared in.
+	 * The interval to bake into a loop: the one set on the loop itself (loopInterruptInterval attribute,
+	 * it does not apply to the loops inside of it), else the one of the innermost enclosing function
+	 * (loopInterruptInterval attribute) or processingdirective block that sets one, else the one of the
+	 * template (processingdirective without a body), else the server value. A closure or inner function
+	 * that sets none inherits the value of the function it is declared in.
 	 */
 	public static int getInterval(BytecodeContext bc, Statement loop) {
 		if (INTERVAL == OFF) return OFF;
 		int scoped = 0;
+		if (loop instanceof TagLoop) scoped = ((TagLoop) loop).getLoopInterruptInterval();
+		else if (loop instanceof TagWhile) scoped = ((TagWhile) loop).getLoopInterruptInterval();
 		for (Statement s = loop == null ? null : loop.getParent(); s != null && scoped == 0; s = s.getParent()) {
 			if (s instanceof Function) {
 				scoped = ((Function) s).getLoopInterruptInterval();
