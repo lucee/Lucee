@@ -42,6 +42,8 @@ public final class InterruptHandlerInjector {
 	public static final String PROPERTY = "lucee.loop.interrupt.interval";
 	public static final int DEFAULT_INTERVAL = 1024;
 	public static final int MIN_INTERVAL = 1;
+	/** the polling is disabled, no code is generated */
+	public static final int OFF = 0;
 	/** a larger interval would let a timed out request run a tight loop for too long */
 	public static final int MAX_INTERVAL = 65536;
 
@@ -54,19 +56,22 @@ public final class InterruptHandlerInjector {
 	}
 
 	/**
-	 * Parses the configured interval. Anything that is not an integer within [MIN_INTERVAL,
-	 * MAX_INTERVAL] falls back to the default (and is logged), it is never clamped.
+	 * Parses the configured interval. "0" or "off" disables the polling (returns OFF). Anything else
+	 * that is not an integer within [MIN_INTERVAL, MAX_INTERVAL] falls back to the default (and is
+	 * logged), it is never clamped, a typo must not silently disable or weaken the polling.
 	 */
 	public static int parseInterval(String raw) {
 		if (StringUtil.isEmpty(raw, true)) return DEFAULT_INTERVAL;
+		String trimmed = raw.trim();
+		if ("off".equalsIgnoreCase(trimmed)) return OFF;
 		try {
-			int val = Integer.parseInt(raw.trim());
-			if (val >= MIN_INTERVAL && val <= MAX_INTERVAL) return val;
+			int val = Integer.parseInt(trimmed);
+			if (val == OFF || (val >= MIN_INTERVAL && val <= MAX_INTERVAL)) return val;
 		}
 		catch (NumberFormatException e) {
 		}
 		LogUtil.log(Log.LEVEL_WARN, "compiler", "invalid value [" + printable(raw) + "] for [" + PROPERTY + "], it must be an integer between " + MIN_INTERVAL + " and " + MAX_INTERVAL
-				+ ", using [" + DEFAULT_INTERVAL + "]");
+				+ ", or 0/off, using [" + DEFAULT_INTERVAL + "]");
 		return DEFAULT_INTERVAL;
 	}
 
@@ -76,7 +81,7 @@ public final class InterruptHandlerInjector {
 		return str.replaceAll("\\p{Cntrl}", "?");
 	}
 
-	/** the number of loop iterations between two polls of the interrupt state */
+	/** the number of loop iterations between two polls of the interrupt state, OFF if the polling is disabled */
 	public static int getInterval() {
 		return INTERVAL;
 	}
@@ -87,11 +92,12 @@ public final class InterruptHandlerInjector {
 	 * server is unchanged.
 	 */
 	public static String getMarker() {
-		return INTERVAL == DEFAULT_INTERVAL ? null : "loopInterval=" + INTERVAL;
+		return INTERVAL == DEFAULT_INTERVAL ? null : "loopInterval=" + (INTERVAL == OFF ? "off" : String.valueOf(INTERVAL));
 	}
 
-	/** allocates the iteration counter, loaded with the number of iterations until the next poll */
+	/** allocates the iteration counter, loaded with the number of iterations until the next poll. No counter (-1) when the polling is disabled. */
 	public static int writeLoopInit(GeneratorAdapter adapter) {
+		if (INTERVAL == OFF) return -1;
 		final int counter = adapter.newLocal(Type.INT_TYPE);
 		adapter.push(INTERVAL);
 		adapter.storeLocal(counter, Type.INT_TYPE);
@@ -104,6 +110,7 @@ public final class InterruptHandlerInjector {
 	 * zero, the reload of the counter only happens on the slow path.
 	 */
 	public static void writeLoopTick(GeneratorAdapter adapter, int counter) {
+		if (INTERVAL == OFF) return;
 		Label skip = new Label();
 		adapter.iinc(counter, -1);
 		adapter.loadLocal(counter, Type.INT_TYPE);

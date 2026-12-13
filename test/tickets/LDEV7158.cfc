@@ -19,17 +19,23 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="thread" {
 				expect( injector.parseInterval( "65536" ) ).toBe( 65536 );
 			});
 
-			it( title="anything else falls back to the default, it is never clamped", body=function( currentSpec ) {
-				loop array=[ "0", "-1", "65537", "2147483648", "abc", "1.5", "1e3", "64 iterations" ] item="local.raw" {
+			it( title="0 or off disables the polling", body=function( currentSpec ) {
+				expect( injector.parseInterval( "0" ) ).toBe( 0 );
+				expect( injector.parseInterval( "off" ) ).toBe( 0 );
+				expect( injector.parseInterval( " OFF " ) ).toBe( 0 );
+			});
+
+			it( title="anything else falls back to the default, it is never clamped, so a typo can not disable the polling", body=function( currentSpec ) {
+				loop array=[ "-1", "false", "no", "of", "00x", "65537", "2147483648", "abc", "1.5", "1e3", "64 iterations" ] item="local.raw" {
 					expect( injector.parseInterval( raw ) ).toBe( 1024, "[#raw#]" );
 				}
 			});
 
 			it( title="the effective interval is in range and, when it is the default, does not change the cfclasses marker", body=function( currentSpec ) {
 				var interval = injector.getInterval();
-				expect( interval ).toBeBetween( 1, 65536 );
+				expect( interval ).toBeBetween( 0, 65536 );
 				if ( interval == 1024 ) expect( isNull( injector.getMarker() ) ).toBeTrue();
-				else expect( injector.getMarker() ).toBe( "loopInterval=#interval#" );
+				else expect( injector.getMarker() ).toBe( "loopInterval=" & ( interval == 0 ? "off" : interval ) );
 			});
 
 			it( title="loops are still counted by the interval, a finite loop beyond it is unaffected", body=function( currentSpec ) {
