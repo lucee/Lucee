@@ -45,6 +45,45 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
 				expect( cfthread[ tn ].cleanup ).toBe( 50000 );
 			});
 
+			// terminate is catchable on purpose (unlike the request timeout, which is an Abort): the poll raises once per stop request, so
+			// the loops of a catch or finally block can run to completion. When an outer catch swallows that single raise, nothing
+			// raises again and the thread keeps running until its own code ends it.
+			it( title="a terminate swallowed by an outer catch(any) is not raised again", body=function( currentSpec ) {
+				var key = "ldev7152_nested_" & createUniqueId();
+				server[ key ] = { release: false, count: 0 };
+				var tn = "ldev7152_" & createUniqueId();
+				thread name=tn key=key {
+					thread.started = true;
+					var shared = server[ attributes.key ];
+					while ( !shared.release ) {
+						try {
+							while ( !shared.release ) { shared.count++; }
+						}
+						catch ( any e ) {
+							thread.swallowed = true;
+						}
+					}
+					thread.done = true;
+				}
+				try {
+					sleep( 300 );
+					thread action="terminate" name=tn;
+					sleep( 500 );
+					var before = server[ key ].count;
+					sleep( 300 );
+					expect( cfthread[ tn ].started ?: false ).toBeTrue( "the thread never started: #serializeJSON( cfthread[ tn ] )#" );
+					expect( cfthread[ tn ].swallowed ?: false ).toBeTrue( "the terminate was not raised in the loop" );
+					expect( server[ key ].count ).toBeGT( before, "the loops were interrupted again after the raise was swallowed" );
+				}
+				finally {
+					// let the thread end by itself
+					server[ key ].release = true;
+					thread action="join" name=tn timeout=10000;
+					structDelete( server, key );
+				}
+				expect( cfthread[ tn ].done ?: false ).toBeTrue();
+			});
+
 			// the request timeout is enforced by the controller on (child) threads, it checks every ~5 seconds
 			loop array=[ "while", "dowhile", "for", "forcontinue", "cfloopindex", "cflooptimes" ] item="local.kind" {
 				it( title="a #kind# loop ends with the request timeout", body=timeoutBody( kind ) );
