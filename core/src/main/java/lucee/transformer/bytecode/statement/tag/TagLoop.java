@@ -662,12 +662,14 @@ public final class TagLoop extends TagGroup implements FlowControlBreak, FlowCon
 		// int i=forConditionVisitor.visitBeforeExpression(adapter,from,step,true);
 
 		// init
+		forDoubleVisitor.writeInterruptInit(adapter);
 		adapter.visitLabel(forDoubleVisitor.beforeInit);
 		forDoubleVisitor.forInit(adapter, from, true);
 		adapter.goTo(forDoubleVisitor.beforeExpr);
 
 		// update
 		adapter.visitLabel(forDoubleVisitor.beforeUpdate);
+		forDoubleVisitor.writeInterruptTick(adapter);
 		adapter.loadLocal(index);
 		// forConditionVisitor.forUpdate(adapter, step, true);
 		adapter.visitVarInsn(Opcodes.DLOAD, forDoubleVisitor.i);

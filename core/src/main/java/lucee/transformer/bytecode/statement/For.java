@@ -31,6 +31,7 @@ import lucee.transformer.Position;
 import lucee.transformer.TransformerException;
 import lucee.transformer.bytecode.BytecodeContext;
 import lucee.transformer.bytecode.util.ASMUtil;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.expression.Expression;
 import lucee.transformer.statement.HasBody;
 
@@ -78,6 +79,7 @@ public final class For extends StatementBaseNoFinal implements FlowControlBreak,
 		Label beforeInit = new Label();
 		Label afterInit = new Label();
 		Label afterUpdate = new Label();
+		final int loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
 
 		bc.visitLine(getStart());
 		adapter.visitLabel(beforeInit);
@@ -91,6 +93,7 @@ public final class For extends StatementBaseNoFinal implements FlowControlBreak,
 		body.writeOut(bc);
 
 		adapter.visitLabel(beforeUpdate);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
 		// ExpressionUtil.visitLine(bc, getStartLine());
 		if (update != null) {
 			update.writeOut(bc, Expression.MODE_VALUE);
