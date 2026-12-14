@@ -121,7 +121,6 @@ import lucee.runtime.listener.ApplicationListener;
 import lucee.runtime.listener.JavaSettings;
 import lucee.runtime.listener.JavaSettingsImpl;
 import lucee.runtime.listener.MixedAppListener;
-import lucee.runtime.listener.ModernAppListener;
 import lucee.runtime.net.mail.Server;
 import lucee.runtime.net.proxy.ProxyData;
 import lucee.runtime.net.proxy.ProxyDataImpl;
@@ -3143,12 +3142,10 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 					listener.setMode(listenerMode);
 
 					// singleton
-					if (listener instanceof ModernAppListener) {
-						String strSi = SystemUtil.getSystemPropOrEnvVar("lucee.listener.singleton", null);
-						if (StringUtil.isEmpty(strSi)) strSi = SystemUtil.getSystemPropOrEnvVar("lucee.application.singleton", null);
-						if (StringUtil.isEmpty(strSi)) strSi = ConfigFactoryImpl.getAttr(this, root, new String[] { "listenerSingleton", "applicationSingleton" });
-						listener.setSingelton(Caster.toBooleanValue(strSi, false));
-					}
+					String strSi = SystemUtil.getSystemPropOrEnvVar("lucee.listener.singleton", null);
+					if (StringUtil.isEmpty(strSi)) strSi = SystemUtil.getSystemPropOrEnvVar("lucee.application.singleton", null);
+					if (StringUtil.isEmpty(strSi)) strSi = ConfigFactoryImpl.getAttr(this, root, new String[] { "listenerSingleton", "applicationSingleton" });
+					listener.setSingelton(Caster.toBooleanValue(strSi, false));
 					applicationListener = listener;
 
 				}

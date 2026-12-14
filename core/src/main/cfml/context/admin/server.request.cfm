@@ -562,7 +562,7 @@ Error Output --->
 	<cfscript>
 		stText.application.singleton="Singleton";
 		stText.application.singletonDesc="When enabled, Lucee loads the Application.cfc component only once when the application context starts or when the component file changes. 
-		This reduces overhead for applications that follow best practices of containing logic within lifecycle methods. When disabled (default), Application.cfc is loaded for every request.";
+		This reduces overhead for applications that follow best practices of containing logic within lifecycle methods. When disabled (default), Application.cfc is loaded for every request. Only used by the listener types Modern and Mixed.";
 	</cfscript>
 	<cfformClassic onerror="customError" action="#request.self#?action=#url.action#" method="post">
 		<table class="maintbl">
