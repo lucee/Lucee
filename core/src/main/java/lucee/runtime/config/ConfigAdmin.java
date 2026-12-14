@@ -6910,10 +6910,11 @@ public final class ConfigAdmin {
 
 	}
 
-	public void updateQueue(Integer max, Integer timeout, Boolean enable) throws SecurityException {
+	public void updateQueue(Integer max, Integer timeout, Boolean enable) throws PageException {
 		checkWriteAccess();
 		boolean hasAccess = ConfigUtil.hasAccess(config, SecurityManager.TYPE_SETTING);
 		if (!hasAccess) throw new SecurityException("Accces Denied to update queue settings");
+		if (max != null && max.intValue() < 1) throw new ApplicationException("Request queue max [" + max + "] is invalid, it must be a number greater than 0");
 
 		// max
 		if (max == null) rem(root, "requestQueueMax");
