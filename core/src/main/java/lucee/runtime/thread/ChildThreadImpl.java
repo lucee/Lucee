@@ -79,7 +79,8 @@ public final class ChildThreadImpl extends ChildThread implements Serializable {
 	// accesible from scope
 	Struct content = new StructImpl();
 	Struct catchBlock;
-	boolean terminated;
+	// read from the polling in loops (InterruptCheck), so it must be visible across threads
+	volatile boolean terminated;
 	boolean completed;
 	private volatile boolean interrupted;
 	ByteArrayOutputStream output;
@@ -385,6 +386,17 @@ public final class ChildThreadImpl extends ChildThread implements Serializable {
 	@Override
 	public void terminated() {
 		terminated = true;
+		// the body of a virtual cfthread runs on a carrier thread, so loops find out through the PageContext
+		PageContextImpl p = pc;
+		if (p != null) p.setStopRequested();
+	}
+
+	/**
+	 * @return true if the thread was terminated (thread action="terminate"), as opposed to just
+	 *         interrupted
+	 */
+	public boolean isTerminated() {
+		return terminated;
 	}
 
 	@Override
