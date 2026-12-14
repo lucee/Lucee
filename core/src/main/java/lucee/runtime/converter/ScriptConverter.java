@@ -74,6 +74,8 @@ public final class ScriptConverter extends ConverterSupport {
 
 	private int deep = 1;
 	private boolean ignoreRemotingFetch = true;
+	// path to the value currently serialized (e.g. "variables.logger.out"), used in error messages
+	private final java.util.ArrayList<String> path = new java.util.ArrayList<>();
 
 	/**
 	 * constructor of the class
@@ -166,10 +168,11 @@ public final class ScriptConverter extends ConverterSupport {
 		sb.append("[");
 		boolean doIt = false;
 		ListIterator it = list.listIterator();
+		int index = 0;
 		while (it.hasNext()) {
 			if (doIt) sb.append(',');
 			doIt = true;
-			_serialize(it.next(), sb, done);
+			_serializeAt("[" + (++index) + "]", it.next(), sb, done);
 		}
 
 		sb.append(']');
@@ -202,7 +205,7 @@ public final class ScriptConverter extends ConverterSupport {
 			sb.append(escape(key));
 			sb.append(QUOTE_CHR);
 			sb.append(':');
-			_serialize(e.getValue(), sb, done);
+			_serializeAt("." + key, e.getValue(), sb, done);
 		}
 		deep--;
 
@@ -228,7 +231,7 @@ public final class ScriptConverter extends ConverterSupport {
 			sb.append(escape(key.getString()));
 			sb.append(QUOTE_CHR);
 			sb.append(':');
-			_serialize(struct.get(key, null), sb, Collections.newSetFromMap(new IdentityHashMap<>()));
+			_serializeAt("." + key.getString(), struct.get(key, null), sb, Collections.newSetFromMap(new IdentityHashMap<>()));
 		}
 		deep--;
 
@@ -262,7 +265,7 @@ public final class ScriptConverter extends ConverterSupport {
 			sb.append(escape(key.toString()));
 			sb.append(QUOTE_CHR);
 			sb.append(':');
-			_serialize(map.get(key), sb, done);
+			_serializeAt("." + key, map.get(key), sb, done);
 		}
 		deep--;
 
@@ -307,7 +310,7 @@ public final class ScriptConverter extends ConverterSupport {
 				sb.append(escape(e.getKey().getString()));
 				sb.append(QUOTE_CHR);
 				sb.append(':');
-				_serialize(member, sb, done);
+				_serializeAt(".this." + e.getKey().getString(), member, sb, done);
 			}
 			sb.append("}");
 			deep--;
@@ -349,7 +352,7 @@ public final class ScriptConverter extends ConverterSupport {
 				sb.append(escape(k.getString()));
 				sb.append(QUOTE_CHR);
 				sb.append(':');
-				_serialize(member, sb, done);
+				_serializeAt(".variables." + k.getString(), member, sb, done);
 			}
 			sb.append("}");
 			deep--;
@@ -393,7 +396,7 @@ public final class ScriptConverter extends ConverterSupport {
 				if (doIt) sb.append(',');
 				doIt = true;
 				try {
-					_serialize(query.getAt(k, y), sb, done);
+					_serializeAt("." + k.getString() + "[" + y + "]", query.getAt(k, y), sb, done);
 				}
 				catch (PageException e) {
 					_serialize(e.getMessage(), sb, done);
@@ -565,7 +568,26 @@ public final class ScriptConverter extends ConverterSupport {
 		finally {
 			done.remove(raw);
 		}
-		throw new ConverterException("can't serialize Object of type [ " + Caster.toClassName(object) + " ]");
+		throw new ConverterException("can't serialize Object of type [ " + Caster.toClassName(object) + " ]" + pathInfo());
+	}
+
+	private void _serializeAt(String segment, Object value, StringBuilder sb, Set<Object> done) throws ConverterException {
+		path.add(segment);
+		try {
+			_serialize(value, sb, done);
+		}
+		finally {
+			path.remove(path.size() - 1);
+		}
+	}
+
+	private String pathInfo() {
+		if (path.isEmpty()) return "";
+		StringBuilder sb = new StringBuilder();
+		for (String segment: path) {
+			sb.append(segment);
+		}
+		return " at [" + (sb.charAt(0) == '.' ? sb.substring(1) : sb.toString()) + "]";
 	}
 
 	private void _serializeXML(Node node, StringBuilder sb) {
