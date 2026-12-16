@@ -1,0 +1,1 @@
+<cfoutput>#getApplicationSettings().name#</cfoutput>
