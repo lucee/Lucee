@@ -331,7 +331,7 @@ public final class OpenAISession extends AISessionSupport {
 	private HttpPost createHttpPost(URI uri, String str) {
 		HttpPost post = new HttpPost(uri);
 		post.setHeader("Content-Type", AIUtil.createJsonContentType(openaiEngine.charset));
-		post.setHeader("Authorization", "Bearer " + openaiEngine.secretKey);
+		openaiEngine.setAuthorization(post);
 		// custom headers
 		if (this.openaiEngine.headers != null) {
 			for (Entry<String, String> e: openaiEngine.headers.entrySet()) {
