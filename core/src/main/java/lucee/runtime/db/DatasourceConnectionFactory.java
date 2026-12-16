@@ -53,7 +53,7 @@ public final class DatasourceConnectionFactory extends BasePooledObjectFactory<D
 	}
 
 	@Override
-	public DatasourceConnection create() throws IOException {
+	public DatasourceConnection create() throws IOException, PageException {
 		if (LogUtil.doesDebug(log)) log.log(Log.LEVEL_DEBUG, "connection", "create datasource connection: " + datasource.getName());
 
 		Connection conn = null;
@@ -66,7 +66,23 @@ public final class DatasourceConnectionFactory extends BasePooledObjectFactory<D
 		catch (Exception e) {
 			throw ExceptionUtil.toIOException(e);
 		}
+		// LDEV-1422 per JDBC spec a driver returns null for a connection string it does not accept
+		if (conn == null) throw invalidConnectionString();
 		return new DatasourceConnectionImpl(pool, conn, (DataSourcePro) datasource, username, password);
+	}
+
+	private DatabaseException invalidConnectionString() {
+		String driver = null;
+		try {
+			driver = datasource.getClassDefinition().getClassName();
+		}
+		catch (Exception e) {
+		}
+		return new DatabaseException(
+				"Could not create connection to datasource [" + datasource.getName() + "] with connection string [" + datasource.getConnectionStringTranslated()
+						+ "], verify your connection settings.",
+				"The JDBC driver" + (StringUtil.isEmpty(driver) ? "" : " [" + driver + "]") + " returned no connection, the connection string is not supported by this driver.",
+				null, null);
 	}
 
 	/**
