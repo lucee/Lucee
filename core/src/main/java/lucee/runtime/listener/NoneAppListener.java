@@ -36,6 +36,7 @@ public final class NoneAppListener extends AppListenerSupport {
 
 	@Override
 	public void onRequest(PageContext pc, PageSource requestedPage, RequestListener rl) throws PageException {
+		((lucee.runtime.PageContextImpl) pc).checkParameterLimit();
 		if (rl != null) {
 			requestedPage = rl.execute(pc, requestedPage);
 			if (requestedPage == null) return;

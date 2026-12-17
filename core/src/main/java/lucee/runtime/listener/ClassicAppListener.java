@@ -52,6 +52,7 @@ public final class ClassicAppListener extends AppListenerSupport {
 	static void _onRequest(PageContext pc, PageSource requestedPage, Page application, RequestListener rl) throws PageException {
 		PageContextImpl pci = (PageContextImpl) pc;
 		pci.setAppListenerType(ApplicationListener.TYPE_CLASSIC);
+		pci.checkParameterLimit();
 
 		// on requestStart
 		if (application != null) pci._doInclude(new PageSource[] { application.getPageSource() }, false, null);

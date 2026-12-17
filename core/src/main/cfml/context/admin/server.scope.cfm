@@ -20,6 +20,7 @@ Defaults --->
 <cfparam name="url.action2" default="list">
 <cfparam name="form.mainAction" default="none">
 <cfparam name="form.subAction" default="none">
+<cfparam name="form.formMaxParameters" default="#scope.formMaxParameters#">
 
 <cfif hasAccess>
 	<cftry>
@@ -37,6 +38,7 @@ Defaults --->
 					cascadeToResultset="#isDefined("form.cascadeToResultset") and form.cascadeToResultset#"
 					mergeUrlForm="#isDefined("form.mergeUrlForm") and form.mergeUrlForm#"
 					formUrlAsStruct="#isDefined("form.formUrlAsStruct") and form.formUrlAsStruct#"
+					formMaxParameters="#form.formMaxParameters#"
 					
 					clientTimeout="#CreateTimeSpan(form.clientTimeout_days,form.clientTimeout_hours,form.clientTimeout_minutes,form.clientTimeout_seconds)#"
 					sessionTimeout="#CreateTimeSpan(form.sessionTimeout_days,form.sessionTimeout_hours,form.sessionTimeout_minutes,form.sessionTimeout_seconds)#"
@@ -64,6 +66,7 @@ Defaults --->
 					cascadeToResultset=""
 					mergeUrlForm=""
 					formUrlAsStruct=""
+					formMaxParameters=""
 					sessionTimeout=""
 					applicationTimeout=""
 					sessionManagement=""
@@ -163,6 +166,22 @@ Error Output --->
 							sp=true>
 								<input type="checkbox" class="checkbox" name="formUrlAsStruct" value="yes" 
 								<cfif scope.formUrlAsStruct>checked</cfif>>
+							</cfmodule>
+						</td>
+					</tr>
+
+					<tr>
+						<th scope="row">#stText.Scopes.formMaxParameters#</th>
+						<td>
+							<cfmodule template="systemSetting.cfm"
+							name="formMaxParameters"
+							value="#scope.formMaxParameters#"
+							access="#hasAccess#"
+							description="#stText.Scopes.formMaxParametersDescription#"
+							sp=true>
+								<cfinputClassic type="text" name="formMaxParameters" value="#scope.formMaxParameters#"
+									class="number" required="yes" validate="integer"
+									message="#stText.Scopes.formMaxParametersError#">
 							</cfmodule>
 						</td>
 					</tr>

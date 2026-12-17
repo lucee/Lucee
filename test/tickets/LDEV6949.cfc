@@ -33,6 +33,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="admin" {
 					if ( original.allowImplicidQueryCall ) forms.cascadeToResultset = "true";
 					if ( newMerge ) forms.mergeUrlForm = "true";
 					if ( original.formUrlAsStruct ) forms.formUrlAsStruct = "true";
+					forms.formMaxParameters = original.formMaxParameters;
 					if ( original.sessionManagement ) forms.sessionManagement = "true";
 					if ( original.clientManagement ) forms.clientManagement = "true";
 					if ( original.clientCookies ) forms.clientCookies = "true";
@@ -52,6 +53,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="admin" {
 						cascadeToResultset=original.allowImplicidQueryCall
 						mergeUrlForm=original.mergeFormAndUrl
 						formUrlAsStruct=original.formUrlAsStruct
+						formMaxParameters=original.formMaxParameters
 						clientTimeout=original.clientTimeout
 						sessionTimeout=original.sessionTimeout
 						applicationTimeout=original.applicationTimeout

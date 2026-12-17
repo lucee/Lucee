@@ -607,7 +607,7 @@
 				"local": "You can define more than one mail server connection. When sending an email, Lucee tries to send the mail with the first defined mail server. If the send operation fails, Lucee will continue using the next mail server in the list."
 			},
 			"maxThreads": "Maximum concurrent threads",
-			"maxThreadsDesc": "This setting can be changed on page \"Services/Taks\". Maximum number of threads that are executed at the same time to send the mails, fewer threads will take longer to send all the mail, more threads will add more load to the system.",
+			"maxThreadsDesc": "This setting can be changed on page \"Services/Tasks\". Maximum number of threads that are executed at the same time to send the mails, fewer threads will take longer to send all the mail, more threads will add more load to the system.",
 			"missingencoding": "Bitte geben Sie einen Wert für das Standard Encoding ein",
 			"password": "Passwort",
 			"passwordDesc": "Passwort des Mail Servers",

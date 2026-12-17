@@ -1,5 +1,16 @@
 component extends="org.lucee.cfml.test.LuceeTestCase" labels="orm" {
 
+	function beforeAll() {
+		variables.admin = new org.lucee.cfml.Administrator( "server", request.ServerAdminPassword );
+		variables.originalORM = duplicate( readORM() );
+		variables.originalEngine = variables.admin.getORMEngine();
+		variables.originalSettings = duplicate( variables.admin.getORMSetting() );
+	}
+
+	function afterAll() {
+		restoreORM();
+	}
+
 	function run( testResults, testBox ) {
 		describe( title="LDEV-7060 resetORMSetting keeps the ORM engine configuration", body=function() {
 
@@ -35,10 +46,34 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="orm" {
 				}
 				finally {
 					if ( addedEngine ) admin action="removeORMEngine" type="server" password="#pw#";
+					// Lucee 6.2 and 7.0 remove the whole orm section on reset, engine definition included;
+					// put the engine and settings back so the ORM tests that run after this one still have an engine
+					restoreORM();
 				}
 			} );
 
 		} );
+	}
+
+	private void function restoreORM() {
+		if ( !structKeyExists( variables, "originalORM" ) ) return;
+		if ( serializeJSON( readORM() ) == serializeJSON( variables.originalORM ) ) return;
+
+		// engine definition (class, bundle name and version)
+		var engine = variables.originalEngine;
+		if ( !isEmpty( engine.class ?: "" ) && engine.class != "lucee.runtime.orm.DummyORMEngine" ) {
+			variables.admin.updateORMEngine( class: engine.class, bundleName: engine.bundleName ?: "", bundleVersion: engine.bundleVersion ?: "" );
+		}
+
+		// settings
+		var settings = {};
+		loop list="autogenmap,eventHandling,flushAtRequestEnd,logSQL,saveMapping,useDBForMapping,secondaryCacheEnabled,catalog,schema,dbCreate,cfcLocation,sqlScript,cacheConfig,cacheProvider,ormConfig" item="local.key" {
+			if ( structKeyExists( variables.originalSettings, key ) && !isNull( variables.originalSettings[ key ] ) ) {
+				settings[ key ] = isArray( variables.originalSettings[ key ] ) ? arrayToList( variables.originalSettings[ key ] ) : variables.originalSettings[ key ];
+			}
+		}
+		if ( isEmpty( settings.dbCreate ?: "" ) ) settings.dbCreate = "none";
+		variables.admin.updateORMSetting( argumentCollection: settings );
 	}
 
 	private struct function readORM() {

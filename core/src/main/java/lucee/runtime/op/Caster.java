@@ -594,6 +594,11 @@ public final class Caster {
 			}
 			else if (curr > '9') {
 				if (curr == 'e' || curr == 'E') {
+					// LDEV-7104: parseDouble throws when no digit has been read yet ("each", "every", "e10")
+					if (digits == 0) {
+						if (!alsoFromDate) throw new CasterException("cannot cast [" + str + "] string to a number value");
+						return toDoubleValueViaDate(str);
+					}
 					try {
 						return Double.parseDouble(str);
 					}
@@ -739,6 +744,11 @@ public final class Caster {
 			}
 			else if (curr > '9') {
 				if (curr == 'e' || curr == 'E') {
+					// LDEV-7104: parseDouble throws when no digit has been read yet ("each", "every", "e10")
+					if (digits == 0) {
+						if (!alsoFromDate) return defaultValue;
+						return toDoubleValueViaDate(str, defaultValue);
+					}
 					try {
 						return Double.parseDouble(str);
 					}

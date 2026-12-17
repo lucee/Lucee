@@ -33,6 +33,8 @@ import lucee.runtime.dump.DumpData;
 import lucee.runtime.dump.DumpProperties;
 import lucee.runtime.exp.ApplicationException;
 import lucee.runtime.exp.ExpressionException;
+import lucee.runtime.exp.PageRuntimeException;
+import lucee.runtime.listener.ApplicationContext;
 import lucee.runtime.op.Caster;
 import lucee.runtime.security.ScriptProtect;
 import lucee.runtime.type.Array;
@@ -56,6 +58,9 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 	private String dspName;
 	private static int _id = 0;
 	private int id = 0;
+	/** number of form/URL parameters of the last fill, recorded for the deferred limit check */
+	private int parameterCount;
+	private boolean parameterLimitChecked;
 	private static final byte[] EMPTY = "".getBytes();
 	private static final boolean BRACKET_NOTATION_ENABLED = Caster.toBooleanValue(SystemUtil.getSystemPropOrEnvVar("lucee.formUrlAsStruct.bracket.notation", null), true);
 
@@ -176,6 +181,11 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 	 */
 	protected void fillDecoded(URLItem[] raw, String encoding, boolean scriptProteced, boolean sameAsArray, boolean formUrlAsStruct) throws UnsupportedEncodingException {
 		clear();
+		// only record the count here, the limit is enforced by checkParameterLimit once the application context is known
+		if (raw.length != parameterCount) {
+			parameterCount = raw.length;
+			parameterLimitChecked = false;
+		}
 		try {
 			String name, value;
 			// Object curr;
@@ -433,6 +443,27 @@ public abstract class ScopeSupport extends StructImpl implements Scope {
 	public void release(PageContext pc) {
 		clear();
 		isInit = false;
+		parameterCount = 0;
+		parameterLimitChecked = false;
+	}
+
+	/**
+	 * Fail the request when the number of form/URL parameters recorded by the last fill is above the limit
+	 * of the given application context (this.formMaxParameters, else the server / .CFConfig.json /
+	 * lucee.form.maxParameters setting; 0 or less means no limit). The scope is filled before Application.cfc
+	 * is applied, so the app's own limit is not known then; this is called once it is. A given count is only
+	 * checked once.
+	 */
+	public void checkParameterLimit(ApplicationContext ac) {
+		if (parameterLimitChecked || ac == null) return;
+		parameterLimitChecked = true;
+		int count = parameterCount;
+		if (count == 0) return;
+		int max = ac.getFormMaxParameters();
+		if (max > 0 && count > max) {
+			throw new PageRuntimeException(new ApplicationException("The request exceeds the maximum number of form or URL parameters (" + max
+					+ "). Increase lucee.form.maxParameters, LUCEE_FORM_MAXPARAMETERS, this.formMaxParameters, or the formMaxParameters setting in .CFConfig.json if this request is intended. Set the value to 0 for no limit."));
+		}
 	}
 
 	/**

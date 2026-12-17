@@ -616,7 +616,7 @@
         "local": "You can define more than one mail server connection. When sending an email, Lucee tries to send the mail with the first defined mail server. If the send operation fails, Lucee will continue using the next mail server in the list."
       },
       "maxThreads": "Maximum concurrent threads",
-      "maxThreadsDesc": "This setting can be changed on page \"Services/Taks\". Maximum number of threads that are executed at the same time to send the mails, fewer threads will take longer to send all the mail, more threads will add more load to the system.",
+      "maxThreadsDesc": "This setting can be changed on page \"Services/Tasks\". Maximum number of threads that are executed at the same time to send the mails, fewer threads will take longer to send all the mail, more threads will add more load to the system.",
       "missingencoding": "Please enter a value for the default encoding",
       "password": "Password",
       "passwordDesc": "Password of the mail server.",
@@ -1153,6 +1153,9 @@
       "mergeurlformdescription": "This setting defines if the scopes URL and Form will be merged together (CFML Default is false). If a key already exists in Form and URL Scopes, the value from the Form Scope is used.",
       "formUrlAsStruct": "Structs for URL and Form",
       "formUrlAsStructDescription": "By default, URL and Form variables with dot notation are parsed into structures",
+      "formMaxParameters": "Maximum form/URL parameters",
+      "formMaxParametersDescription": "Maximum number of form or URL parameters in one request (each repeated name counts). The default is 10000. Set to 0 for no limit. This limit applies to Lucee's own form and URL parsing; Tomcat's maxParameterCount does not.",
+      "formMaxParametersError": "Please enter a valid integer for the maximum number of form or URL parameters",
       "server": "You can define the scope settings that will be used as default for all web contexts here.",
       "sessionmanagement": "Session management",
       "sessionmanagementdescription": "By default session management can be enabled. This behaviour can be overridden by the tag cfapplication.",

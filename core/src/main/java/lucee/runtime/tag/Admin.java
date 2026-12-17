@@ -719,11 +719,12 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 			ConfigServerImpl.metaLocalMode.write(configServer, attributes);
 			ConfigServerImpl.metaCgiScopeReadonly.write(configServer, attributes);
 			ConfigServerImpl.metaFormUrlAsStruct.write(configServer, attributes);
+			ConfigServerImpl.metaFormMaxParameters.write(configServer, attributes);
 
 			store();
 			ConfigUtil.getConfigServerImpl(config).resetLocalMode().resetCGIScopeReadonly().resetSessionType().resetScopeCascadingType().resetAllowImplicidQueryCall()
 					.resetMergeFormAndURL().resetClientStorage().resetSessionStorage().resetClientTimeout().resetSessionTimeout().resetApplicationTimeout().resetClientType()
-					.resetSessionManagement().resetClientManagement().resetClientCookies().resetDomainCookies().resetFormUrlAsStruct();// MUST
+					.resetSessionManagement().resetClientManagement().resetClientCookies().resetDomainCookies().resetFormUrlAsStruct().resetFormMaxParameters();// MUST
 
 		}
 		else if (check("updateDevelopMode", ACCESS_FREE) && check2(ACCESS_WRITE)) {
@@ -4580,6 +4581,7 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		else if (config.getScopeCascadingType() == Config.SCOPE_STANDARD) sct.set("scopeCascadingType", "standard");
 
 		sct.set("formUrlAsStruct", config.getFormUrlAsStruct());
+		sct.set("formMaxParameters", config.getFormMaxParameters());
 
 	}
 
