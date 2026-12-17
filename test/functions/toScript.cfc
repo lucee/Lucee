@@ -35,6 +35,20 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
                 var res = ToScript(number, "number");
                 expect(res).toBe('number=10;');
             });
+
+            it( title = "LDEV-7173 - checking toScript function emits unquoted boolean literals", body = function( currentSpec ) {
+                var resTrue = ToScript(true, "flag");
+                expect(resTrue).toBe('flag=true;');
+
+                var resFalse = ToScript(false, "flag");
+                expect(resFalse).toBe('flag=false;');
+            });
+
+            it( title = "LDEV-7173 - checking toScript function for struct with boolean member", body = function( currentSpec ) {
+                var data = { enabled = false };
+                var res = ToScript(data, "cfg");
+                expect(res).toBe('cfg=new Object();cfg["enabled"]=false;');
+            });
         });
     }
 }
