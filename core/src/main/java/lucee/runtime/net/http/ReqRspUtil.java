@@ -513,43 +513,51 @@ public final class ReqRspUtil {
 		boolean isBinary = !(strContentType == null || HTTPUtil.isTextMimeType(contentType) == Boolean.TRUE
 				|| strContentType.toLowerCase().startsWith("application/x-www-form-urlencoded"));
 
-		if (req.getContentLength() > -1) {
-			RequestBodyCache cache = req instanceof HTTPServletRequestWrap ? ((HTTPServletRequestWrap) req).getBodyCache() : null;
-			ServletInputStream is = null;
+		// LDEV-7150: a content length of -1 means the length is unknown (chunked transfer encoding, HTTP/2 without
+		// the header, a body decompressed in front of Lucee, ...), not that there is no body, so we always read the
+		// stream. A request without a body simply returns EOF right away, so this does not block.
+		long contentLength = req.getContentLengthLong();
+		// a GET/HEAD request with unknown length and no transfer encoding has no body, no need to touch the stream.
+		// Known blind spot: an HTTP/2 GET that carries a body without a Content-Length header is ignored here (rare, accepted)
+		if (contentLength < 0 && req.getHeader("Transfer-Encoding") == null) {
+			String method = req.getMethod();
+			if ("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method)) return defaultValue;
+		}
+		RequestBodyCache cache = req instanceof HTTPServletRequestWrap ? ((HTTPServletRequestWrap) req).getBodyCache() : null;
+		ServletInputStream is = null;
+		try {
+			byte[] data = cache == null ? null : cache.getBytes();
+			if (data == null) {
+				data = IOUtil.toBytes(is = req.getInputStream());
+				if (cache != null) cache.setBytes(data);
+			}
+			// unknown length and nothing in the stream, there is no body (same as before LDEV-7150)
+			if (contentLength < 0 && data.length == 0) return defaultValue;
+			Object obj = CollectionUtil.NULL;
+
+			if (deserialized) {
+				int format = MimeType.toFormat(contentType, -1);
+				obj = toObject(pc, data, format, cs, obj);
+			}
+			if (obj == CollectionUtil.NULL) {
+				if (isBinary) obj = data;
+				else obj = cache == null ? toString(data, cs) : cache.getString(data, cs);
+			}
+
+			return obj;
+		}
+		catch (Exception e) {
+			ThreadLocalPageContext.getLog(pc, "application").error("request", e);
+			return defaultValue;
+		}
+		finally {
 			try {
-				byte[] data = cache == null ? null : cache.getBytes();
-				if (data == null) {
-					data = IOUtil.toBytes(is = req.getInputStream());// new byte[req.getContentLength()];
-					if (cache != null) cache.setBytes(data);
-				}
-				Object obj = CollectionUtil.NULL;
-
-				if (deserialized) {
-					int format = MimeType.toFormat(contentType, -1);
-					obj = toObject(pc, data, format, cs, obj);
-				}
-				if (obj == CollectionUtil.NULL) {
-					if (isBinary) obj = data;
-					else obj = cache == null ? toString(data, cs) : cache.getString(data, cs);
-				}
-
-				return obj;
+				IOUtil.close(is);
 			}
-			catch (Exception e) {
+			catch (IOException e) {
 				ThreadLocalPageContext.getLog(pc, "application").error("request", e);
-				return defaultValue;
-			}
-			finally {
-				try {
-					IOUtil.close(is);
-				}
-				catch (IOException e) {
-					ThreadLocalPageContext.getLog(pc, "application").error("request", e);
-				}
 			}
 		}
-
-		return defaultValue;
 	}
 
 	private static String toString(byte[] data, Charset cs) {
