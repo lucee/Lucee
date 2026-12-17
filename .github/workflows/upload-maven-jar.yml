@@ -24,7 +24,6 @@ on:
         description: 'Optional batch mode: https URL of a list of jars, one per line as artifactId,version,jar_url[,pom_url] (CSV) or a JSON array. Entries are uploaded one after the other, existing versions are skipped, failures are reported in a summary at the end'
         required: false
         type: string
-        type: string
       pom_url:
         description: 'Optional: https URL of the pom.xml. Without it the pom embedded in the jar is used, when there is one'
         required: false
