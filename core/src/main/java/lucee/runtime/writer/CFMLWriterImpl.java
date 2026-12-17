@@ -341,11 +341,10 @@ public class CFMLWriterImpl extends CFMLWriter {
 	private OutputStream getOutputStream(boolean allowCompression) throws IOException {
 
 		if (allowCompression) {
-
-			String encodings = ReqRspUtil.getHeader(request, "Accept-Encoding", "");
-			if (encodings != null && encodings.indexOf("gzip") != -1) {
-				boolean inline = HttpServletResponseWrap.get();
-				if (!inline) {
+			boolean inline = HttpServletResponseWrap.get();
+			if (!inline) {
+				addVaryAcceptEncoding();
+				if (acceptsGzip(ReqRspUtil.getHeader(request, "Accept-Encoding", ""))) {
 					ServletOutputStream os = response.getOutputStream();
 					response.setHeader("Content-Encoding", "gzip");
 					return new GZIPOutputStream(os);
@@ -353,6 +352,34 @@ public class CFMLWriterImpl extends CFMLWriter {
 			}
 		}
 		return response.getOutputStream();
+	}
+
+	// the response depends on the Accept-Encoding header, so shared caches must not serve it to other clients
+	private void addVaryAcceptEncoding() {
+		String vary = response.getHeader("Vary");
+		if (StringUtil.isEmpty(vary, true)) response.setHeader("Vary", "Accept-Encoding");
+		else if (!vary.trim().equals("*") && vary.toLowerCase().indexOf("accept-encoding") == -1) response.setHeader("Vary", vary + ", Accept-Encoding");
+	}
+
+	/**
+	 * checks if gzip is acceptable for the client, content coding names are case-insensitive and a
+	 * quality value of 0 means "not acceptable" (RFC 9110 12.5.3)
+	 */
+	public static boolean acceptsGzip(String acceptEncoding) {
+		if (StringUtil.isEmpty(acceptEncoding, true)) return false;
+		double gzip = -1;
+		for (String coding: acceptEncoding.split(",")) {
+			String[] parts = coding.split(";");
+			String name = parts[0].trim().toLowerCase();
+			if (!name.equals("gzip") && !name.equals("x-gzip")) continue;
+			double q = 1;
+			for (int i = 1; i < parts.length; i++) {
+				String param = parts[i].trim().toLowerCase();
+				if (param.startsWith("q=")) q = Caster.toDoubleValue(param.substring(2).trim(), 1D);
+			}
+			gzip = Math.max(gzip, q);
+		}
+		return gzip > 0;
 	}
 
 	@Override
