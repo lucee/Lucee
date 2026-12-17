@@ -218,6 +218,7 @@ public final class GetApplicationSettings extends BIF {
 
 		sct.setEL("bufferOutput", Caster.toBoolean(ac.getBufferOutput()));
 		sct.setEL("suppressContent", Caster.toBoolean(ac.getSuppressContent()));
+		sct.setEL("compression", Caster.toBoolean(ac.getAllowCompression()));
 
 		sct.setEL("enableNullSupport", ac.getFullNullSupport());
 		sct.setEL("nullSupport", ac.getFullNullSupport());
