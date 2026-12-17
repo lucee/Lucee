@@ -1109,6 +1109,7 @@
 			"timeoutdaysvalue": "Valor en días para ",
 			"timeoutendvalue": "timeout debe tener un valor entero",
 			"timeouthoursvalue": "Valor en horas para ",
+			"timeoutintegervalue": " debe tener un valor entero",
 			"timeoutminutesvalue": "Valor en minutos para ",
 			"timeoutsecondsvalue": "Valor en segundos para ",
 			"web": "Aquí puedes definir la configuración de cómo Lucee maneja los alcances."

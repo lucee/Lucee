@@ -497,16 +497,16 @@ Error Output --->
 									<tr>
 										<td><cfinputClassic type="text" name="timeout_days" value="#days#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutDaysValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutDaysValue##stText.application.ConcurrentRequest# #stText.application.ConcurrentRequestTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="timeout_hours" value="#hours#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutHoursValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutHoursValue##stText.application.ConcurrentRequest# #stText.application.ConcurrentRequestTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="timeout_minutes" value="#minutes#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutMinutesValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutMinutesValue##stText.application.ConcurrentRequest# #stText.application.ConcurrentRequestTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="timeout_seconds" value="#seconds#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutSecondsValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutSecondsValue##stText.application.ConcurrentRequest# #stText.application.ConcurrentRequestTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 									</tr>
 								<cfelse>
 									<tr>
@@ -669,16 +669,16 @@ Error Output --->
 									<tr>
 										<td><cfinputClassic type="text" name="apppath_days" value="#appSettings.applicationPathTimeout_day#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutDaysValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutDaysValue##stText.application.appPathTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="apppath_hours" value="#appSettings.applicationPathTimeout_hour#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutHoursValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutHoursValue##stText.application.appPathTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="apppath_minutes" value="#appSettings.applicationPathTimeout_minute#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutMinutesValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutMinutesValue##stText.application.appPathTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="apppath_seconds" value="#appSettings.applicationPathTimeout_second#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutSecondsValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutSecondsValue##stText.application.appPathTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 									</tr>
 								<cfelse>
 									<tr>
