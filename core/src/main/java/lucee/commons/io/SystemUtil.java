@@ -349,6 +349,9 @@ public final class SystemUtil {
 
 	private static Boolean isFSCaseSensitive;
 	private static JavaSysMon jsm;
+	private static final long CPU_PERCENTAGE_CACHE_MILLIS = 1000;
+	private static volatile float cpuPercentage = -1;
+	private static volatile long cpuPercentageTime;
 	private static Boolean isCLI;
 	private static double loaderVersion = 0D;
 	private static boolean hasMacAddress;
@@ -1180,12 +1183,28 @@ public final class SystemUtil {
 		return jsm.cpuTimes().getCpuUsage(previous) * 100D;
 	}
 
+	/**
+	 * CPU usage from 0 to 1, measured at most once per CPU_PERCENTAGE_CACHE_MILLIS and shared by all
+	 * callers, so checking the request timeout threshold for many requests at full CPU load does not
+	 * wait for a new measurement per request
+	 */
 	public static float getCpuPercentage() {
+		if (cpuPercentageTime + CPU_PERCENTAGE_CACHE_MILLIS > System.currentTimeMillis()) return cpuPercentage;
+		synchronized (createToken("SystemUtil", "getCpuPercentage")) {
+			if (cpuPercentageTime + CPU_PERCENTAGE_CACHE_MILLIS > System.currentTimeMillis()) return cpuPercentage;
+			cpuPercentage = measureCpuPercentage();
+			cpuPercentageTime = System.currentTimeMillis();
+			return cpuPercentage;
+		}
+	}
+
+	private static float measureCpuPercentage() {
 		if (jsm == null) jsm = new JavaSysMon();
 		CpuTimes cput = jsm.cpuTimes();
 		if (cput == null) return -1;
 		CpuTimes previous = new CpuTimes(cput.getUserMillis(), cput.getSystemMillis(), cput.getIdleMillis());
-		int max = 50;
+		// at full load every sample is 1, so the retries are limited to about one second
+		int max = 11;
 		float res = 0;
 		while (true) {
 			if (--max == 0) break;
