@@ -63,6 +63,9 @@ jobs:
       # bucket behind cdn.lucee.org (ant/upload_to_s3.cfm uploads the build there, see LDEV-6537 for the cut-off)
       S3_DOWNLOAD_BUCKET: lucee-downloads
       S3_DOWNLOAD_REGION: us-east-1
+      # the build is no longer uploaded to S3 (only to R2, step "Upload the build to Cloudflare R2"); set the repository
+      # variable S3_UPLOAD to "true" to upload it to S3 again (ant/upload_to_s3.cfm and the S3 metadata step below)
+      S3_UPLOAD: ${{ vars.S3_UPLOAD == 'true' && 'true' || 'false' }}
       LUCEE_BUILD_JAVA_VERSION: 11
       LUCEE_TEST_JAVA_VERSION: 21
     services:
@@ -487,7 +490,7 @@ jobs:
         echo "Lucee Docker build triggered for $VERSION, see https://github.com/lucee/lucee-dockerfiles/actions"
     - name: Regenerate org/lucee index.html and group maven-metadata.xml on S3
       # LDEV-XXXX: what organize-artifacts.yml did after organizing a version, now on every build that was published to S3
-      if: ${{ success() && env.DID_DEPLOY == 'true' && env.S3_PUBLISHED == 'true' }}
+      if: ${{ success() && env.DID_DEPLOY == 'true' && env.S3_UPLOAD == 'true' && env.S3_PUBLISHED == 'true' }}
       run: |
         cd .github/scripts
         npm ci
@@ -498,7 +501,7 @@ jobs:
         INPUT_S3_BUCKET: ${{ env.S3_DOWNLOAD_BUCKET }}
         INPUT_S3_REGION: ${{ env.S3_DOWNLOAD_REGION }}
 
-    - name: Upload the build to Cloudflare R2 (Maven layout, next to S3)
+    - name: Upload the build to Cloudflare R2 (Maven layout)
       # LDEV-6804: same Maven layout files as the S3 upload (org/lucee/lucee/<version>/...), so S3 and cdn.lucee.org can be retired.
       # Independent of the S3 cut-off (LDEV-6537). Runs only when R2 is configured (org variables R2_ENDPOINT and R2_BUCKET),
       # from then on a missing secret or a failed upload fails the job. Not skipped when an earlier step failed, so a published
