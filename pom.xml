@@ -288,7 +288,7 @@ Built-Date: ${maven.build.timestamp}</echo>
               </target>
             </configuration>
           </execution>
-          <!-- the archives (created by Lucee itself), the extensions and the bundles, see ant/build-single-jar.xml -->
+          <!-- the extensions and the bundles for the archives, see ant/build-single-jar.xml, the archives are created by Lucee itself (exec-maven-plugin below) -->
           <execution>
             <id>archives</id>
             <phase>process-classes</phase>
@@ -317,7 +317,25 @@ Built-Date: ${maven.build.timestamp}</echo>
                 <property name="testcases" value="true"/>
                 <property name="compileTestBox" value="true"/>
                 <property name="buildLoaderJar" value="true"/>
-                <ant antfile="ant/build-single-jar.xml" target="archives"/>
+                <ant antfile="ant/build-single-jar.xml" target="archives-prepare"/>
+              </target>
+            </configuration>
+          </execution>
+          <!-- LDEV-7140 the archives that Lucee created (exec-maven-plugin) go into the jar, before it is packaged -->
+          <execution>
+            <id>archives-finish</id>
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <skip>${lucee.skip.archives}</skip>
+              <target>
+                <property name="temp" location="${basedir}/temp"/>
+                <property name="outputDir" value="${project.build.outputDirectory}"/>
+                <property name="target" value="${project.build.directory}"/>
+                <property name="rootDir" value="${basedir}"/>
+                <ant antfile="ant/build-single-jar.xml" target="archives-finish"/>
               </target>
             </configuration>
           </execution>
@@ -399,6 +417,50 @@ Built-Date: ${maven.build.timestamp}</echo>
                 <property name="jarName" value="${project.build.finalName}"/>
                 <ant antfile="ant/build-single-jar.xml" target="publish"/>
               </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <!--
+        LDEV-7140 creates the archives (lucee-context.lar, lucee-admin.lar, lucee-doc.lar, testbox.lar) and the files config-schema.json and env-vars.json.
+        It needs a running Lucee: the freshly built classes (target/classes, with the runtime dependencies) are started by build/RunCfml.java,
+        which runs build/archives.cfs. After the "archives" execution of the antrun plugin (extensions and bundles in place, process-classes),
+        before "archives-finish" (prepare-package).
+      -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.5.0</version>
+        <executions>
+          <execution>
+            <id>archives-create</id>
+            <phase>process-test-classes</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${lucee.skip.archives}</skip>
+              <executable>${java.home}/bin/java</executable>
+              <workingDirectory>${basedir}</workingDirectory>
+              <arguments>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>-Dsrc=${basedir}/temp/context</argument>
+                <argument>-Dtemp=${basedir}/temp/archive</argument>
+                <argument>-Dtestbox=${basedir}/temp/testbox</argument>
+                <argument>-DcompileTestBox=true</argument>
+                <argument>-Dlucee.base.dir=${basedir}/temp/archive/base</argument>
+                <argument>-Dlucee.web.dir=${basedir}/temp/archive/webroot</argument>
+                <argument>-Dlucee.enable.dialect=true</argument>
+                <argument>-Dlucee.extensions.install=true</argument>
+                <argument>-Dlucee.full.null.support=false</argument>
+                <argument>-Dlucee.enable.bundle.download=true</argument>
+                <argument>-Dlucee.cli.printExceptions=true</argument>
+                <argument>-Dlucee.ssl.checkserveridentity=false</argument>
+                <argument>-Dlucee.compiler.java.version=${maven.compiler.release}</argument>
+                <argument>build/RunCfml.java</argument>
+                <argument>build/archives.cfs</argument>
+              </arguments>
             </configuration>
           </execution>
         </executions>
