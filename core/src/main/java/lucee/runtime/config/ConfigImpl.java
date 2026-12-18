@@ -30,6 +30,7 @@ import java.net.URL;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -456,6 +457,8 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 	private Resource extAvailable;
 
 	protected Map<String, AIEngine> aiEngines;
+
+	protected Map<String, String> aiEngineErrors;
 
 	protected Map<String, SecretProvider> secretProviders;
 
@@ -2178,11 +2181,19 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 		return aiEngines;
 	}
 
+
+	@Override
+	public Map<String, String> getAIEngineErrors() {
+		return aiEngineErrors == null ? Collections.emptyMap() : Collections.unmodifiableMap(aiEngineErrors);
+	}
+
 	public ConfigImpl resetAIEngineFactories() {
 		if (aiEngines != null) {
 			synchronized (SystemUtil.createToken("ConfigImpl", "getAIEngineFactories")) {
 				if (aiEngines != null) {
 					aiEngines = null;
+
+					aiEngineErrors = null;
 				}
 			}
 		}
