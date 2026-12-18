@@ -388,7 +388,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 
 	private Map<Integer, String> cacheDefaultConnectionNames = null;
 
-	private static Prop<DataSource> metaDatasourcesAll = Prop.custom(DataSourceFactory.getInstance(), Prop.TYPE_MAP).keys("dataSources").access(SecurityManager.TYPE_DATASOURCE)
+	public final static Prop<DataSource> metaDatasourcesAll = Prop.custom(DataSourceFactory.getInstance(), Prop.TYPE_MAP).keys("dataSources").access(SecurityManager.TYPE_DATASOURCE)
 			.lowerCaseKeys().description("Defines database connections. Supports loading drivers via OSGi bundles or Maven coordinates,"
 					+ " cloud-native credential resolution, and advanced pooling controls like connection limits and live timeouts.");
 	private Map<String, DataSource> dataSources;
@@ -1042,7 +1042,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 					+ "Deprecated: perl (Classic) as the default, Lucee 9 uses java as the default and perl is only available with the Perl Regex extension.");
 	private final ConfigValue<Regex> regexType = new ConfigValue<>(metaRegex);
 
-	private static Prop<TimeSpan> metaApplicationPathCacheTimeout = Prop.timespan().keys("applicationPathTimeout").systemPropEnvVar("lucee.application.path.cache.timeout")
+	private static Prop<TimeSpan> metaApplicationPathCacheTimeout = Prop.appPathCacheTimeout().keys("applicationPathTimeout").systemPropEnvVar("lucee.application.path.cache.timeout")
 			.defaultValue(TimeSpanImpl.fromMillis(20000L)) // 20 seconds
 			.description("Specifies how long Lucee caches the resolved location of Application.cfc or Application.cfm files. "
 					+ "Caching this path prevents repetitive, expensive file-system lookups on every request. "
@@ -1140,7 +1140,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 					+ "of the brackets are parsed as a CFML expression. Compiled CFML and evaluate() are not affected.");
 	private final ConfigValue<Boolean> variableNameExpressions = new ConfigValue<>(metaVariableNameExpressions);
 
-	public final static Prop<Boolean> metaMergeFormAndURL = Prop.bool().keys("mergeUrlForm").defaultValue(false).description(
+	public final static Prop<Boolean> metaMergeFormAndURL = Prop.bool().keys("mergeUrlForm", "mergeFormAndUrl").defaultValue(false).description(
 			"This setting defines if the scopes URL and Form will be merged together (CFML Default is false). If a key already exists in Form and URL Scopes, the value from the Form Scope is used.");
 	private final ConfigValue<Boolean> mergeUrlForm = new ConfigValue<>(metaMergeFormAndURL);
 
@@ -5534,6 +5534,9 @@ public final class ConfigServerImpl implements ConfigServerPro {
 				if (inspectTemplateAutoIntervalSlow == ConfigPro.INSPECT_INTERVAL_UNDEFINED) {
 					inspectTemplateAutoIntervalFast = metaInspectTemplateAutoIntervalFast.get(this, root);
 					inspectTemplateAutoIntervalSlow = metaInspectTemplateAutoIntervalSlow.get(this, root);
+					// as on 7.1: a stored value below 1 (e.g. -1 written by an admin reset) means the default (LDEV-7103)
+					if (inspectTemplateAutoIntervalFast <= 0) inspectTemplateAutoIntervalFast = ConfigPro.INSPECT_INTERVAL_FAST;
+					if (inspectTemplateAutoIntervalSlow <= 0) inspectTemplateAutoIntervalSlow = ConfigPro.INSPECT_INTERVAL_SLOW;
 				}
 			}
 		}

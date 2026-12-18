@@ -9,6 +9,7 @@ import org.osgi.framework.BundleException;
 
 import lucee.commons.date.TimeZoneUtil;
 import lucee.commons.io.log.Log;
+import lucee.commons.io.log.LogUtil;
 import lucee.commons.lang.ClassException;
 import lucee.commons.lang.ExceptionUtil;
 import lucee.commons.lang.StringUtil;
@@ -20,6 +21,7 @@ import lucee.runtime.config.Prop;
 import lucee.runtime.config.PropFactory;
 import lucee.runtime.engine.ThreadLocalPageContext;
 import lucee.runtime.exp.PageException;
+import lucee.runtime.exp.PageRuntimeException;
 import lucee.runtime.extension.RHExtension;
 import lucee.runtime.op.Caster;
 import lucee.runtime.tag.listener.TagListener;
@@ -66,6 +68,17 @@ public class DataSourceFactory implements PropFactory<DataSource> {
 			}
 
 			if (!hasDataSourceDefinition(dataSource)) {
+				return null;
+			}
+
+			// LDEV-7110: the placeholders are replaced per datasource, so a placeholder that can't be resolved
+			// (for example {secret:...}) skips only this datasource and the other datasources are still loaded
+			try {
+				dataSource = (Struct) ConfigUtil.replacePlaceHolders(config, dataSource);
+			}
+			catch (Throwable th) {
+				ExceptionUtil.rethrowIfNecessary(th);
+				logDataSourceSkipped(config, name, th);
 				return null;
 			}
 
@@ -155,6 +168,17 @@ public class DataSourceFactory implements PropFactory<DataSource> {
 			ConfigFactoryImpl.log(config, t);
 			throw Caster.toPageException(t);
 		}
+	}
+
+	/**
+	 * LDEV-7110: the datasource is skipped because a placeholder in its definition can't be resolved,
+	 * the message never contains a resolved value, only the name of the datasource and the reason
+	 */
+	private static void logDataSourceSkipped(Config config, String name, Throwable th) {
+		Throwable cause = th instanceof PageRuntimeException && ((PageRuntimeException) th).getPageException() != null ? ((PageRuntimeException) th).getPageException() : th;
+		String msg = "datasource [" + name + "] is skipped, a placeholder in its definition could not be resolved: " + cause.getMessage();
+		LogUtil.log(config, Log.LEVEL_ERROR, "datasource", "configuration", msg);
+		ConfigFactoryImpl.log(config, Log.LEVEL_ERROR, msg);
 	}
 
 	private static boolean hasDataSourceDefinition(Struct dataSource) {

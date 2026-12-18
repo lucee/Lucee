@@ -91,11 +91,19 @@ public final class GetMetaData extends BIF implements Function {
 			}
 
 			// FUTURE add interface with getMetaData
-			try {
-				Method m = object.getClass().getMethod("info", new Class[] {});
-				return m.invoke(object, new Object[] {});
-			}
-			catch (Exception e) {
+			// objects like images, file streams or caches provide their metadata as a struct with "info()",
+			// any other Java object (e.g. java.lang.Process.info()) returns its class
+			if (object != null) {
+				try {
+					Method m = object.getClass().getMethod("info", new Class[] {});
+					Class<?> rt = m.getReturnType();
+					if (Struct.class.isAssignableFrom(rt) || rt == Object.class) {
+						Object info = m.invoke(object, new Object[] {});
+						if (info instanceof Struct) return info;
+					}
+				}
+				catch (Exception e) {
+				}
 			}
 
 			if (object == null) throw new FunctionException(pc, "GetMetaData", 1, "object", "value is null");

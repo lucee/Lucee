@@ -296,7 +296,7 @@ public final class CGIImpl extends StructSupport implements CGI, ScriptProtected
 							}
 						}
 
-						if (!StringUtil.isEmpty(pathInfo, true)) return store(key, pathInfo);
+						if (!StringUtil.isEmpty(pathInfo, true)) return store(key, doScriptProtect(pathInfo));
 						return "";
 					}
 					if (key.equals(KeyConstants._path_translated)) return store(key, getPathTranslated(pc));

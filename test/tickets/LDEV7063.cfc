@@ -16,7 +16,8 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="orm" {
 	}
 
 	function run( testResults, testBox ) {
-		describe( "LDEV-7063 ORM settings saved with the Administrator API", function() {
+		// LDEV-7063 is fixed in 7.1, older versions still write the keys "secondaryCacheEnable" and "sqlCcript"
+		describe( title="LDEV-7063 ORM settings saved with the Administrator API", skip=preLDEV7063(), body=function() {
 
 			it( "secondaryCacheEnabled is applied without a restart", function() {
 				updateORM( secondaryCacheEnabled: true );
@@ -54,6 +55,10 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="orm" {
 			});
 
 		});
+	}
+
+	private boolean function preLDEV7063() {
+		return !server.checkVersionGTE( listFirst( server.lucee.version, "-" ), 7, 1 );
 	}
 
 	private struct function readORM() {

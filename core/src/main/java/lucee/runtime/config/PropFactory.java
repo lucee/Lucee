@@ -16,6 +16,7 @@ import lucee.runtime.type.KeyImpl;
 import lucee.runtime.type.Struct;
 import lucee.runtime.type.StructImpl;
 import lucee.runtime.type.dt.TimeSpan;
+import lucee.runtime.type.dt.TimeSpanImpl;
 import lucee.runtime.type.util.KeyConstants;
 
 public interface PropFactory<T> {
@@ -190,7 +191,7 @@ public interface PropFactory<T> {
 	}
 
 	public static class TimeSpanPropFactory implements PropFactory<TimeSpan> {
-		private TimeSpanPropFactory() {}
+		protected TimeSpanPropFactory() {}
 
 		@Override
 		public TimeSpan evaluate(Config config, String name, Object val, short source) throws PageException {
@@ -434,6 +435,25 @@ public interface PropFactory<T> {
 			return value;
 		}
 	}
+
+	/**
+	 * LDEV-7138: like TimeSpanPropFactory, but a whole number set via system property / environment
+	 * variable (lucee.application.path.cache.timeout) is read as milliseconds, not days
+	 */
+	public static class AppPathCacheTimeoutPropFactory extends TimeSpanPropFactory {
+		protected AppPathCacheTimeoutPropFactory() {}
+
+		@Override
+		public TimeSpan evaluate(Config config, String name, Object val, short source) throws PageException {
+			if (source == Prop.SOURCE_SYSPROPENVVAR && val instanceof CharSequence) {
+				String trimmed = val.toString().trim();
+				if (trimmed.matches("\\d{1,18}")) return TimeSpanImpl.fromMillis(Long.parseLong(trimmed));
+			}
+			return super.evaluate(config, name, val, source);
+		}
+	}
+
+	public static AppPathCacheTimeoutPropFactory APP_PATH_CACHE_TIMEOUT_FACTORY = new AppPathCacheTimeoutPropFactory();
 
 	public static class LongPropFactory implements PropFactory<Long> {
 		private LongPropFactory() {}

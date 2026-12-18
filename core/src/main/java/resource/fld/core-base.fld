@@ -6403,6 +6403,13 @@ Example Values:
 			<required>yes</required>
 			<description>path to a component or component itself</description>
 		</argument>
+		<argument>
+			<name>executeBody</name>
+			<type>boolean</type>
+			<required>no</required>
+			<default>true</default>
+			<description>Only used when a path is passed. If set to false, the body of the component (pseudo-constructor) is not executed to read the metadata, so it has no side effects (output, logging, ...) and is faster. In that case functions that are only added by the body (for example via an include or by assigning a function to the this or variables scope) are not part of the metadata. The static constructor is executed in any case.</description>
+		</argument>
 		<return>
 			<type>struct</type>
 		</return>

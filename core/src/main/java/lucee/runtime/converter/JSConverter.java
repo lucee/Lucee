@@ -114,9 +114,8 @@ public final class JSConverter extends ConverterSupport {
 		// Boolean
 		if (object instanceof Boolean) {
 			sb.append(goIn());
-			sb.append("\"");
 			sb.append((((Boolean) object).booleanValue() ? "true" : "false"));
-			sb.append("\";");
+			sb.append(";");
 			return;
 		}
 

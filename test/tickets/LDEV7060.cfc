@@ -12,7 +12,8 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="orm" {
 	}
 
 	function run( testResults, testBox ) {
-		describe( title="LDEV-7060 resetORMSetting keeps the ORM engine configuration", body=function() {
+		// LDEV-7060 is fixed in 7.1; on 6.2 and 7.0 a reset removes the whole orm section, engine definition included
+		describe( title="LDEV-7060 resetORMSetting keeps the ORM engine configuration", skip=preLDEV7060(), body=function() {
 
 			it( title="reset removes the settings but keeps the engine definition", body=function( currentSpec ) {
 				var pw = request.ServerAdminPassword;
@@ -53,6 +54,10 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="orm" {
 			} );
 
 		} );
+	}
+
+	private boolean function preLDEV7060() {
+		return !server.checkVersionGTE( listFirst( server.lucee.version, "-" ), 7, 1 );
 	}
 
 	private void function restoreORM() {

@@ -70,3 +70,20 @@ test('the Bundle-Version is read from the manifest, also over a folded line', ()
   assert.equal(bundleVersion(zip({ 'META-INF/MANIFEST.MF': 'Manifest-Version: 1.0\r\nBundle-Version: 2.12.\r\n 3.0001\r\n' })), '2.12.3.0001');
   assert.equal(bundleVersion(zip({ 'a.txt': 'x' })), null);
 });
+
+import { parseBatch } from './upload-maven-jar-to-s3.js';
+
+test('parseBatch reads CSV with header, comments, quotes and an optional pom_url', () => {
+  const csv = '\uFEFFartifact_id,version,jar_url,pom_url\n# comment\n\nspymemcached,2.12.3.0001,https://example.org/a.jar\n"jtds",1.2.8,"https://example.org/b.jar","https://example.org/b.pom"\n';
+  assert.deepEqual(parseBatch(csv), [
+    { line: 4, artifactId: 'spymemcached', version: '2.12.3.0001', jarUrl: 'https://example.org/a.jar', pomUrl: '' },
+    { line: 5, artifactId: 'jtds', version: '1.2.8', jarUrl: 'https://example.org/b.jar', pomUrl: 'https://example.org/b.pom' },
+  ]);
+  assert.throws(() => parseBatch('a,1.0\n'));
+  assert.throws(() => parseBatch('# only a comment\n'));
+});
+test('parseBatch reads a JSON array', () => {
+  assert.deepEqual(parseBatch('[{ "artifactId": "jtds", "version": "1.2.8", "jar_url": "https://example.org/b.jar" }]'),
+    [{ line: 1, artifactId: 'jtds', version: '1.2.8', jarUrl: 'https://example.org/b.jar', pomUrl: '' }]);
+  assert.throws(() => parseBatch('[]'));
+});
