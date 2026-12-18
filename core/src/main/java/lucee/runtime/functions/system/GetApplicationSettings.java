@@ -425,7 +425,7 @@ public final class GetApplicationSettings extends BIF {
 			if (i > 0) sb.append(',');
 			sb.append(reses[i].getAbsolutePath());
 		}
-		jsSct.put("loadCFMLClassPath", sb.toString());
+		jsSct.put("loadPaths", sb.toString());
 
 		// maven
 		if (js instanceof JavaSettingsImpl) {

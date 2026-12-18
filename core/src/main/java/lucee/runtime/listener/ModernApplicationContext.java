@@ -1876,7 +1876,7 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 						javaSettings = JavaSettingsImpl.getInstance(config, raw, null);
 
 						if (javaSettings != null && JavaSettingsImpl.doMerge(raw, true)) {
-							javaSettings = JavaSettingsImpl.merge(config, javaSettings, ((ConfigPro) config).getJavaSettings());
+							javaSettings = JavaSettingsImpl.mergeApplication(config, javaSettings, ((ConfigPro) config).getJavaSettings(), raw);
 						}
 					}
 				}
