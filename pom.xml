@@ -77,6 +77,8 @@
     <maven.build.timestamp.zone>UTC</maven.build.timestamp.zone>
     <maven.build.timestamp.locale>en,GB</maven.build.timestamp.locale>
     <main.class>lucee.runtime.script.Main</main.class>
+    <!-- the cache of the build (downloaded extensions, TestBox), -Dcache=... sets another one -->
+    <cache>${project.basedir}/cache</cache>
   </properties>
 
   <build>
@@ -317,6 +319,8 @@ Built-Date: ${maven.build.timestamp}</echo>
                 <property name="testcases" value="true"/>
                 <property name="compileTestBox" value="true"/>
                 <property name="buildLoaderJar" value="true"/>
+                <!-- build/BuildExtensions.java (process-resources) cleaned the temp folder and put the extensions in it -->
+                <property name="keepTemp" value="true"/>
                 <ant antfile="ant/build-single-jar.xml" target="archives-prepare"/>
               </target>
             </configuration>
@@ -432,6 +436,30 @@ Built-Date: ${maven.build.timestamp}</echo>
         <artifactId>exec-maven-plugin</artifactId>
         <version>3.5.0</version>
         <executions>
+          <!-- LDEV-7140 the extensions of Require-Extension (manifest of the core): cleans the temp folder, downloads what is not in the cache, puts them in target/classes/extensions and in the base folder of the Lucee that creates the archives -->
+          <execution>
+            <id>extensions</id>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${lucee.skip.archives}</skip>
+              <executable>${java.home}/bin/java</executable>
+              <workingDirectory>${basedir}</workingDirectory>
+              <arguments>
+                <argument>build/BuildExtensions.java</argument>
+                <argument>${basedir}/core/src/main/java/META-INF/MANIFEST.MF</argument>
+                <argument>${basedir}</argument>
+                <argument>${cache}</argument>
+                <argument>${project.build.outputDirectory}</argument>
+                <argument>${basedir}/temp</argument>
+                <argument>https://repo1.maven.org/maven2/</argument>
+                <argument>https://maven.lucee-services.com/</argument>
+                <argument>https://central.sonatype.com/repository/maven-snapshots/</argument>
+              </arguments>
+            </configuration>
+          </execution>
           <execution>
             <id>archives-create</id>
             <phase>process-test-classes</phase>

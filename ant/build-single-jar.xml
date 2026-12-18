@@ -35,20 +35,14 @@
 
   <import file="build-core.xml"/>
 
-  <!-- LDEV-7140 everything the archive script needs: the files of the context, TestBox, the extensions, the bundles in the base folder of Lucee -->
-  <target name="archives-prepare" depends="copyDeployFiles,__extract_testbox,addExtensions,addMavenDependencies,addBundles">
+  <!-- LDEV-7140 everything the archive script needs: the files of the context, TestBox, the maven folder of the extensions, the bundles in the base folder of Lucee (the extensions are in place, build/BuildExtensions.java) -->
+  <target name="archives-prepare" depends="copyDeployFiles,__extract_testbox,addMavenDependencies,addBundles">
     <echots message="copy bundles in place"/>
     <addBundles
       bundles="${dependencies}"
       target="${temp}/archive/base/lucee-server/bundles"
       coremanifest="${coreManifest}"/>
 
-    <echots message="copy extensions in place"/>
-    <copyExtensions
-      source="${cache}"
-      target="${temp}/archive/base/lucee-server/context/extensions/available"
-      extensions="${reqExt.data}">
-    </copyExtensions>
     <echots message="done, the archives are created by build/archives.cfs (exec-maven-plugin)"/>
   </target>
 
