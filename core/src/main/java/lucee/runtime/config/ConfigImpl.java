@@ -4904,8 +4904,8 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 				if (applicationPathCacheTimeout == null) {
 					TimeSpan ts = null;
 					String str = SystemUtil.getSystemPropOrEnvVar("lucee.application.path.cache.timeout", null);
-					Long millis = StringUtil.isEmpty(str, true) ? null : Caster.toLong(str.trim(), null);
-					if (millis != null) ts = TimeSpanImpl.fromMillis(millis);
+					String trimmed = StringUtil.isEmpty(str, true) ? null : str.trim();
+					if (trimmed != null && trimmed.matches("\\d{1,18}")) ts = TimeSpanImpl.fromMillis(Long.parseLong(trimmed));
 					else {
 						if (StringUtil.isEmpty(str)) str = ConfigFactoryImpl.getAttr(this, root, "applicationPathTimeout");
 						if (!StringUtil.isEmpty(str)) ts = Caster.toTimespan(str, null);
