@@ -7,7 +7,7 @@
 	"clientDirectory": "{lucee-config}/client-scope/",
 	"clientDirectoryMaxSize": "100mb",
 	"clientManagement": false,
-	"clientTimeout": "0,0,90,0",
+	"clientTimeout": "90,0,0,0",
 	"componentBase": "/lucee/Component.cfc",
 	"componentDataMemberAccess": "public",
 	"componentDumpTemplate": "/lucee/component-dump.cfm",
