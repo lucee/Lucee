@@ -363,11 +363,10 @@ function _byteFormatShort(numeric left,numeric right,string suffix){
 	</cfif>
 	
 	
-	<cfif isBoolean(arguments.value) or isNumeric(arguments.value)>
-		<cfset local.ev=local.sp="#(arguments.value)#">
-	<cfelse>
-		<cfset local.sp="'#trim(arguments.value)#'">
-		<cfset local.ev="""#trim(arguments.value)#""">
+	<cfset local.ev=local.sp=trim(arguments.value)>
+	<cfif reFind("[\s;]", local.sp)>
+		<cfset local.sp="'#local.sp#'">
+		<cfset local.ev="""#local.ev#""">
 	</cfif>
 </cfsilent>
 	<cfif !arguments.isExpand>
