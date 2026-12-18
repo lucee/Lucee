@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project default="lucee" basedir="${rootDir}" name="luceeCore"
     xmlns:if="ant:if"
+    xmlns:unless="ant:unless"
     xmlns:rsel="antlib:org.apache.tools.ant.types.resources.selectors"
     xmlns:resolver="antlib:org.apache.maven.resolver.ant">
   <description>
@@ -37,7 +38,6 @@
   <property name="extSMB"     value="org.lucee:smb-extension:1.0.0.10"/>
   <property name="extFtp"      value="org.lucee:ftp-extension:1.0.0.9"/>
   <property name="extImage"     value="org.lucee:image-extension:3.1.0.23"/>
-
 
   <property name="javaVersionCoreDefault" value="21"/>
   
@@ -117,7 +117,6 @@
     <property name="srcAll" location="${rootDir}/core/src/main"/>
     <property name="ant" location="${rootDir}/ant"/>
 
-
     <property name="runtime_classpath_shaded" value="${runtime_classpath}"/>
     <property name="test" location="${rootDir}/test"/>
     <!-- free text filter, comma delimitered to filter tests based on path -->
@@ -161,7 +160,6 @@
     <property name="tmpContext" location="${temp}/context"/>
     <!-- <property file="${rootDir}/build.properties"/> -->
 
-
     <!-- get the extensions from manifest -->
     <!-- TODO extension handling must be more dynamic! -->
     <!-- LDEV-7013 the manifest of the core has no OSGi headers anymore, the file is merged from 8.0: when the headers come back with a merge, keep the 9.0 version of the file -->
@@ -179,135 +177,6 @@
         </or>
       </condition>
     </fail>
-    <readRequiredExtensions file="${coreManifest}"/>
-    <fail message="Missing PDF data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extPdfExtension"/></not>
-            <not><isset property="extPdfExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing S3 data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extS3Extension"/></not>
-            <not><isset property="extS3ExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing MySQL data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extMysqlJdbcExtension"/></not>
-            <not><isset property="extMysqlJdbcExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing MSSQL data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extMssqlJdbcExtension"/></not>
-            <not><isset property="extMssqlJdbcExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing PostgreSQL data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extPostgresqlJdbcExtension"/></not>
-            <not><isset property="extPostgresqlJdbcExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing Admin data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extAdministratorExtension"/></not>
-            <not><isset property="extAdministratorExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing Doc data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extDocumentationExtension"/></not>
-            <not><isset property="extDocumentationExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing Image data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extImageExtension"/></not>
-            <not><isset property="extImageExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing Esapi data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extEsapiExtension"/></not>
-            <not><isset property="extEsapiExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing Scheduler data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extSchedulerClassicExtension"/></not>
-            <not><isset property="extSchedulerClassicExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing Compress data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extCompressExtension"/></not>
-            <not><isset property="extCompressExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing Mail data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extMailExtension"/></not>
-            <not><isset property="extMailExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing FTP data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extFtpExtension"/></not>
-            <not><isset property="extFtpExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing Markdown data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extMarkdownExtension"/></not>
-            <not><isset property="extMarkdownExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing SMB data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extSmbExtension"/></not>
-            <not><isset property="extSmbExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
-<fail message="Missing OSGi data from [Require-Extension] inside ${coreManifest}.">
-    <condition>
-        <or>
-            <not><isset property="extOsgiExtension"/></not>
-            <not><isset property="extOsgiExtensionVersion"/></not>
-        </or>
-    </condition>
-</fail>
 
 <echo level="info">  
 
@@ -329,7 +198,6 @@
          ███████████████▀▀╙└
           ▀███████▀▀╙ 
 
-
                   Failure is not the opposite of success: it’s part of success.
     </echo>
 
@@ -339,8 +207,6 @@
     <!-- <echo message="${name}"/>
     <echo message="${name.explanation}"/> -->
     <echo level="info" message="Root: ${rootDir}"/>
-    <echo level="info" message="Required-Extensions: ${reqExt.labels}"/>
-    <echo level="info" message="Required-Extensions: ${reqExt.data}"/>
     <echo level="info" message="Java: ${java.version}" />
     <echo level="info" message="Java: ${java.home}" />
     <echo level="info" message="Optional Java Version for tests: ${testJavaVersionExec}" />
@@ -358,7 +224,8 @@
     <!-- Create the time stamp -->
     <tstamp/>
 
-    <delete dir="${temp}"/>
+    <!-- LDEV-7140 build/BuildExtensions.java cleans the temp folder and puts the extensions in it (keepTemp), the tests start with a clean one -->
+    <delete dir="${temp}" unless:set="keepTemp"/>
 
     <!-- Create the  directory structure needed -->
     <mkdir dir="${core}"/>
@@ -369,23 +236,7 @@
 
   </target>
 
-
-    <macrodef name="loadmf">
-        <attribute name="jar"/>
-        <attribute name="prefix" default=""/>
-        <sequential>
-            <loadproperties>
-                <!-- Load the manifest entries -->
-                <zipentry zipfile="@{jar}" name="META-INF/MANIFEST.MF"/>
-                <!-- Add the prefix -->
-                <filterchain>
-                    <prefixlines prefix="@{prefix}"/>
-                </filterchain>
-            </loadproperties>
-        </sequential>
-    </macrodef>
-
-    <target name="check" depends="check-mysql,check-mssql,check-postgre,check-s3,check-pdf,check-admin,check-doc,check-image,check-esapi,check-scheduler,check-compress,check-mail,check-ftp,check-markdown,check-smb,check-osgi,check-testbox,check-testbox-globber">
+    <target name="check" depends="check-testbox,check-testbox-globber">
       <mkdir dir="${temp}/loader/extensions/"/>
     </target> 
 
@@ -508,9 +359,6 @@
     <listDirectory directory="${test}/lib" delimiter=":" returnvalue="test_jars"/>
     <echots message="execute testcases with java ${testJavaVersionExec}"/>
 
-
-
-
       <!-- 
       XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
         This is a temporary patch to ensure that the runtime runs on jakarta 11, 
@@ -518,7 +366,6 @@
         until then it ensures our code base works with both
       XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
       -->
-
 
     <!-- Download Jakarta EE JARs if they are not in the repository -->
     <getJakartaJar artifact="jakarta.jakartaee-api"/>
@@ -539,10 +386,6 @@
         </filterchain>
     </loadresource>
     
-
-
-
-
 
     
     <echots message="runtime_classpath: ${runtime_classpath_updated}"/>
@@ -688,7 +531,6 @@
     </java>
     <echo level="info">${exc4}</echo>
 </target>
-
 
   <!--
     copy the maven folder of the bundled (full) extensions into ${goal}/maven
