@@ -1,8 +1,8 @@
 {
   "name": "lucee-s3-organizer",
   "version": "1.0.0",
-  "description": "Organizes Lucee S3 artifacts into Maven repository structure",
-  "main": "organize-s3-artifacts.js",
+  "description": "Uploads Lucee build artifacts into the Maven layout (R2, S3 only on request)",
+  "main": "upload-core-to-r2.js",
   "type": "module",
   "scripts": {
     "test": "node --test maven-group-metadata.test.js upload-extension-to-s3.test.js upload-maven-jar-to-s3.test.js r2.test.js"
