@@ -587,7 +587,7 @@ public class CFMLWriterImpl extends CFMLWriter {
 
 	@Override
 	public void write(int c) throws IOException {
-		print(c);
+		print((char) c);
 	}
 
 	@Override

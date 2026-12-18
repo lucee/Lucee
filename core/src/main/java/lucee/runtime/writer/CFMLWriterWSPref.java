@@ -463,7 +463,7 @@ public final class CFMLWriterWSPref extends CFMLWriterImpl implements WhiteSpace
 	 */
 	@Override
 	public final void write(int i) throws IOException {
-		print(i);
+		print((char) i);
 	}
 
 	/**
