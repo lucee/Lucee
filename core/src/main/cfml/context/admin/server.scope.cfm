@@ -148,11 +148,6 @@ Error Output --->
 							<b>#iif(scope.mergeFormAndUrl,de('Yes'),de('No'))#</b>
 						</cfif>
 						<div class="comment">#stText.Scopes.mergeUrlFormDescription#</div>
-
-						<cfsavecontent variable="codeSample">
-							this.mergeFormAndUrl = #scope.mergeFormAndUrl#;
-						</cfsavecontent>
-						<cfset renderCodingTip( codeSample )>
 					</td>
 				</tr>
 
