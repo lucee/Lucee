@@ -26,7 +26,10 @@ import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
 /**
- * LDEV-7140 the extensions of the build (what the Ant targets check-*, addExtensions and copyExtensions did). The extensions are
+ * LDEV-7140 the steps of the build that Ant did before, started as a Java source file by the exec-maven-plugin
+ * (java build/Build.java [mode] [arguments]). The modes:
+ *
+ * extensions: the extensions of the build (what the Ant targets check-*, addExtensions and copyExtensions did). The extensions are
  * defined in the header Require-Extension of the manifest of the core, the manifest is the only place for their versions.
  *
  * - cleans the temp folder of the build
@@ -36,11 +39,21 @@ import org.xml.sax.InputSource;
  * - copies them into the base folder of the Lucee that creates the archives
  *
  * Started as a Java source file by the exec-maven-plugin:
- * java build/BuildExtensions.java [core MANIFEST.MF] [root folder] [cache folder] [classes folder] [temp folder] [Maven Central url] [lucee-services url] [snapshot url]
+ * extensions [core MANIFEST.MF] [root folder] [cache folder] [classes folder] [temp folder] [Maven Central url] [lucee-services url] [snapshot url]
+ *
+ * context: the files of the context (CFML of the admin, the documentation ...) merged in temp/context, TestBox and its globber module in temp/testbox
+ * (what copyDeployFiles and __extract_testbox did)
+ * context [root folder] [cache folder] [temp folder] [version] [TestBox version] [TestBox url] [globber version] [globber url]
+ *
+ * maven: the maven folder of the bundled extensions (lucee.runtime.mvn.MavenBundleCollector, the classes of the core are in the classpath)
+ * maven [core MANIFEST.MF] [root folder] [cache folder] [classes folder] [skip: true|false] [Maven Central url] [lucee-services url]
+ *
+ * finish: the archives that Lucee created (build/archives.cfs) go in the jar, the json files next to it, the base folder for the tests in target/archive
+ * finish [temp folder] [classes folder] [target folder]
  *
  * In a git worktree the default cache (root/cache) is the cache of the main worktree, so a new worktree does not download the extensions again.
  */
-public class BuildExtensions {
+public class Build {
 
 	private static final String PID = java.lang.management.ManagementFactory.getRuntimeMXBean().getName().split("@")[0];
 
@@ -66,9 +79,34 @@ public class BuildExtensions {
 		}
 	}
 
-	public static void main(String[] args) throws Exception {
+	public static void main(String[] all) throws Exception {
+		if (all.length < 1) {
+			System.err.println("usage: Build <extensions|context|maven|finish> [arguments]");
+			System.exit(2);
+		}
+		String[] args = java.util.Arrays.copyOfRange(all, 1, all.length);
+		switch (all[0]) {
+		case "extensions":
+			extensions(args);
+			break;
+		case "context":
+			context(args);
+			break;
+		case "maven":
+			maven(args);
+			break;
+		case "finish":
+			finish(args);
+			break;
+		default:
+			System.err.println("unknown mode [" + all[0] + "]");
+			System.exit(2);
+		}
+	}
+
+	private static void extensions(String[] args) throws Exception {
 		if (args.length < 8) {
-			System.err.println("usage: BuildExtensions <core MANIFEST.MF> <root> <cache> <classes> <temp> <repo url: Maven Central> <repo url: lucee-services> <repo url: snapshots>");
+			System.err.println("usage: Build extensions <core MANIFEST.MF> <root> <cache> <classes> <temp> <repo url: Maven Central> <repo url: lucee-services> <repo url: snapshots>");
 			System.exit(2);
 		}
 		File manifest = new File(args[0]);
@@ -132,6 +170,179 @@ public class BuildExtensions {
 		File shared = new File(common.getParentFile(), "cache");
 		System.out.println("worktree of " + common.getParentFile() + ", the extension cache is shared: " + shared);
 		return shared;
+	}
+
+	// MARK: context
+
+	// the files Ant does not copy (default excludes of the copy task)
+	private static boolean excluded(Path file) {
+		String n = file.getFileName().toString();
+		return n.equals(".DS_Store") || n.equals(".git") || n.equals(".gitattributes") || n.equals(".gitignore") || n.equals(".gitmodules") || n.equals(".svn")
+				|| n.equals(".cvsignore") || n.equals("CVS") || n.equals("SCCS") || n.equals("vssver.scc") || n.equals(".hg") || n.equals(".hgignore") || n.equals(".hgsub")
+				|| n.equals(".hgsubstate") || n.equals(".hgtags") || n.equals(".bzr") || n.equals(".bzrignore") || n.endsWith("~") || n.startsWith("._")
+				|| (n.startsWith("#") && n.endsWith("#")) || n.startsWith(".#") || (n.startsWith("%") && n.endsWith("%"));
+	}
+
+	private interface Filter {
+		boolean accept(Path relative);
+	}
+
+	/** copies the files below source to target (overwrite), only the files the filter accepts; a missing source is an error, as it is for the copy task */
+	private static int copyTree(Path source, Path target, Filter filter) throws IOException {
+		if (!Files.isDirectory(source)) throw new IOException("the folder " + source + " does not exist");
+		int[] count = new int[1];
+		try (Stream<Path> walk = Files.walk(source)) {
+			for (Path file: (Iterable<Path>) walk::iterator) {
+				Path rel = source.relativize(file);
+				boolean skip = false;
+				for (Path part: rel)
+					if (excluded(part)) skip = true;
+				if (skip || rel.toString().isEmpty()) continue;
+				if (Files.isDirectory(file)) {
+					// an empty folder is copied when the filter accepts it (as the copy task of Ant does)
+					if (filter == null || filter.accept(rel)) Files.createDirectories(target.resolve(rel));
+				}
+				else if (filter == null || filter.accept(rel)) {
+					Files.createDirectories(target.resolve(rel).getParent());
+					Files.copy(file, target.resolve(rel), StandardCopyOption.REPLACE_EXISTING);
+					count[0]++;
+				}
+			}
+		}
+		return count[0];
+	}
+
+	private static boolean isPluginFile(Path rel) {
+		String n = rel.getFileName().toString();
+		return n.endsWith(".cfm") || n.endsWith(".cfc") || n.endsWith(".xml") || n.endsWith(".json");
+	}
+
+	private static void context(String[] args) throws Exception {
+		if (args.length < 8) {
+			System.err.println("usage: Build context <root> <cache> <temp> <version> <TestBox version> <TestBox url> <globber version> <globber url>");
+			System.exit(2);
+		}
+		File root = new File(args[0]);
+		File cache = sharedCache(root, new File(args[1]));
+		Path temp = new File(args[2]).toPath();
+		String version = args[3];
+		Path srcCore = root.toPath().resolve("core/src/main/java");
+		Path srcCfml = root.toPath().resolve("core/src/main/cfml/context");
+		Path ctx = temp.resolve("context");
+
+		// the version of the build, used for the docker build
+		Files.write(root.toPath().resolve("buildVersionNumber.txt"), version.getBytes(StandardCharsets.UTF_8));
+
+		System.out.println("---------- copying files from " + srcCfml + " and " + srcCore.resolve("resource") + " to " + ctx + " ----------");
+		// a run of this mode never merges over the files of an earlier one
+		delete(ctx);
+		delete(temp.resolve("testbox"));
+		Files.createDirectories(ctx.resolve("cfml"));
+		// context files are both under cfml and java, they are merged in the temp folder
+		copyTree(srcCore.resolve("resource"), ctx.resolve("context"), null);
+		copyTree(srcCfml, ctx.resolve("cfml"), null);
+		Filter json = rel -> rel.getFileName().toString().endsWith(".json") && rel.getNameCount() == 1;
+		copyTree(srcCfml.resolve("admin/resources/language"), ctx.resolve("context/admin/resources/language"), json);
+		copyTree(srcCfml.resolve("admin/plugin"), ctx.resolve("context/admin/plugin"), BuildFilters.PLUGIN);
+
+		// separate the lucee context from the admin and the docs
+		Filter noAdminDoc = rel -> !(rel.startsWith("admin") || rel.startsWith("doc"));
+		copyTree(ctx.resolve("cfml"), ctx.resolve("cfml-context"), noAdminDoc);
+		copyTree(srcCfml.resolve("admin/resources/language"), ctx.resolve("cfml-context/admin/resources/language"), json);
+		copyTree(srcCfml.resolve("admin/plugin"), ctx.resolve("cfml-context/admin/plugin"), BuildFilters.PLUGIN);
+
+		// TestBox and its globber module
+		cache.mkdirs();
+		String tbVersion = args[4];
+		File tbZip = new File(cache, "testbox-" + tbVersion + ".zip");
+		if (!isCompleteArchive(tbZip)) downloadWithRetry(args[5], tbZip);
+		String gVersion = args[6];
+		File gZip = new File(cache, "globber-" + gVersion + ".zip");
+		if (!isCompleteArchive(gZip)) downloadWithRetry(args[7], gZip);
+		Path testbox = temp.resolve("testbox");
+		System.out.println("---------- extracting TestBox " + tbVersion + " and globber " + gVersion + " ----------");
+		unzip(tbZip, testbox, null, 0);
+		// only the models are needed, without the first folder of the archive
+		unzip(gZip, testbox.resolve("system/modules/globber"), name -> name.startsWith("globber-" + gVersion + "/models/") || name.equals("globber-" + gVersion + "/box.json"), 1);
+		Files.createDirectories(temp.resolve("loader/extensions"));
+	}
+
+	private interface NameFilter {
+		boolean accept(String name);
+	}
+
+	/** cutDirs: the number of leading folders that are removed from the names in the archive */
+	private static void unzip(File zip, Path target, NameFilter filter, int cutDirs) throws IOException {
+		try (ZipFile zf = new ZipFile(zip)) {
+			java.util.Enumeration<? extends ZipEntry> entries = zf.entries();
+			while (entries.hasMoreElements()) {
+				ZipEntry entry = entries.nextElement();
+				String name = entry.getName();
+				if (filter != null && !filter.accept(name)) continue;
+				String[] parts = name.split("/");
+				if (parts.length <= cutDirs) continue;
+				Path dest = target.resolve(String.join("/", java.util.Arrays.copyOfRange(parts, cutDirs, parts.length))).normalize();
+				if (!dest.startsWith(target.normalize())) throw new IOException("the entry " + name + " of " + zip + " points outside of " + target);
+				if (entry.isDirectory()) {
+					Files.createDirectories(dest);
+					continue;
+				}
+				Files.createDirectories(dest.getParent());
+				try (InputStream is = zf.getInputStream(entry)) {
+					Files.copy(is, dest, StandardCopyOption.REPLACE_EXISTING);
+				}
+			}
+		}
+	}
+
+	private static class BuildFilters {
+		static final Filter PLUGIN = rel -> isPluginFile(rel);
+	}
+
+	// MARK: maven
+
+	private static void maven(String[] args) throws Exception {
+		if (args.length < 7) {
+			System.err.println("usage: Build maven <core MANIFEST.MF> <root> <cache> <classes> <skip> <repo url: Maven Central> <repo url: lucee-services>");
+			System.exit(2);
+		}
+		if ("true".equalsIgnoreCase(args[4])) {
+			System.out.println("skipMavenBundle is set, the maven folder is not collected");
+			return;
+		}
+		File root = new File(args[1]);
+		File cache = sharedCache(root, new File(args[2]));
+		File classes = new File(args[3]);
+		delete(classes.toPath().resolve("maven"));
+		System.out.println("---------- collect maven dependencies of the bundled extensions ----------");
+		// the classes of the core are in the classpath of the process, the class is not known when this file is compiled
+		Class.forName("lucee.runtime.mvn.MavenBundleCollector").getMethod("main", String[].class).invoke(null,
+				(Object) new String[] { args[0], cache.getPath(), new File(classes, "maven").getPath(), new File(classes, "extensions").getPath(), slash(args[5]), slash(args[6]) });
+	}
+
+	// MARK: finish
+
+	private static void finish(String[] args) throws Exception {
+		if (args.length < 3) {
+			System.err.println("usage: Build finish <temp> <classes> <target>");
+			System.exit(2);
+		}
+		Path archive = new File(args[0]).toPath().resolve("archive");
+		Path classes = new File(args[1]).toPath();
+		Path target = new File(args[2]).toPath();
+		System.out.println("---------- copy the generated archives in place ----------");
+		for (String lar: new String[] { "lucee-context.lar", "lucee-admin.lar", "lucee-doc.lar" })
+			copyFile(archive.resolve(lar), classes.resolve("resource/context/" + lar));
+		copyFile(archive.resolve("config-schema.json"), target.resolve("config-schema.json"));
+		copyFile(archive.resolve("env-vars.json"), target.resolve("env-vars.json"));
+		// the tests need the archives and the base folder of the build
+		copyTree(archive, target.resolve("archive"), null);
+	}
+
+	private static void copyFile(Path from, Path to) throws IOException {
+		if (!Files.isRegularFile(from)) throw new IOException(from + " was not created");
+		Files.createDirectories(to.getParent());
+		Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING);
 	}
 
 	// MARK: Require-Extension

@@ -79,6 +79,13 @@
     <main.class>lucee.runtime.script.Main</main.class>
     <!-- the cache of the build (downloaded extensions, TestBox), -Dcache=... sets another one -->
     <cache>${project.basedir}/cache</cache>
+    <!-- TestBox runs the CFML tests and is needed to compile its archive, it needs the globber module (system/modules/globber), normally installed with CommandBox -->
+    <testbox.version>7.2.2</testbox.version>
+    <testbox.url>https://downloads.ortussolutions.com/ortussolutions/testbox/${testbox.version}/testbox-${testbox.version}.zip</testbox.url>
+    <globber.version>3.2.0</globber.version>
+    <globber.url>https://github.com/Ortus-Solutions/globber/archive/refs/tags/v${globber.version}.zip</globber.url>
+    <!-- true: the maven folder of the bundled extensions is not collected -->
+    <skipMavenBundle>false</skipMavenBundle>
   </properties>
 
   <build>
@@ -290,59 +297,6 @@ Built-Date: ${maven.build.timestamp}</echo>
               </target>
             </configuration>
           </execution>
-          <!-- the extensions and the bundles for the archives, see ant/build-single-jar.xml, the archives are created by Lucee itself (exec-maven-plugin below) -->
-          <execution>
-            <id>archives</id>
-            <phase>process-classes</phase>
-            <goals>
-              <goal>run</goal>
-            </goals>
-            <configuration>
-              <skip>${lucee.skip.archives}</skip>
-              <target>
-                <path id="nashorn.classpath">
-                  <pathelement path="ant/lib/nashorn-core-15.4.jar"/>
-                  <pathelement path="ant/lib/asm-9.5.jar"/>
-                  <pathelement path="ant/lib/asm-util-9.5.jar"/>
-                  <pathelement path="ant/lib/asm-commons-9.5.jar"/>
-                  <pathelement path="ant/lib/asm-tree-9.5.jar"/>
-                </path>
-                <pathconvert property="nashorn_classpath" refid="nashorn.classpath"/>
-                <dependencyfilesets prefix="mydeps."/>
-                <pathconvert property="dependencies" refid="mydeps.maven.project.dependencies"/>
-                <property name="version" value="${project.version}"/>
-                <property name="runtime_classpath" refid="maven.runtime.classpath"/>
-                <property name="outputDir" value="${project.build.outputDirectory}"/>
-                <property name="target" value="${project.build.directory}"/>
-                <property name="baseDir" value="${basedir}"/>
-                <property name="rootDir" value="${basedir}"/>
-                <property name="testcases" value="true"/>
-                <property name="compileTestBox" value="true"/>
-                <property name="buildLoaderJar" value="true"/>
-                <!-- build/BuildExtensions.java (process-resources) cleaned the temp folder and put the extensions in it -->
-                <property name="keepTemp" value="true"/>
-                <ant antfile="ant/build-single-jar.xml" target="archives-prepare"/>
-              </target>
-            </configuration>
-          </execution>
-          <!-- LDEV-7140 the archives that Lucee created (exec-maven-plugin) go into the jar, before it is packaged -->
-          <execution>
-            <id>archives-finish</id>
-            <phase>prepare-package</phase>
-            <goals>
-              <goal>run</goal>
-            </goals>
-            <configuration>
-              <skip>${lucee.skip.archives}</skip>
-              <target>
-                <property name="temp" location="${basedir}/temp"/>
-                <property name="outputDir" value="${project.build.outputDirectory}"/>
-                <property name="target" value="${project.build.directory}"/>
-                <property name="rootDir" value="${basedir}"/>
-                <ant antfile="ant/build-single-jar.xml" target="archives-finish"/>
-              </target>
-            </configuration>
-          </execution>
           <!-- LDEV-7014 the light (no bundled extensions) and zero (also no admin and documentation) jars, built from the shaded jar -->
           <execution>
             <id>variants</id>
@@ -390,6 +344,10 @@ Built-Date: ${maven.build.timestamp}</echo>
                 <property name="testcases" value="true"/>
                 <property name="buildLoaderJar" value="true"/>
                 <property name="jarName" value="${project.build.finalName}"/>
+                <property name="testboxVersion" value="${testbox.version}"/>
+                <property name="testboxURL" value="${testbox.url}"/>
+                <property name="globberVersion" value="${globber.version}"/>
+                <property name="globberURL" value="${globber.url}"/>
                 <ant antfile="ant/build-single-jar.xml" target="tests"/>
               </target>
             </configuration>
@@ -428,8 +386,7 @@ Built-Date: ${maven.build.timestamp}</echo>
       <!--
         LDEV-7140 creates the archives (lucee-context.lar, lucee-admin.lar, lucee-doc.lar, testbox.lar) and the files config-schema.json and env-vars.json.
         It needs a running Lucee: the freshly built classes (target/classes, with the runtime dependencies) are started by build/RunCfml.java,
-        which runs build/archives.cfs. After the "archives" execution of the antrun plugin (extensions and bundles in place, process-classes),
-        before "archives-finish" (prepare-package).
+        which runs build/archives.cfs. After "extensions", "context" (process-resources) and "maven" (process-classes), before "finish" (prepare-package).
       -->
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
@@ -448,7 +405,8 @@ Built-Date: ${maven.build.timestamp}</echo>
               <executable>${java.home}/bin/java</executable>
               <workingDirectory>${basedir}</workingDirectory>
               <arguments>
-                <argument>build/BuildExtensions.java</argument>
+                <argument>build/Build.java</argument>
+                <argument>extensions</argument>
                 <argument>${basedir}/core/src/main/java/META-INF/MANIFEST.MF</argument>
                 <argument>${basedir}</argument>
                 <argument>${cache}</argument>
@@ -457,6 +415,57 @@ Built-Date: ${maven.build.timestamp}</echo>
                 <argument>https://repo1.maven.org/maven2/</argument>
                 <argument>https://maven.lucee-services.com/</argument>
                 <argument>https://central.sonatype.com/repository/maven-snapshots/</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- LDEV-7140 the files of the context (CFML of the admin, the documentation ...) and TestBox, merged in temp/ for the archives -->
+          <execution>
+            <id>context</id>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${lucee.skip.archives}</skip>
+              <executable>${java.home}/bin/java</executable>
+              <workingDirectory>${basedir}</workingDirectory>
+              <arguments>
+                <argument>build/Build.java</argument>
+                <argument>context</argument>
+                <argument>${basedir}</argument>
+                <argument>${cache}</argument>
+                <argument>${basedir}/temp</argument>
+                <argument>${project.version}</argument>
+                <argument>${testbox.version}</argument>
+                <argument>${testbox.url}</argument>
+                <argument>${globber.version}</argument>
+                <argument>${globber.url}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- LDEV-7140 the maven folder of the bundled extensions (they get deployed to the local maven repository on first start), needs the compiled core -->
+          <execution>
+            <id>maven</id>
+            <phase>process-classes</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${lucee.skip.archives}</skip>
+              <executable>${java.home}/bin/java</executable>
+              <workingDirectory>${basedir}</workingDirectory>
+              <arguments>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>build/Build.java</argument>
+                <argument>maven</argument>
+                <argument>${basedir}/core/src/main/java/META-INF/MANIFEST.MF</argument>
+                <argument>${basedir}</argument>
+                <argument>${cache}</argument>
+                <argument>${project.build.outputDirectory}</argument>
+                <argument>${skipMavenBundle}</argument>
+                <argument>https://repo1.maven.org/maven2/</argument>
+                <argument>https://maven.lucee-services.com/</argument>
               </arguments>
             </configuration>
           </execution>
@@ -488,6 +497,26 @@ Built-Date: ${maven.build.timestamp}</echo>
                 <argument>-Dlucee.compiler.java.version=${maven.compiler.release}</argument>
                 <argument>build/RunCfml.java</argument>
                 <argument>build/archives.cfs</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- LDEV-7140 the archives that Lucee created go into the jar, before it is packaged -->
+          <execution>
+            <id>finish</id>
+            <phase>prepare-package</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${lucee.skip.archives}</skip>
+              <executable>${java.home}/bin/java</executable>
+              <workingDirectory>${basedir}</workingDirectory>
+              <arguments>
+                <argument>build/Build.java</argument>
+                <argument>finish</argument>
+                <argument>${basedir}/temp</argument>
+                <argument>${project.build.outputDirectory}</argument>
+                <argument>${project.build.directory}</argument>
               </arguments>
             </configuration>
           </execution>
