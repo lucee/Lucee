@@ -236,8 +236,12 @@ Create Datasource --->
 											<br><b>#stText.setting.inspectTemplateInterval#</b>
 											<div class="comment">#stText.setting.inspectTemplateIntervalDesc#</div>
 
-											<input type="text" name="inspectTemplateIntervalSlow" value="#settings.inspectTemplateIntervalSlow?:"10000"#" size="6"> #stText.setting.inspectTemplateIntervalSlow#<br>
-											<input type="text" name="inspectTemplateIntervalFast" value="#settings.inspectTemplateIntervalFast?:"100"#" size="6"> #stText.setting.inspectTemplateIntervalFast#<br>
+											<cfinputClassic type="text" name="inspectTemplateIntervalSlow" value="#settings.inspectTemplateIntervalSlow?:"10000"#" size="6"
+												validate="regex" pattern="^[1-9][0-9]{0,8}$"
+												message="#stText.setting.inspectTemplateIntervalSlow##stText.setting.inspectTemplateIntervalError#"> #stText.setting.inspectTemplateIntervalSlow#<br>
+											<cfinputClassic type="text" name="inspectTemplateIntervalFast" value="#settings.inspectTemplateIntervalFast?:"100"#" size="6"
+												validate="regex" pattern="^[1-9][0-9]{0,8}$"
+												message="#stText.setting.inspectTemplateIntervalFast##stText.setting.inspectTemplateIntervalError#"> #stText.setting.inspectTemplateIntervalFast#<br>
 										</cfif>
 									</td>
 								</tr>
