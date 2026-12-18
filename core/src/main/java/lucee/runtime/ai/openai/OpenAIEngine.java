@@ -12,6 +12,7 @@ import java.util.Map;
 
 import org.apache.http.Header;
 import org.apache.http.HttpEntity;
+import org.apache.http.HttpMessage;
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpDelete;
@@ -311,11 +312,15 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 		return multiPartSupported;
 	}
 
+	void setAuthorization(HttpMessage msg) {
+		if (!Util.isEmpty(secretKey, true)) msg.setHeader("Authorization", "Bearer " + secretKey);
+	}
+
 	@Override
 	public List<AIModel> getModels() throws PageException {
 		try {
 			HttpGet get = new HttpGet(new URL(baseURL, "models").toExternalForm());
-			get.setHeader("Authorization", "Bearer " + secretKey);
+			setAuthorization(get);
 			get.setHeader("Content-Type", AIUtil.createJsonContentType(charset));
 
 			RequestConfig config = AISessionSupport.setRedirect(AISessionSupport.setTimeout(RequestConfig.custom(), getConnectTimeout(), getSocketTimeout())).build();
@@ -374,7 +379,7 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 				// Create HttpPost request
 				HttpPost post = new HttpPost(url);
 				post.setHeader("Content-Type", AIUtil.createJsonContentType(charset));
-				post.setHeader("Authorization", "Bearer " + secretKey);
+				setAuthorization(post);
 
 				Struct sct = new StructImpl();
 				sct.set("training_file", trainingFileId);
@@ -416,7 +421,7 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 			try (CloseableHttpClient httpClient = AIUtil.createHttpClient(baseURL.getHost())) {
 				// Create HttpPost request
 				HttpPost uploadFile = new HttpPost(url);
-				uploadFile.setHeader("Authorization", "Bearer " + secretKey);
+				setAuthorization(uploadFile);
 
 				// Build the multipart entity
 				MultipartEntityBuilder builder = MultipartEntityBuilder.create();
@@ -468,7 +473,7 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 			try (CloseableHttpClient httpClient = AIUtil.createHttpClient(baseURL.getHost())) {
 				// Create HttpPost request
 				HttpGet get = new HttpGet(url);
-				get.setHeader("Authorization", "Bearer " + secretKey);
+				setAuthorization(get);
 
 				// Execute the request
 				try (CloseableHttpResponse response = httpClient.execute(get)) {
@@ -526,7 +531,7 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 			try (CloseableHttpClient httpClient = AIUtil.createHttpClient(baseURL.getHost())) {
 				// Create HttpPost request
 				HttpGet get = new HttpGet(url);
-				get.setHeader("Authorization", "Bearer " + secretKey);
+				setAuthorization(get);
 
 				// Execute the request
 				try (CloseableHttpResponse response = httpClient.execute(get)) {
@@ -580,7 +585,7 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 
 			// Create HttpGet request
 			HttpGet get = new HttpGet(url);
-			get.setHeader("Authorization", "Bearer " + secretKey);
+			setAuthorization(get);
 
 			// Execute the request
 			CloseableHttpResponse response = httpClient.execute(get);
@@ -618,7 +623,7 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 			try (CloseableHttpClient httpClient = AIUtil.createHttpClient(baseURL.getHost())) {
 				// Create HttpPost request
 				HttpDelete get = new HttpDelete(url);
-				get.setHeader("Authorization", "Bearer " + secretKey);
+				setAuthorization(get);
 
 				// Execute the request
 				try (CloseableHttpResponse response = httpClient.execute(get)) {
