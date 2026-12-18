@@ -186,6 +186,40 @@ public final class JavaSettingsImpl implements JavaSettings {
 		return js;
 	}
 
+	/**
+	 * merges the settings of the Application.cfc with the settings of the config, the single value settings
+	 * defined in the Application.cfc win over the ones from the config (LDEV-7176)
+	 *
+	 * @param data the javasettings struct as defined in the Application.cfc
+	 */
+	public static JavaSettings mergeApplication(Config config, JavaSettings app, JavaSettings server, Struct data) {
+		JavaSettingsImpl merged = (JavaSettingsImpl) merge(config, app, server);
+
+		Boolean loadCFMLClassPath = toLoadCFMLClassPath(data);
+		if (loadCFMLClassPath == null) loadCFMLClassPath = server.loadCFMLClassPath();
+		boolean reloadOnChange = Caster.toBooleanValue(data.get(KeyConstants._reloadOnChange, null), server.reloadOnChange());
+		int watchInterval = Caster.toIntValue(data.get(KeyConstants._watchInterval, null), server.watchInterval());
+
+		if (merged.loadCFMLClassPath == loadCFMLClassPath && merged.reloadOnChange == reloadOnChange && merged.watchInterval == watchInterval) return merged;
+
+		// the id stays the same, because these settings have no influence on the classes that get loaded
+		String key = merged._id.key + ":" + loadCFMLClassPath + ":" + reloadOnChange + ":" + watchInterval;
+		JavaSettings js = ((ConfigPro) config).getJavaSettings(key);
+		if (js != null) return js;
+
+		js = new JavaSettingsImpl(merged._id, config, merged.poms, merged.osgis, merged.resources, merged.bundles, loadCFMLClassPath, reloadOnChange, watchInterval,
+				merged.watchedExtensions);
+		((ConfigPro) config).setJavaSettings(key, js);
+		return js;
+	}
+
+	private static Boolean toLoadCFMLClassPath(Struct data) {
+		if (data == null) return null;
+		Boolean loadCFMLClassPath = Caster.toBoolean(data.get(KeyConstants._loadCFMLClassPath, null), null);
+		if (loadCFMLClassPath == null) loadCFMLClassPath = Caster.toBoolean(data.get(KeyConstants._loadColdFusionClassPath, null), null);
+		return loadCFMLClassPath;
+	}
+
 	private static Id merge(Id left, Id right) {
 		Set<String> set = new HashSet<>();
 		for (String s: left.data) {
@@ -535,12 +569,7 @@ public final class JavaSettingsImpl implements JavaSettings {
 		}
 
 		// loadCFMLClassPath
-		Boolean loadCFMLClassPath = Caster.toBoolean(data == null ? null : data.get(KeyConstants._loadCFMLClassPath, null), null);
-		if (loadCFMLClassPath == null) {
-			loadCFMLClassPath = Caster.toBoolean(data == null ? null : data.get(KeyConstants._loadColdFusionClassPath, null), null);
-
-		}
-		loadCFMLClassPath = Boolean.TRUE.equals(loadCFMLClassPath);
+		boolean loadCFMLClassPath = Boolean.TRUE.equals(toLoadCFMLClassPath(data));
 		names.add("loadCFMLClassPath:" + loadCFMLClassPath);
 
 		// reloadOnChange
