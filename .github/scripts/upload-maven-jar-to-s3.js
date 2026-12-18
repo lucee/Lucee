@@ -5,7 +5,9 @@
 //   org/lucee/<artifactId>/maven-metadata.xml
 // The jar and the optional POM are downloaded from the given URLs. Without a POM URL the POM embedded in the jar
 // (META-INF/maven/org.lucee/<artifactId>/pom.xml) is used, when there is one. A version that is already there is never overwritten.
-// When R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY are set, the files are also uploaded to R2 (LDEV-6804).
+// When R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY are set, the files are uploaded to R2 (LDEV-6804);
+// maven-metadata.xml is not written to R2 (the Maven bridge generates it). S3 is only written when its credentials are
+// passed (INPUT_S3_ACCESS_KEY / INPUT_S3_SECRET_KEY; upload-maven-jar.yml passes them only with the variable S3_UPLOAD=true).
 //
 // Batch mode: INPUT_BATCH_URL is an https URL of a list with one entry per line, "artifactId,version,jar_url[,pom_url]"
 // (CSV, an optional header line is ignored) or a JSON array of { "artifactId", "version", "jar_url", "pom_url" }.
@@ -15,7 +17,7 @@
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
-import { r2Config, r2Key, uploadToR2 } from './r2.js';
+import { r2Config, r2Exists, r2Key, uploadToR2 } from './r2.js';
 import { DEFAULT_ORG_LUCEE_PREFIX, mavenTimestamp } from './maven-group-metadata.js';
 import { artifactMetadataXml, versionMetadataXml, readZip, client, getText } from './upload-extension-to-s3.js';
 
@@ -150,7 +152,7 @@ async function uploadOne({ artifactId, version, jarUrl, pomUrl, dryRun, bucket, 
   const puts = planUpload({ artifactId, version, jar, pom, ts });
   const base = `${DEFAULT_ORG_LUCEE_PREFIX}${artifactId}/`;
   const r2 = r2Config(process.env);
-  if (!dryRun && !process.env.INPUT_S3_ACCESS_KEY) throw new Error('no S3 credentials, they are needed to check that the version does not exist yet');
+  if (!dryRun && !process.env.INPUT_S3_ACCESS_KEY && !r2.enabled) throw new Error('neither S3 credentials nor R2 are configured, nothing to upload to');
 
   // never overwrite: the public repositories (S3 and R2 are both behind them), the jar and the artifact metadata in S3
   const rel = `${base}${version}/${artifactId}-${version}.jar`;
@@ -159,16 +161,22 @@ async function uploadOne({ artifactId, version, jarUrl, pomUrl, dryRun, bucket, 
     if (res.status === 200) throw new AlreadyExists(`org.lucee:${artifactId}:${version} already exists at ${host}${rel}, it is not overwritten`);
     if (res.status !== 404) throw new Error(`could not check if ${host}${rel} exists, status code ${res.status}`);
   }
+  // and the jar in R2 itself (the public repositories may still answer from a cache)
+  if (r2.enabled && (await r2Exists(r2, r2Key(r2, rel, version)) || await r2Exists(r2, r2Key(r2, rel + '.sha1', version)))) {
+    throw new AlreadyExists(`org.lucee:${artifactId}:${version} already exists in R2, it is not overwritten`);
+  }
   let c = null;
   if (process.env.INPUT_S3_ACCESS_KEY) {
     c = await client(process.env.INPUT_S3_ACCESS_KEY, process.env.INPUT_S3_SECRET_KEY, bucket, region);
     const meta = await getText(c, bucket, `${base}maven-metadata.xml`);
     if (await getText(c, bucket, rel + '.sha1') !== null || (meta && meta.includes(`<version>${version}</version>`))) throw new AlreadyExists(`org.lucee:${artifactId}:${version} already exists, it is not overwritten`);
   }
-  else log('dry run without S3 credentials, the S3 metadata was not checked', 'WARN');
+  else log('no S3 credentials, S3 is neither checked nor written (R2 only)');
   if (dryRun) {
-    puts.forEach(p => log(`DRY RUN would upload ${bucket}/${p.key}`));
-    log(`DRY RUN would update ${base}maven-metadata.xml`);
+    if (c) {
+      puts.forEach(p => log(`DRY RUN would upload ${bucket}/${p.key}`));
+      log(`DRY RUN would update ${base}maven-metadata.xml`);
+    }
     if (r2.enabled) puts.forEach(p => log(`DRY RUN would upload to R2 ${r2.bucket}/${r2Key(r2, p.key, version)}`));
     return 'dry-run';
   }
@@ -231,7 +239,7 @@ async function run() {
   const dryRun = process.env.INPUT_DRY_RUN === 'true';
   const bucket = process.env.INPUT_S3_BUCKET;
   const region = process.env.INPUT_S3_REGION || 'us-east-1';
-  if (!bucket) throw new Error('INPUT_S3_BUCKET is required');
+  if (!bucket && process.env.INPUT_S3_ACCESS_KEY) throw new Error('INPUT_S3_BUCKET is required with S3 credentials');
   if (batchUrl) {
     if (artifactId || version || jarUrl || pomUrl) throw new Error('use either batch_url or artifact_id, version and jar_url, not both');
     return runBatch(batchUrl, { dryRun, bucket, region });

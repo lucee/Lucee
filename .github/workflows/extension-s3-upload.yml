@@ -1,4 +1,8 @@
-# Reusable workflow (LDEV-XXXX): uploads one extension build into the Maven layout on the lucee-downloads bucket (cdn.lucee.org)
+# Reusable workflow (LDEV-XXXX): uploads one extension build into the Maven layout of the R2 bucket behind maven.lucee-services.com.
+# The S3 bucket lucee-downloads (and its metadata, see below) is only written when the variable S3_UPLOAD is "true" in the calling
+# repository (or the org); otherwise the S3 credentials are not passed to the script and only R2 is written (no metadata, the
+# Maven bridge generates it).
+# S3 (with S3_UPLOAD=true):
 #   org/lucee/<artifactId>/<version>/<artifactId>-<version>.lex (+ -lite.lex, .pom, .sha1) and updates the version,
 #   artifact and org/lucee group metadata + index.html, like organize-extensions.yml does by hand.
 # RC/BETA/ALPHA builds also upload the extension's own org.lucee jar(s) from the full .lex (not on Maven Central, the lite .lex
@@ -68,7 +72,7 @@ jobs:
       - name: Check S3 and R2 configuration
         id: creds
         env:
-          K: ${{ secrets.S3_ACCESS_ID_DOWNLOAD }}
+          K: ${{ vars.S3_UPLOAD == 'true' && secrets.S3_ACCESS_ID_DOWNLOAD || '' }}
           R2: ${{ vars.R2_ENDPOINT != '' && vars.R2_BUCKET != '' }}
         run: |
           if [ -z "$K" ] && [ "$R2" != "true" ]; then
@@ -101,7 +105,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Upload to S3 and R2 (Maven layout)
+      - name: Upload to R2 (Maven layout)
         if: steps.creds.outputs.ok == 'true'
         working-directory: lucee-scripts/.github/scripts
         env:
@@ -109,8 +113,9 @@ jobs:
           INPUT_ARTIFACT_ID: ${{ inputs.artifact-id }}
           INPUT_DIR: ${{ github.workspace }}/ext
           INPUT_DRY_RUN: ${{ inputs.dry-run }}
-          INPUT_S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_ID_DOWNLOAD }}
-          INPUT_S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY_DOWNLOAD }}
+          # S3 only with the variable S3_UPLOAD=true, otherwise R2 only
+          INPUT_S3_ACCESS_KEY: ${{ vars.S3_UPLOAD == 'true' && secrets.S3_ACCESS_ID_DOWNLOAD || '' }}
+          INPUT_S3_SECRET_KEY: ${{ vars.S3_UPLOAD == 'true' && secrets.S3_SECRET_KEY_DOWNLOAD || '' }}
           INPUT_S3_BUCKET: lucee-downloads
           INPUT_S3_REGION: us-east-1
           R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}
