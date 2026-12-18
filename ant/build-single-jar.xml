@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   LDEV-6711: the part of the build of the single jar that is not done by Maven itself.
-  The root pom.xml compiles loader and core into one folder, this file is called (by the antrun plugin of the root pom)
-  with that folder as "outputDir" and does what needs a running Lucee or the extension cache:
-  - the archives (lucee-context.lar, lucee-admin.lar, lucee-doc.lar, testbox.lar) and the json files, created by Lucee itself:
-    archives-prepare (this file), then build/RunCfml.java with build/archives.cfs (exec-maven-plugin, LDEV-7140), then archives-finish (this file)
-  - the bundled extensions, bundles and maven artifacts that are added to the jar
-  The properties (rootDir, outputDir, version, dependencies, runtime_classpath ...) are handed over by the root pom.
+  The root pom.xml compiles loader and core into one folder and calls this file (the antrun plugin of the root pom) with the properties
+  (rootDir, outputDir, target, version, dependencies, runtime_classpath ...) for what is left of the Ant build:
+  - tests: runs the CFML test cases against the jar that was built
+  - variants: the light and zero jars
+  - publish: uploads the build to maven.lucee-services.com
+  The archives, the extensions and the context files are created by build/Build.java and build/RunCfml.java (LDEV-7140, exec-maven-plugin).
 -->
-<project default="archives-prepare" basedir="${rootDir}" name="luceeSingleJar">
+<project default="tests" basedir="${rootDir}" name="luceeSingleJar">
 
   <!-- the libraries that are shaded into the jar (ASM, commons-pool2) must not be in the classpath of the tests, the jar brings them with the relocated names -->
   <path id="runtime_classpath_all">
@@ -35,38 +35,8 @@
 
   <import file="build-core.xml"/>
 
-  <!-- LDEV-7140 everything the archive script needs: the files of the context, TestBox, the maven folder of the extensions, the bundles in the base folder of Lucee (the extensions are in place, build/BuildExtensions.java) -->
-  <target name="archives-prepare" depends="copyDeployFiles,__extract_testbox,addMavenDependencies,addBundles">
-    <echots message="copy bundles in place"/>
-    <addBundles
-      bundles="${dependencies}"
-      target="${temp}/archive/base/lucee-server/bundles"
-      coremanifest="${coreManifest}"/>
-
-    <echots message="done, the archives are created by build/archives.cfs (exec-maven-plugin)"/>
-  </target>
-
-  <!--
-    LDEV-7140 puts what build/archives.cfs created in place: the archives in the jar, the json files next to it, the base folder for the tests.
-    No init here (it cleans the temp folder), the folders come from the pom.xml: temp, outputDir, target
-  -->
-  <target name="archives-finish">
-    <property name="trgLoader" location="${target}"/>
-    <echots message="copy the generated archives in place"/>
-    <copy file="${temp}/archive/lucee-context.lar" tofile="${outputDir}/resource/context/lucee-context.lar"/>
-    <copy file="${temp}/archive/lucee-admin.lar" tofile="${outputDir}/resource/context/lucee-admin.lar"/>
-    <copy file="${temp}/archive/lucee-doc.lar" tofile="${outputDir}/resource/context/lucee-doc.lar"/>
-    <copy file="${temp}/archive/config-schema.json" tofile="${trgLoader}/config-schema.json"/>
-    <copy file="${temp}/archive/env-vars.json" tofile="${trgLoader}/env-vars.json"/>
-
-    <!-- the tests need the archives and the base folder of the build, see the target "tests" -->
-    <copy todir="${target}/archive" includeemptydirs="true">
-      <fileset dir="${temp}/archive" includes="**"/>
-    </copy>
-  </target>
-
   <!-- runs the CFML test cases with the jar that was built (${temp}/lucee.jar), the archives of the build are used, see __build_testbox in build-core.xml -->
-  <target name="tests" depends="copyDeployFiles">
+  <target name="tests" depends="init,check">
     <!-- init cleans the temp folder, what the tests need from the build is put back: the archives (base folder, testbox.lar), the jar -->
     <copy todir="${temp}/archive" includeemptydirs="true">
       <fileset dir="${target}/archive" includes="**"/>

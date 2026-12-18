@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project default="lucee" basedir="${rootDir}" name="luceeCore"
     xmlns:if="ant:if"
-    xmlns:unless="ant:unless"
     xmlns:rsel="antlib:org.apache.tools.ant.types.resources.selectors"
     xmlns:resolver="antlib:org.apache.maven.resolver.ant">
   <description>
@@ -10,13 +9,7 @@
 
   <property name="build.compiler" value="extJavac"/>
   
-  <property name="testboxVersion" value="7.2.2"/>
-  <property name="testboxURL" 
-    value="https://downloads.ortussolutions.com/ortussolutions/testbox/${testboxVersion}/testbox-${testboxVersion}.zip"/>
-  <!-- TestBox needs the globber module (system/modules/globber), it is normally installed with CommandBox, so we download it separately -->
-  <property name="globberVersion" value="3.2.0"/>
-  <property name="globberURL" 
-    value="https://github.com/Ortus-Solutions/globber/archive/refs/tags/v${globberVersion}.zip"/>
+  <!-- testboxVersion, testboxURL, globberVersion and globberURL come from the pom.xml -->
   <property name="extURLMaven" value="https://repo1.maven.org/maven2/"/>
   <property name="extURLCDN" value="https://maven.lucee-services.com/"/>
   <property name="extURLSnapshot" value="https://central.sonatype.com/repository/maven-snapshots/"/>
@@ -43,7 +36,6 @@
   
   <import file="../ant/build-utils.xml"/>
   <import file="../ant/build-extensions.xml"/>
-  <import file="../ant/build-bundles.xml"/>
 
 <!-- TODO get the version number from manifest.mf -->
   
@@ -224,8 +216,7 @@
     <!-- Create the time stamp -->
     <tstamp/>
 
-    <!-- LDEV-7140 build/BuildExtensions.java cleans the temp folder and puts the extensions in it (keepTemp), the tests start with a clean one -->
-    <delete dir="${temp}" unless:set="keepTemp"/>
+    <delete dir="${temp}"/>
 
     <!-- Create the  directory structure needed -->
     <mkdir dir="${core}"/>
@@ -240,90 +231,6 @@
       <mkdir dir="${temp}/loader/extensions/"/>
     </target> 
 
-  <!--
-    MARK: Prepare Core
-  -->
-  <target name="copyDeployFiles" depends="init,check" description="copy files from source/cfml to source/java/core/src/resource">
-    <echots message="copying files from ${srcCFML} and ${srcCore}/resource to ${tmpContext}/cfml"/>
-
-    <!-- context files are both under cfml and java, merge them in a temp directory, avoid duplicated files  -->
-
-    <copy todir="${tmpContext}/context" overwrite="true">
-      <fileset dir="${srcCore}/resource/">
-        <include name="**/*"/>
-      </fileset>
-    </copy>
-
-    <copy todir="${tmpContext}/cfml" overwrite="true">
-      <fileset dir="${srcCFML}/context">
-        <include name="**/*"/>
-      </fileset>
-    </copy>
-    
-    <copy todir="${tmpContext}/cfml/doc" overwrite="true">
-      <fileset dir="${srcCFML}/context/doc">
-        <include name="**/*"/>
-      </fileset>
-    </copy>
-
-    <copy todir="${tmpContext}/context/admin/resources/language/" overwrite="true">
-      <fileset dir="${srcCFML}/context/admin/resources/language/">
-        <include name="*.json"/>
-      </fileset>
-    </copy>
-
-    <copy todir="${tmpContext}/cfml/gateway"  overwrite="true">
-      <fileset dir="${srcCFML}/context/gateway">
-        <include name="*.cfm"/>
-        <include name="*.cfc"/>
-        <include name="*.xml"/>
-        <include name="*.json"/>
-      </fileset>
-    </copy>
-
-    <copy todir="${tmpContext}/cfml/templates/error"  overwrite="true">
-      <fileset dir="${srcCFML}/context/templates/error">
-        <include name="*.cfm"/>
-        <include name="*.cfc"/>
-        <include name="*.xml"/>
-        <include name="*.json"/>
-      </fileset>
-    </copy>
-
-    <copy todir="${tmpContext}/context/admin/plugin"  overwrite="true">
-      <fileset dir="${srcCFML}/context/admin/plugin">
-        <include name="**/*.cfm"/>
-        <include name="**/*.cfc"/>
-        <include name="**/*.xml"/>
-        <include name="**/*.json"/>
-      </fileset>
-    </copy>
-
-    <!--  separate the lucee context from the admin and docs -->
-    <copy todir="${tmpContext}/cfml-context">
-      <fileset dir="${tmpContext}/cfml/">
-        <include name="**/*"/>
-        <exclude name="admin/**"/>
-        <exclude name="doc/**"/>
-      </fileset>
-    </copy>
-
-    <copy todir="${tmpContext}/cfml-context/admin/resources/language/" overwrite="true">
-      <fileset dir="${srcCFML}/context/admin/resources/language/">
-        <include name="*.json"/>
-      </fileset>
-    </copy>
-
-    <copy todir="${tmpContext}/cfml-context/admin/plugin"  overwrite="true">
-      <fileset dir="${srcCFML}/context/admin/plugin">
-        <include name="**/*.cfm"/>
-        <include name="**/*.cfc"/>
-        <include name="**/*.xml"/>
-        <include name="**/*.json"/>
-      </fileset>
-    </copy>
-
-  </target>
 
 <!--
   MARK: TestBox
@@ -532,26 +439,5 @@
     <echo level="info">${exc4}</echo>
 </target>
 
-  <!--
-    copy the maven folder of the bundled (full) extensions into ${goal}/maven
-    (including .sha1 files and .index), they get deployed to the local maven repository on first start
-  -->
-  <target name="addMavenDependencies" if="buildLoaderJar" unless="skipMavenBundle">
-    <echots message="collect maven dependencies of the bundled extensions"/>
-    <delete dir="${goal}/maven" quiet="true"/>
-    <java classname="lucee.runtime.mvn.MavenBundleCollector" fork="true" failonerror="true">
-      <classpath>
-        <pathelement location="${core}"/>
-        <pathelement location="${temp}/loader"/>
-        <pathelement path="${runtime_classpath}"/>
-      </classpath>
-      <arg value="${coreManifest}"/>
-      <arg value="${cache}"/>
-      <arg value="${goal}/maven"/>
-      <arg value="${goal}/extensions"/>
-      <arg value="${extURLMaven}"/>
-      <arg value="${extURLCDN}"/>
-    </java>
-  </target>
 
 </project>
