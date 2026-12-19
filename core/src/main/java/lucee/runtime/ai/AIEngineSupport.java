@@ -1,5 +1,8 @@
 package lucee.runtime.ai;
 
+import java.net.URL;
+import java.nio.charset.Charset;
+import java.nio.charset.IllegalCharsetNameException;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -7,9 +10,14 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 import lucee.commons.io.log.LogUtil;
+import lucee.commons.lang.ExceptionUtil;
+import lucee.commons.lang.StringUtil;
+import lucee.commons.net.HTTPUtil;
 import lucee.runtime.db.ClassDefinition;
+import lucee.runtime.exp.ApplicationException;
 import lucee.runtime.exp.PageException;
 import lucee.runtime.op.Caster;
+import lucee.runtime.op.Decision;
 import lucee.runtime.type.Collection.Key;
 import lucee.runtime.type.Struct;
 
@@ -67,6 +75,39 @@ public abstract class AIEngineSupport implements AIEngine {
 
 	public static void log(Exception e) {
 		LogUtil.log("ai", "ai", e);
+	}
+
+	public static URL checkUrl(String url) throws ApplicationException {
+		try {
+			return HTTPUtil.toURL(url, HTTPUtil.ENCODED_AUTO);
+		}
+		catch (Exception e) {
+			ApplicationException ae = new ApplicationException("property [url]: [" + url + "] is not a valid URL");
+			ExceptionUtil.initCauseEL(ae, e);
+			throw ae;
+		}
+	}
+
+	public static void checkCharset(String charset) throws ApplicationException {
+		try {
+			if (!Charset.isSupported(charset))
+				throw new ApplicationException("property [charset]: [" + charset + "] is not supported");
+		}
+		catch (IllegalCharsetNameException e) {
+			ApplicationException ae = new ApplicationException("property [charset]: [" + charset + "] is not supported");
+			ExceptionUtil.initCauseEL(ae, e);
+			throw ae;
+		}
+	}
+
+	public static Double checkTemperature(Object value) throws ApplicationException {
+		if (value == null || StringUtil.isEmpty(Caster.toString(value, null), true)) return null;
+		if (!Decision.isNumber(value))
+			throw new ApplicationException("property [temperature] should be a number between 0 and 1, was [" + value + "]");
+		Double temperature = Caster.toDouble(value, null);
+		if (temperature < 0D || temperature > 1D)
+			throw new ApplicationException("property [temperature] should be a number between 0 and 1, was [" + temperature + "]");
+		return temperature;
 	}
 
 	@Override

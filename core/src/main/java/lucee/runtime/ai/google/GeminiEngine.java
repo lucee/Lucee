@@ -80,6 +80,7 @@ public final class GeminiEngine extends AIEngineSupport {
 		// base URL
 		String str = Caster.toStringTrim(props.remove(KeyConstants._URL, null), null);
 		if (!Util.isEmpty(str, true)) {
+			AIEngineSupport.checkUrl(str);
 			baseURL = str;
 			if (!baseURL.endsWith("/")) baseURL += '/';
 		}
@@ -106,10 +107,8 @@ public final class GeminiEngine extends AIEngineSupport {
 		conversationSizeLimit = Caster.toIntValue(props.remove(KeyConstants._conversationSizeLimit, null), DEFAULT_CONVERSATION_SIZE_LIMIT);
 
 		// temperature
-		temperature = Caster.toDouble(props.remove(KeyConstants._temperature, null), null);
-		if (temperature != null && (temperature < 0D || temperature > 1D)) {
-			throw new ApplicationException("temperature has to be a number between 0 and 1, now it is [" + temperature + "]");
-		}
+		Object temperatureValue = props.remove(KeyConstants._temperature, null);
+		temperature = AIEngineSupport.checkTemperature(temperatureValue);
 
 		// location
 		location = Caster.toStringTrim(props.remove(KeyConstants._location, null), DEFAULT_LOCATION);
@@ -125,6 +124,7 @@ public final class GeminiEngine extends AIEngineSupport {
 		// charset
 		charset = Caster.toStringTrim(props.remove(KeyConstants._charset, null), DEFAULT_CHARSET);
 		if (Util.isEmpty(charset, true)) charset = DEFAULT_CHARSET;
+		AIEngineSupport.checkCharset(charset);
 
 		// model
 		model = Caster.toStringTrim(props.remove(KeyConstants._model, null), null);
@@ -136,7 +136,7 @@ public final class GeminiEngine extends AIEngineSupport {
 				appendix = " Available models for this engine are [" + models + "]";
 			}
 
-			throw new ApplicationException("the property [model] is required for a OpenAI Engine!." + appendix);
+			throw new ApplicationException("the property [model] is required for the Gemini Engine." + appendix);
 		}
 
 		// responseSchema
