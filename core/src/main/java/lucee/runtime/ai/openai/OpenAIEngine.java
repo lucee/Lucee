@@ -28,7 +28,6 @@ import lucee.commons.io.IOUtil;
 import lucee.commons.io.res.Resource;
 import lucee.commons.lang.StringUtil;
 import lucee.commons.lang.mimetype.MimeType;
-import lucee.commons.net.HTTPUtil;
 import lucee.loader.util.Util;
 import lucee.runtime.ai.AIEngine;
 import lucee.runtime.ai.AIEngineFile;
@@ -196,18 +195,12 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 			str = Caster.toStringTrim(props.remove(KeyConstants._URL, null), null);
 			if (!Util.isEmpty(str, true)) {
 				if (!str.endsWith("/")) str += "/";
-				try {
-					baseURL = HTTPUtil.toURL(str.trim(), HTTPUtil.ENCODED_AUTO);
+				baseURL = AIEngineSupport.checkUrl(str);
 
-					if (baseURL.equals(DEFAULT_URL_OPENAI)) label = "ChatGPT";
-					if (baseURL.equals(DEFAULT_URL_PERPLEXITY)) label = "Perplexity";
-					if (baseURL.equals(DEFAULT_URL_DEEPSEEK)) label = "DeepSeek";
-					if (baseURL.equals(DEFAULT_URL_GROK)) label = "Grok";
-
-				}
-				catch (Exception e) {
-					throw Caster.toPageException(e);
-				}
+				if (baseURL.equals(DEFAULT_URL_OPENAI)) label = "ChatGPT";
+				if (baseURL.equals(DEFAULT_URL_PERPLEXITY)) label = "Perplexity";
+				if (baseURL.equals(DEFAULT_URL_DEEPSEEK)) label = "DeepSeek";
+				if (baseURL.equals(DEFAULT_URL_GROK)) label = "Grok";
 			}
 			else baseURL = DEFAULT_URL_OPENAI;
 		}
@@ -230,6 +223,7 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 		// charset
 		charset = Caster.toStringTrim(props.remove(KeyConstants._charset, null), DEFAULT_CHARSET);
 		if (Util.isEmpty(charset, true)) charset = DEFAULT_CHARSET;
+		AIEngineSupport.checkCharset(charset);
 
 		// model
 		model = Caster.toStringTrim(props.remove(KeyConstants._model, null), null);
@@ -244,15 +238,12 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 				appendix = " There are no models available.";
 			}
 
-			if (Util.isEmpty(model, true)) throw new ApplicationException("the property [model] is required for a OpenAI Engine!." + appendix);
+			if (Util.isEmpty(model, true)) throw new ApplicationException("the property [model] is required for the OpenAI Engine." + appendix);
 		}
 
 		// temperature
-		temperature = Caster.toDouble(props.remove(KeyConstants._temperature, null), null);
-		if (temperature != null && (temperature < 0D || temperature > 1D)) {
-			throw new ApplicationException("temperature has to be a number between 0 and 1, now it is [" + temperature + "]");
-		}
-
+		Object temperatureValue = props.remove(KeyConstants._temperature, null);
+		temperature = AIEngineSupport.checkTemperature(temperatureValue);
 		// message
 		systemMessage = Caster.toStringTrim(props.remove(KeyConstants._message, null), null);
 		if (!Util.isEmpty(systemMessage, true)) systemMessage = systemMessage.trim();

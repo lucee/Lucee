@@ -82,6 +82,13 @@ Redirtect to entry --->
 				</thead>
 				<tbody>
 					<cfloop query="connections">
+						<cfif len(trim(connections.error?:""))>
+							<tr>
+								<td><input type="checkbox" class="checkbox" name="row_#connections.currentrow#" value="#connections.currentrow#"></td>
+								<td nowrap><input type="hidden" name="name_#connections.currentrow#" value="#connections.name#">#connections.name#</td>
+								<td colspan="4"><span class="CheckError">#encodeForHTML(connections.error)#</span></td>
+							</tr>
+						<cfelse>
 						<cftry>
 							<cfset driver=drivers[connections.class]>
 							<cfcatch><cfcontinue></cfcatch>
@@ -98,6 +105,8 @@ Redirtect to entry --->
 								#renderEditButton("#request.self#?action=#url.action#&action2=create&name=#Hash(connections.name)#")#
 							</td>
 						</tr>
+
+						</cfif>
 					<cfif StructKeyExists(stVeritfyMessages, connections.name)>
 						<tr>
 							<td colspan="6" align="center">

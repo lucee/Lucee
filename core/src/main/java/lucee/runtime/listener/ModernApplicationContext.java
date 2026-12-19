@@ -855,7 +855,7 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 		if (!aiFactoriesInit) {
 			Struct sctAI = Caster.toStruct(get(component, KeyConstants._ai, null), null);
 			if (sctAI != null) {
-				aiFactories = ConfigFactoryImpl._loadAI(config, sctAI);
+				aiFactories = ConfigFactoryImpl._loadAI(config, sctAI, new HashMap<>());
 			}
 			aiFactoriesInit = true;
 		}

@@ -773,7 +773,10 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 			// we only load this for the server context
 			Struct ai = ConfigUtil.getAsStruct(config, root, false, "ai");
 			if (ai != null) {
-				return _loadAI(config, ai);
+				Map<String, String> errors = new HashMap<>();
+				Map<String, AIEngine> loaded = _loadAI(config, ai, errors);
+				config.aiEngineErrors = errors;
+				return loaded;
 			}
 		}
 		catch (Exception ex) {
@@ -782,26 +785,28 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 		return defaultValue;
 	}
 
-	public static Map<String, AIEngine> _loadAI(Config config, Struct ai) {
-		String strId;
+	public static Map<String, AIEngine> _loadAI(Config config, Struct ai, Map<String, String> errors) {
 		Iterator<Entry<Key, Object>> it = ai.entryIterator();
 		Entry<Key, Object> entry;
 		Struct data;
 		Map<String, AIEngine> engines = new HashMap<>();
 
 		while (it.hasNext()) {
+
+			String strId = null;
 			try {
 				entry = it.next();
 				data = Caster.toStruct(entry.getValue(), null);
 				if (data == null) continue;
 				strId = entry.getKey().getString();
 				if (!StringUtil.isEmpty(strId)) {
-					data = (Struct) ConfigUtil.replaceConfigPlaceHolders(config, data);
 					strId = strId.trim().toLowerCase();
+					data = (Struct) ConfigUtil.replaceConfigPlaceHolders(config, data);
 					engines.put(strId, AIEngineFactory.getInstance(config, strId, data));
 				}
 			}
 			catch (Exception e) {
+				if (strId != null) errors.put(strId, e.getMessage() != null ? e.getMessage() : e.getClass().getName());
 				log(config, e);
 			}
 		}
