@@ -789,7 +789,7 @@ public abstract class ConfigImpl extends ConfigBase implements ConfigPro {
 					if (!StringUtil.isEmpty(str, true)) {
 						clientTimeout = Caster.toTimespan(str.trim(), null);
 					}
-					if (clientTimeout == null) clientTimeout = new TimeSpanImpl(0, 0, 90, 0);
+					if (clientTimeout == null) clientTimeout = new TimeSpanImpl(90, 0, 0, 0);
 				}
 			}
 		}
