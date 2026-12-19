@@ -871,17 +871,36 @@ public final class ConfigUtil {
 		return merged;
 	}
 
+	/**
+	 * 7.1 name of {@link #replacePlaceHolder(Config, String, Map)}, kept so code and tests written for 7.1
+	 * (e.g. LDEV-7172) still find it
+	 */
+	public final static String replaceConfigPlaceHolder(Config config, String v) {
+		return replacePlaceHolder(config, v, null);
+	}
+
 	public final static String replacePlaceHolder(Config config, String v, Map<Key, String> placeHolderData) {
 		if (StringUtil.isEmpty(v) || v.indexOf('{') == -1) return v;
+
+		// LDEV-7172 two passes: first substitute ${VAR}, ${VAR:default}, {env:VAR} and {system:VAR},
+		// then resolve {secret:...} on the result, so an env placeholder inside a secret key works.
+		// A value returned by a secret provider is never scanned for placeholders again.
+		if (v.indexOf("{secret:") == -1) return replaceConfigPlaceHolder(config, v, placeHolderData, false, false);
+		v = replaceConfigPlaceHolder(config, v, placeHolderData, true, false);
+		if (v.indexOf("{secret:") == -1) return v;
+		return replaceConfigPlaceHolder(config, v, placeHolderData, false, true);
+	}
+
+	private final static String replaceConfigPlaceHolder(Config config, String v, Map<Key, String> placeHolderData, boolean skipSecret, boolean onlySecret) {
 
 		int s = -1, e = -1, d = -1, sec = -1;
 		int prefixLen, start = -1, end;
 		String _name;
 		CharSequence _prop;
-		while ((s = v.indexOf("{system:", start)) != -1 | /* don't change */
-				(e = v.indexOf("{env:", start)) != -1 | /* don't change */
-				(d = v.indexOf("${", start)) != -1 | /* don't change */
-				(sec = v.indexOf("{secret:", start)) != -1) {
+		while ((!onlySecret && (s = v.indexOf("{system:", start)) != -1) | /* don't change */
+				(!onlySecret && (e = v.indexOf("{env:", start)) != -1) | /* don't change */
+				(!onlySecret && (d = v.indexOf("${", start)) != -1) | /* don't change */
+				(!skipSecret && (sec = v.indexOf("{secret:", start)) != -1)) {
 			boolean isSystem = false, isDollar = false, isSecret = false;
 			// system
 			if (s > -1 && (e == -1 || e > s)) {
@@ -948,7 +967,10 @@ public final class ConfigUtil {
 					v = new StringBuilder().append(v.substring(0, start)).append(_prop).append(v.substring(end + 1)).toString();
 					start += _prop.length();
 				}
-				else start = end;
+				else {
+					start = end;
+					if (!isSecret) warnUndefinedPlaceHolder(config, isDollar ? _name.split(":")[0] : _name);
+				}
 			}
 			else start = end;
 			s = -1;
@@ -956,6 +978,11 @@ public final class ConfigUtil {
 			d = -1;
 		}
 		return v;
+	}
+
+	// LDEV-7172 logs the name of an undefined placeholder variable, never a value
+	private static void warnUndefinedPlaceHolder(Config config, String name) {
+		LogUtil.logGlobal(config, Log.LEVEL_WARN, "configuration", "placeholder variable [" + name + "] is not defined, the placeholder is kept as is");
 	}
 
 	public static Array getAsArray(String parent, String child, Struct sct) {
@@ -983,6 +1010,15 @@ public final class ConfigUtil {
 	}
 
 	public static Struct getAsStruct(Config config, Struct input, boolean allowCSSString, String... names) {
+		return getAsStruct(config, input, allowCSSString, true, names);
+	}
+
+	/**
+	 * @param replacePlaceholders if false, the struct is returned as it is defined, the caller is
+	 *            responsible to replace the placeholders (for example per entry, so that one invalid
+	 *            placeholder does not affect the other entries)
+	 */
+	public static Struct getAsStruct(Config config, Struct input, boolean allowCSSString, boolean replacePlaceholders, String... names) {
 		Struct sct = null;
 		if (input == null) return sct;
 
@@ -1029,7 +1065,7 @@ public final class ConfigUtil {
 			input.put(names[0], sct);
 			return sct;
 		}
-		return (Struct) replacePlaceHolders(config, sct);
+		return replacePlaceholders ? (Struct) replacePlaceHolders(config, sct) : sct;
 	}
 
 	public static Struct toStruct(Config config, String str) {

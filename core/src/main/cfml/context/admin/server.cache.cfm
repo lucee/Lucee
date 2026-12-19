@@ -272,14 +272,18 @@ Create Datasource --->
 							access="#hasAccess#"
 							sp=false
 							br=false>
-							<input type="text" name="inspectTemplateIntervalSlow" value="#settings.inspectTemplateIntervalSlow?:"10000"#" size="6"> #stText.setting.inspectTemplateIntervalSlow#
+							<cfinputClassic type="text" name="inspectTemplateIntervalSlow" value="#settings.inspectTemplateIntervalSlow?:"10000"#" size="6"
+								validate="regex" pattern="^[1-9][0-9]{0,8}$"
+								message="#stText.setting.inspectTemplateIntervalSlow##stText.setting.inspectTemplateIntervalError#"> #stText.setting.inspectTemplateIntervalSlow#
 						</cfmodule>
 						<cfmodule template="systemSetting.cfm"
 							name="inspectTemplateIntervalFast"
 							value="#settings.inspectTemplateIntervalFast?:"100"#"
 							access="#hasAccess#"
 							sp=false>
-							<input type="text" name="inspectTemplateIntervalFast" value="#settings.inspectTemplateIntervalFast?:"100"#" size="6"> #stText.setting.inspectTemplateIntervalFast#
+							<cfinputClassic type="text" name="inspectTemplateIntervalFast" value="#settings.inspectTemplateIntervalFast?:"100"#" size="6"
+								validate="regex" pattern="^[1-9][0-9]{0,8}$"
+								message="#stText.setting.inspectTemplateIntervalFast##stText.setting.inspectTemplateIntervalError#"> #stText.setting.inspectTemplateIntervalFast#
 						</cfmodule>
 					</td>
 				</tr>
@@ -326,10 +330,10 @@ Create Datasource --->
 							<tbody>
 								<cfif hasAccess>
 									<tr>
-										<td><cfinputClassic type="text" name="cachedAfter_days" value="#settings.cachedAfter_day#" class="number" required="yes" validate="integer" message="#stText.Scopes.TimeoutDaysValue#application#stText.Scopes.TimeoutEndValue#"></td>
-										<td><cfinputClassic type="text" name="cachedAfter_hours" value="#settings.cachedAfter_hour#" class="number" required="yes" validate="integer" message="#stText.Scopes.TimeoutHoursValue#application#stText.Scopes.TimeoutEndValue#"></td>
-										<td><cfinputClassic type="text" name="cachedAfter_minutes" value="#settings.cachedAfter_minute#" class="number" required="yes" validate="integer" message="#stText.Scopes.TimeoutMinutesValue#application#stText.Scopes.TimeoutEndValue#"></td>
-										<td><cfinputClassic type="text" name="cachedAfter_seconds" value="#settings.cachedAfter_second#" class="number" required="yes" validate="integer" message="#stText.Scopes.TimeoutSecondsValue#application#stText.Scopes.TimeoutEndValue#"></td>
+										<td><cfinputClassic type="text" name="cachedAfter_days" value="#settings.cachedAfter_day#" class="number" required="yes" validate="integer" message="#stText.Scopes.TimeoutDaysValue##stText.setting.cachedAfter##stText.Scopes.TimeoutIntegerValue#"></td>
+										<td><cfinputClassic type="text" name="cachedAfter_hours" value="#settings.cachedAfter_hour#" class="number" required="yes" validate="integer" message="#stText.Scopes.TimeoutHoursValue##stText.setting.cachedAfter##stText.Scopes.TimeoutIntegerValue#"></td>
+										<td><cfinputClassic type="text" name="cachedAfter_minutes" value="#settings.cachedAfter_minute#" class="number" required="yes" validate="integer" message="#stText.Scopes.TimeoutMinutesValue##stText.setting.cachedAfter##stText.Scopes.TimeoutIntegerValue#"></td>
+										<td><cfinputClassic type="text" name="cachedAfter_seconds" value="#settings.cachedAfter_second#" class="number" required="yes" validate="integer" message="#stText.Scopes.TimeoutSecondsValue##stText.setting.cachedAfter##stText.Scopes.TimeoutIntegerValue#"></td>
 									</tr>
 								<cfelse>
 									<tr>

@@ -1,8 +1,8 @@
 name: Upload Maven jar
 
-# Publishes one jar that is not on a public Maven repository (for example an OSGi bundle a Lucee extension requires,
-# like org.lucee:spymemcached) as org.lucee:<artifactId>:<version> into the Maven layout of lucee-downloads
-# (cdn.lucee.org and maven.lucee-services.com). SNAPSHOT versions are accepted and use the same unique-version
+# Publishes one jar, or with batch_url a list of jars, that is not on a public Maven repository (for example an OSGi bundle a Lucee extension requires,
+# like org.lucee:spymemcached) as org.lucee:<artifactId>:<version> into the Maven layout of the R2 bucket behind
+# maven.lucee-services.com (and cdn.lucee.org). The S3 bucket lucee-downloads is only written when the variable S3_UPLOAD is "true". SNAPSHOT versions are accepted and use the same unique-version
 # path as other Lucee SNAPSHOTs: org/lucee/<artifactId>/<version>/<artifactId>-<version>.jar.
 # A version that already exists is never overwritten. Nothing is published to Maven Central.
 
@@ -10,16 +10,19 @@ on:
   workflow_dispatch:
     inputs:
       artifact_id:
-        description: 'Target artifactId in group org.lucee (e.g. spymemcached)'
-        required: true
+        description: 'Target artifactId in group org.lucee (e.g. spymemcached). Not used with batch_url'
+        required: false
         type: string
       version:
-        description: 'Version, the same as the Bundle-Version of the jar (e.g. 2.12.3.0001 or 2.12.3.0001-SNAPSHOT)'
-        required: true
+        description: 'Version, the same as the Bundle-Version of the jar (e.g. 2.12.3.0001 or 2.12.3.0001-SNAPSHOT). Not used with batch_url'
+        required: false
         type: string
       jar_url:
-        description: 'https URL of the jar (e.g. a GitHub release asset)'
-        required: true
+        description: 'https URL of the jar (e.g. a GitHub release asset). Not used with batch_url'
+        required: false
+      batch_url:
+        description: 'Optional batch mode: https URL of a list of jars, one per line as artifactId,version,jar_url[,pom_url] (CSV) or a JSON array. Entries are uploaded one after the other, existing versions are skipped, failures are reported in a summary at the end'
+        required: false
         type: string
       pom_url:
         description: 'Optional: https URL of the pom.xml. Without it the pom embedded in the jar is used, when there is one'
@@ -65,9 +68,11 @@ jobs:
         INPUT_VERSION: ${{ inputs.version }}
         INPUT_JAR_URL: ${{ inputs.jar_url }}
         INPUT_POM_URL: ${{ inputs.pom_url }}
+        INPUT_BATCH_URL: ${{ inputs.batch_url }}
         INPUT_DRY_RUN: ${{ inputs.dry_run }}
-        INPUT_S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_ID_DOWNLOAD }}
-        INPUT_S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY_DOWNLOAD }}
+        # S3 only with the variable S3_UPLOAD=true, otherwise R2 only
+        INPUT_S3_ACCESS_KEY: ${{ vars.S3_UPLOAD == 'true' && secrets.S3_ACCESS_ID_DOWNLOAD || '' }}
+        INPUT_S3_SECRET_KEY: ${{ vars.S3_UPLOAD == 'true' && secrets.S3_SECRET_KEY_DOWNLOAD || '' }}
         INPUT_S3_BUCKET: 'lucee-downloads'
         INPUT_S3_REGION: 'us-east-1'
         R2_ENDPOINT: ${{ vars.R2_ENDPOINT }}

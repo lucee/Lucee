@@ -390,7 +390,7 @@ public final class OpenAISession extends AISessionSupport {
 	private HTTPRequest createHttpPost(URI uri, String str) throws java.net.MalformedURLException {
 		HTTPRequest post = AISessionSupport.newRequest(HTTPRequest.POST, uri);
 		post.setHeader("Content-Type", AIUtil.createJsonContentType(openaiEngine.charset));
-		post.setHeader("Authorization", "Bearer " + openaiEngine.secretKey);
+		openaiEngine.setAuthorization(post);
 		// custom headers
 		if (this.openaiEngine.headers != null) {
 			for (Entry<String, String> e: openaiEngine.headers.entrySet()) {

@@ -34,6 +34,7 @@ import lucee.transformer.Position;
 import lucee.transformer.TransformerException;
 import lucee.transformer.bytecode.BytecodeContext;
 import lucee.transformer.bytecode.expression.var.VariableRef;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.bytecode.util.Types;
 import lucee.transformer.bytecode.visitor.OnFinally;
 import lucee.transformer.bytecode.visitor.TryFinallyVisitor;
@@ -103,6 +104,7 @@ public final class ForEach extends StatementBase implements FlowControlBreak, Fl
 		final int it = adapter.newLocal(Types.ITERATOR);
 		final int item = adapter.newLocal(Types.REFERENCE);
 		final int itemIndex = index == null ? -1 : adapter.newLocal(Types.REFERENCE);
+		final int loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
 
 		// Value
 		// ForEachUtil.toIterator(value)
@@ -140,6 +142,7 @@ public final class ForEach extends StatementBase implements FlowControlBreak, Fl
 		// while
 		bc.visitLine(getStart());
 		adapter.visitLabel(begin);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
 
 		// hasNext
 		adapter.loadLocal(it);

@@ -134,6 +134,7 @@ import lucee.runtime.debug.Debugger;
 import lucee.runtime.engine.CFMLEngineImpl;
 import lucee.runtime.engine.ExecutionLogFactory;
 import lucee.runtime.engine.ThreadLocalPageContext;
+import lucee.runtime.engine.ThreadQueue;
 import lucee.runtime.exp.ApplicationException;
 import lucee.runtime.exp.CasterException;
 import lucee.runtime.exp.DatabaseException;
@@ -772,12 +773,33 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		}
 		else if (check("updateQueueSetting", ACCESS_NOT_WHEN_WEB) && check2(ACCESS_WRITE)) {
 			admin.checkWriteAccess();
-			ConfigServerImpl.metaQueueMax.write(configServer, attributes);
-			ConfigServerImpl.metaQueueTimeout.write(configServer, attributes);
-			ConfigServerImpl.metaQueueEnable.write(configServer, attributes);
+			// LDEV-7153: reject a request queue max below 1 instead of storing it
+			Object queueMaxAttr = attributes.get("max", null);
+			if (queueMaxAttr == null) queueMaxAttr = attributes.get("requestQueueMax", null);
+			Integer queueMax = StringUtil.isEmpty(queueMaxAttr) ? null : Integer.valueOf(Caster.toIntValue(queueMaxAttr));
+			if (queueMax != null && queueMax.intValue() < 1)
+				throw new ApplicationException("Request queue max [" + queueMax + "] is invalid, it must be a number greater than 0");
+			// 7.1 accepted the attribute names max/timeout/enable; map them to the 8.0 keys.
+			// They cannot be Prop key aliases, because the alias "enable" would also read the
+			// system properties lucee.enable.* (e.g. lucee.enable.dialect) as a struct.
+			Struct queueAttrs = new StructImpl(Struct.TYPE_LINKED);
+			queueAttrs.putAll(attributes);
+			String[][] queueAliases = { { "max", "requestQueueMax" }, { "timeout", "requestQueueTimeout" }, { "enable", "requestQueueEnable" } };
+			for (String[] alias: queueAliases) {
+				Object v = attributes.get(alias[0], null);
+				if (v != null && queueAttrs.get(alias[1], null) == null) queueAttrs.setEL(alias[1], v);
+			}
+			ConfigServerImpl.metaQueueMax.write(configServer, queueAttrs);
+			ConfigServerImpl.metaQueueTimeout.write(configServer, queueAttrs);
+			ConfigServerImpl.metaQueueEnable.write(configServer, queueAttrs);
 
 			store();
-			ConfigUtil.getConfigServerImpl(config).resetQueueEnable().resetQueueMax().resetQueueTimeout();
+			ConfigServerImpl cs = ConfigUtil.getConfigServerImpl(config);
+			cs.resetQueueEnable().resetQueueMax().resetQueueTimeout();
+			// LDEV-7137: apply the queue enable setting without a restart
+			ThreadQueue queue = cs.getThreadQueue();
+			short mode = cs.getQueueEnable() ? ThreadQueue.MODE_ENABLED : ThreadQueue.MODE_DISABLED;
+			if (queue.getMode() != mode) queue.setMode(mode);
 		}
 		else if (check("updatepsq", ACCESS_FREE) && check2(ACCESS_WRITE)) {
 			admin.checkWriteAccess();
@@ -3358,6 +3380,9 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 	private void doUpdatePerformanceSettings() throws SecurityException, PageException {
 		admin.checkWriteAccess();
 
+		// LDEV-7103: reject invalid inspect template check intervals instead of silently resetting them to the default
+		getInspectTemplateInterval("inspectTemplateIntervalSlow");
+		getInspectTemplateInterval("inspectTemplateIntervalFast");
 		ConfigServerImpl.metaInspectTemplate.write(configServer, attributes);
 		ConfigServerImpl.metaInspectTemplateAutoIntervalSlow.write(configServer, attributes);
 		ConfigServerImpl.metaInspectTemplateAutoIntervalFast.write(configServer, attributes);
@@ -3514,6 +3539,16 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 			}
 		}
 		return sct;
+	}
+
+	private int getInspectTemplateInterval(String attributeName) throws ApplicationException {
+		Object value = attributes.get(attributeName, null);
+		if (StringUtil.isEmpty(value, true)) return ConfigPro.INSPECT_INTERVAL_UNDEFINED;
+		String str = Caster.toString(value, "").trim();
+		if ("-1".equals(str)) return ConfigPro.INSPECT_INTERVAL_UNDEFINED;
+		int interval = str.matches("[0-9]{1,9}") ? Integer.parseInt(str) : ConfigPro.INSPECT_INTERVAL_UNDEFINED;
+		if (interval <= 0) throw new ApplicationException("Attribute [" + attributeName + "] must be an integer between 1 and 999999999");
+		return interval;
 	}
 
 	private void doGetPerformanceSettings() throws ApplicationException, PageException {

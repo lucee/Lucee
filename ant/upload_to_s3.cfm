@@ -14,12 +14,17 @@
 	// then they go to the Maven layout only (maven.lucee-services.com), not to Maven Central and not to the bucket root
 	FORCE_RELEASE = server.system.environment.FORCE_RELEASE ?: false;
 	SKIP_ALPHA = IS_ALPHA && !FORCE_RELEASE;
-	PUBLISH_TO_S3 = DO_DEPLOY && !SKIP_ALPHA && ( !CDN_RETIRED || !IS_SNAPSHOT );
+	// the S3 upload is off unless S3_UPLOAD is "true" (repository variable S3_UPLOAD, see .github/workflows/main.yml);
+	// the build goes to R2 (Maven layout) in main.yml, the light and zero jars are still built here
+	S3_UPLOAD = ( server.system.environment.S3_UPLOAD ?: "false" ) == "true";
+	PUBLISH_TO_S3 = DO_DEPLOY && S3_UPLOAD && !SKIP_ALPHA && ( !CDN_RETIRED || !IS_SNAPSHOT );
 	PUBLISH_TO_S3_ROOT = PUBLISH_TO_S3 && !CDN_RETIRED && !IS_ALPHA;
 
 	_logger( "" );
 	_logger( " #### Publish Builds to S3" );
-	if ( DO_DEPLOY && SKIP_ALPHA ) {
+	if ( DO_DEPLOY && !S3_UPLOAD ) {
+		_logger( "Not publishing to S3, the S3 upload is off (S3_UPLOAD), the build goes to R2 only" );
+	} else if ( DO_DEPLOY && SKIP_ALPHA ) {
 		_logger( "Not publishing ALPHA to S3, alpha versions are only published with [release] in the commit message (LDEV-6708)" );
 	} else if ( DO_DEPLOY && !PUBLISH_TO_S3 ) {
 		_logger( "Not publishing SNAPSHOT to S3, since #dateTimeFormat( S3_CUTOFF, "yyyy-mm-dd", "UTC" )# snapshots are only on Sonatype (LDEV-6537)" );

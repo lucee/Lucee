@@ -29,6 +29,7 @@ import lucee.transformer.Body;
 import lucee.transformer.Position;
 import lucee.transformer.TransformerException;
 import lucee.transformer.bytecode.BytecodeContext;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.expression.ExprBoolean;
 import lucee.transformer.expression.Expression;
 import lucee.transformer.statement.HasBody;
@@ -81,7 +82,9 @@ public final class While extends StatementBaseNoFinal implements FlowControlBrea
 		begin = new Label(); // LDEV-5922 fresh labels per emission, a finally body is written more than once
 		end = new Label();
 		GeneratorAdapter adapter = bc.getAdapter();
+		final int loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
 		adapter.visitLabel(begin);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
 
 		expr.writeOut(bc, Expression.MODE_VALUE);
 		adapter.ifZCmp(Opcodes.IFEQ, end);

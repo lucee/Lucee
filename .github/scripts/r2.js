@@ -4,7 +4,7 @@
 //   <R2_PREFIX><maven path>                         releases, RC, BETA, ALPHA
 //   <R2_PREFIX><R2_SNAPSHOT_PREFIX><maven path>     SNAPSHOTs (own prefix so a lifecycle rule can expire them)
 // Nothing is hardcoded: endpoint, bucket, prefixes and credentials come from the environment (org variables / secrets).
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 
 // same default as R2_SNAPSHOT_PREFIX in the worker's wrangler.toml; override with the R2_SNAPSHOT_PREFIX variable
 export const DEFAULT_SNAPSHOT_PREFIX = 'snapshots/';
@@ -73,5 +73,16 @@ export async function uploadToR2(cfg, version, puts, log = console.log, client =
     const key = r2Key(cfg, p.key, version);
     await client.send(new PutObjectCommand({ Bucket: cfg.bucket, Key: key, Body: p.body, ContentType: p.type }));
     log(`uploaded to R2: ${key}`);
+  }
+}
+
+// true when the R2 bucket has the object under this (already prefixed) key
+export async function r2Exists(cfg, key, client = r2Client(cfg)) {
+  try {
+    await client.send(new HeadObjectCommand({ Bucket: cfg.bucket, Key: key }));
+    return true;
+  } catch (e) {
+    if (e?.name === 'NotFound' || e?.name === 'NoSuchKey' || e?.$metadata?.httpStatusCode === 404) return false;
+    throw e;
   }
 }

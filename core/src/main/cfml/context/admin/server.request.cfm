@@ -539,16 +539,16 @@ Error Output --->
 								<tr>
 									<td><cfinputClassic type="text" name="requestQueueTimeout_days" value="#days#"
 										class="number" required="yes" validate="integer"
-										message="#stText.Scopes.TimeoutDaysValue#request#stText.Scopes.TimeoutEndValue#"></td>
+										message="#stText.Scopes.TimeoutDaysValue##stText.application.ConcurrentRequest# #stText.application.ConcurrentRequestTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 									<td><cfinputClassic type="text" name="requestQueueTimeout_hours" value="#hours#"
 										class="number" required="yes" validate="integer"
-										message="#stText.Scopes.TimeoutHoursValue#request#stText.Scopes.TimeoutEndValue#"></td>
+										message="#stText.Scopes.TimeoutHoursValue##stText.application.ConcurrentRequest# #stText.application.ConcurrentRequestTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 									<td><cfinputClassic type="text" name="requestQueueTimeout_minutes" value="#minutes#"
 										class="number" required="yes" validate="integer"
-										message="#stText.Scopes.TimeoutMinutesValue#request#stText.Scopes.TimeoutEndValue#"></td>
+										message="#stText.Scopes.TimeoutMinutesValue##stText.application.ConcurrentRequest# #stText.application.ConcurrentRequestTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 									<td><cfinputClassic type="text" name="requestQueueTimeout_seconds" value="#seconds#"
 										class="number" required="yes" validate="integer"
-										message="#stText.Scopes.TimeoutSecondsValue#request#stText.Scopes.TimeoutEndValue#"></td>
+										message="#stText.Scopes.TimeoutSecondsValue##stText.application.ConcurrentRequest# #stText.application.ConcurrentRequestTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 								</tr>
 							</tbody>
 							</table>
@@ -584,7 +584,7 @@ Error Output --->
 	<cfscript>
 		stText.application.singleton="Singleton";
 		stText.application.singletonDesc="When enabled, Lucee loads the Application.cfc component only once when the application context starts or when the component file changes. 
-		This reduces overhead for applications that follow best practices of containing logic within lifecycle methods. When disabled (default), Application.cfc is loaded for every request.";
+		This reduces overhead for applications that follow best practices of containing logic within lifecycle methods. When disabled (default), Application.cfc is loaded for every request. Only used by the listener types Modern and Mixed.";
 	</cfscript>
 	<cfformClassic onerror="customError" action="#request.self#?action=#url.action#" method="post">
 		<table class="maintbl">
@@ -705,16 +705,16 @@ Error Output --->
 									<tr>
 										<td><cfinputClassic type="text" name="applicationPathTimeout_days" value="#appSettings.applicationPathTimeout_day#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutDaysValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutDaysValue##stText.application.appPathTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="applicationPathTimeout_hours" value="#appSettings.applicationPathTimeout_hour#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutHoursValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutHoursValue##stText.application.appPathTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="applicationPathTimeout_minutes" value="#appSettings.applicationPathTimeout_minute#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutMinutesValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutMinutesValue##stText.application.appPathTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 										<td><cfinputClassic type="text" name="applicationPathTimeout_seconds" value="#appSettings.applicationPathTimeout_second#"
 											class="number" required="yes" validate="integer"
-											message="#stText.Scopes.TimeoutSecondsValue#request#stText.Scopes.TimeoutEndValue#"></td>
+											message="#stText.Scopes.TimeoutSecondsValue##stText.application.appPathTimeout##stText.Scopes.TimeoutIntegerValue#"></td>
 									</tr>
 								<cfelse>
 									<tr>

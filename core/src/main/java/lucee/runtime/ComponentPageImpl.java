@@ -917,10 +917,27 @@ public abstract class ComponentPageImpl extends ComponentPage {
 		return returnFormat != -1 && returnFormat != UDF.RETURN_FORMAT_XML;
 	}
 
+	/**
+	 * writes the result of onCFCRequest to the response stream
+	 *
+	 * @param component requested component, can be null in case it could not be loaded
+	 */
 	public static void writeToResponseStream(PageContext pc, Component component, String methodName, int urlReturnFormat, int headerReturnFormat, Object queryFormat, Object rtn)
 			throws ConverterException, PageException, IOException {
-		Object o = component.get(KeyImpl.init(methodName), null);
-		Props p = getProps(pc, o, urlReturnFormat, headerReturnFormat);
+		Object o = null;
+		if (component != null) {
+			o = component.get(KeyImpl.init(methodName), null);
+			if (o == null) o = component.get(KeyConstants._onmissingmethod, null);
+		}
+
+		// the return type of the function is ignored, because onCFCRequest can return something different
+		Props p = getProps(pc, null, urlReturnFormat, headerReturnFormat);
+		if (o instanceof UDF) {
+			UDF udf = (UDF) o;
+			int udfReturnFormat = udf.getReturnFormat(-1);
+			if (!isValid(urlReturnFormat) && isValid(udfReturnFormat)) p.format = udfReturnFormat;
+			if (udf.getSecureJson() != null) p.secureJson = udf.getSecureJson().booleanValue();
+		}
 		_writeOut(pc, p, queryFormat, rtn, null, true);
 	}
 

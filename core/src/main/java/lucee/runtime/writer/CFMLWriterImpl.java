@@ -27,6 +27,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.CharsetEncoder;
 import java.nio.charset.CoderResult;
 import java.nio.charset.CodingErrorAction;
+import java.util.Collection;
 import java.util.zip.GZIPOutputStream;
 
 import jakarta.servlet.ServletOutputStream;
@@ -562,19 +563,130 @@ public class CFMLWriterImpl extends CFMLWriter {
 
 	private OutputStream getOutputStream(boolean allowCompression) throws IOException {
 
-		if (allowCompression) {
+		if (allowCompression && !HttpServletResponseWrap.get()) {
+			// the response body depends on the Accept-Encoding request header, so shared caches must know (LDEV-7171)
+			addVaryAcceptEncoding(response);
 
-			String encodings = ReqRspUtil.getHeader(request, "Accept-Encoding", "");
-			if (encodings != null && encodings.indexOf("gzip") != -1) {
-				boolean inline = HttpServletResponseWrap.get();
-				if (!inline) {
-					ServletOutputStream os = response.getOutputStream();
-					response.setHeader("Content-Encoding", "gzip");
-					return new GZIPOutputStream(os);
-				}
+			if (acceptsGzip(ReqRspUtil.getHeader(request, "Accept-Encoding", null))) {
+				ServletOutputStream os = response.getOutputStream();
+				response.setHeader("Content-Encoding", "gzip");
+				return new GZIPOutputStream(os);
 			}
 		}
 		return response.getOutputStream();
+	}
+
+	/**
+	 * checks if the given "Accept-Encoding" request header value allows a gzip encoded response. The
+	 * coding names are matched case-insensitively, "x-gzip" is treated as "gzip", "*" matches gzip when
+	 * gzip is not listed explicitly, and a quality value of 0 (e.g. "gzip;q=0") means not acceptable.
+	 * Parsing is done without regex or allocations, as this is called for every compressible response.
+	 * 
+	 * @param header value of the "Accept-Encoding" header, can be null
+	 * @return true if gzip is acceptable
+	 */
+	public static boolean acceptsGzip(String header) {
+		if (header == null) return false;
+		final int len = header.length();
+		int gzip = -1; // -1: not listed, 0: not acceptable, 1: acceptable
+		int star = -1;
+		int i = 0, start, end;
+		char c;
+		while (i < len) {
+			// skip separators and whitespace
+			c = header.charAt(i);
+			if (c == ',' || c == ' ' || c == '\t') {
+				i++;
+				continue;
+			}
+			// coding name
+			start = i;
+			while (i < len && (c = header.charAt(i)) != ',' && c != ';' && c != ' ' && c != '\t')
+				i++;
+			end = i;
+
+			// parameters, we only care about "q"
+			boolean acceptable = true;
+			while (i < len && (c = header.charAt(i)) != ',') {
+				if (c == ';') {
+					i++;
+					while (i < len && ((c = header.charAt(i)) == ' ' || c == '\t'))
+						i++;
+					if (i < len && ((c = header.charAt(i)) == 'q' || c == 'Q')) {
+						int j = i + 1;
+						while (j < len && ((c = header.charAt(j)) == ' ' || c == '\t'))
+							j++;
+						if (j < len && header.charAt(j) == '=') {
+							j++;
+							while (j < len && ((c = header.charAt(j)) == ' ' || c == '\t'))
+								j++;
+							// qvalue = ( "0" [ "." 0*3DIGIT ] ) / ( "1" [ "." 0*3("0") ] ), zero means "not acceptable"
+							boolean zero = true, any = false;
+							while (j < len && (((c = header.charAt(j)) >= '0' && c <= '9') || c == '.')) {
+								if (c != '0' && c != '.') zero = false;
+								if (c != '.') any = true;
+								j++;
+							}
+							if (any && zero) acceptable = false;
+							i = j;
+						}
+						else i++;
+					}
+				}
+				else i++;
+			}
+
+			int l = end - start;
+			if ((l == 4 && header.regionMatches(true, start, "gzip", 0, 4)) || (l == 6 && header.regionMatches(true, start, "x-gzip", 0, 6))) {
+				// if listed more than once, it is acceptable if any entry is acceptable
+				if (gzip != 1) gzip = acceptable ? 1 : 0;
+			}
+			else if (l == 1 && header.charAt(start) == '*') {
+				if (star != 1) star = acceptable ? 1 : 0;
+			}
+		}
+		if (gzip != -1) return gzip == 1;
+		return star == 1;
+	}
+
+	private static void addVaryAcceptEncoding(HttpServletResponse response) {
+		// fast path, no Vary header set yet
+		if (response.getHeader("Vary") != null) {
+			Collection<String> values = response.getHeaders("Vary");
+			if (values != null) {
+				for (String value: values) {
+					if (varyCovers(value)) return;
+				}
+			}
+		}
+		response.addHeader("Vary", "Accept-Encoding");
+	}
+
+	/**
+	 * checks if a "Vary" header value already covers "Accept-Encoding" (contains it or is "*")
+	 * 
+	 * @param value value of a "Vary" header, can be null
+	 * @return true if "Accept-Encoding" does not need to be added
+	 */
+	public static boolean varyCovers(String value) {
+		if (value == null) return false;
+		final int len = value.length();
+		int i = 0, start, l;
+		char c;
+		while (i < len) {
+			c = value.charAt(i);
+			if (c == ',' || c == ' ' || c == '\t') {
+				i++;
+				continue;
+			}
+			start = i;
+			while (i < len && (c = value.charAt(i)) != ',' && c != ' ' && c != '\t')
+				i++;
+			l = i - start;
+			if (l == 1 && value.charAt(start) == '*') return true;
+			if (l == 15 && value.regionMatches(true, start, "Accept-Encoding", 0, 15)) return true;
+		}
+		return false;
 	}
 
 	@Override
@@ -697,7 +809,7 @@ public class CFMLWriterImpl extends CFMLWriter {
 
 	@Override
 	public void write(int c) throws IOException {
-		print(c);
+		print((char) c);
 	}
 
 	@Override
