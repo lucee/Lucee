@@ -28,6 +28,7 @@ import lucee.runtime.type.scope.Undefined;
 import lucee.runtime.util.NumberIterator;
 import lucee.transformer.TransformerException;
 import lucee.transformer.bytecode.BytecodeContext;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.bytecode.util.Types;
 import lucee.transformer.bytecode.visitor.DecisionIntVisitor;
 import lucee.transformer.bytecode.visitor.NotVisitor;
@@ -233,7 +234,7 @@ public final class TagGroupUtil {
 			}
 		}, null);
 		tfv.visitTryBegin(bc);
-		WhileVisitor wv = new WhileVisitor();
+		WhileVisitor wv = new WhileVisitor(InterruptHandlerInjector.getInterval(bc, tag));
 		if (tag instanceof TagLoop) ((TagLoop) tag).setLoopVisitor(wv);
 		wv.visitBeforeExpression(bc);
 
@@ -356,7 +357,7 @@ public final class TagGroupUtil {
 		adapter.visitInsn(Opcodes.ISUB);
 		adapter.storeLocal(icurrent);
 
-		WhileVisitor wv = new WhileVisitor();
+		WhileVisitor wv = new WhileVisitor(InterruptHandlerInjector.getInterval(bc, tag));
 		if (tag instanceof TagLoop) ((TagLoop) tag).setLoopVisitor(wv);
 		wv.visitBeforeExpression(bc);
 
@@ -455,7 +456,7 @@ public final class TagGroupUtil {
 		adapter.visitInsn(Opcodes.ISUB);
 		adapter.storeLocal(icurrent);
 
-		WhileVisitor wv = new WhileVisitor();
+		WhileVisitor wv = new WhileVisitor(InterruptHandlerInjector.getInterval(bc, tag));
 		if (tag instanceof TagLoop) ((TagLoop) tag).setLoopVisitor(wv);
 		wv.visitBeforeExpression(bc);
 
@@ -533,7 +534,7 @@ public final class TagGroupUtil {
 		adapter.visitInsn(Opcodes.ISUB);
 		adapter.storeLocal(icurrent);
 
-		WhileVisitor wv = new WhileVisitor();
+		WhileVisitor wv = new WhileVisitor(InterruptHandlerInjector.getInterval(bc, tag));
 		if (tag instanceof TagLoop) ((TagLoop) tag).setLoopVisitor(wv);
 		wv.visitBeforeExpression(bc);
 

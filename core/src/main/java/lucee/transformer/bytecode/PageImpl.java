@@ -287,6 +287,17 @@ public final class PageImpl extends BodyBase implements Page {
 	private final boolean output;
 	private final boolean returnValue;
 	public final boolean ignoreScopes;
+
+	/** loop interrupt interval of the template (processingdirective without a body), 0 if not set */
+	private int loopInterruptInterval;
+
+	public void setLoopInterruptInterval(int interval) {
+		this.loopInterruptInterval = interval;
+	}
+
+	public int getLoopInterruptInterval() {
+		return loopInterruptInterval;
+	}
 	// private final PageSource pageSource;
 
 	// private boolean isComponent;

@@ -26,10 +26,21 @@ import lucee.transformer.TransformerException;
 import lucee.transformer.bytecode.BytecodeContext;
 import lucee.transformer.bytecode.statement.FlowControlBreak;
 import lucee.transformer.bytecode.statement.FlowControlContinue;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.bytecode.visitor.WhileVisitor;
 import lucee.transformer.expression.Expression;
 
 public final class TagWhile extends TagBaseNoFinal implements FlowControlBreak, FlowControlContinue {
+
+	private int loopInterruptInterval; // 0 if not set
+
+	public void setLoopInterruptInterval(int interval) {
+		this.loopInterruptInterval = interval;
+	}
+
+	public int getLoopInterruptInterval() {
+		return loopInterruptInterval;
+	}
 
 	private WhileVisitor wv;
 	private String label;
@@ -43,7 +54,7 @@ public final class TagWhile extends TagBaseNoFinal implements FlowControlBreak, 
 	 */
 	@Override
 	public void _writeOut(BytecodeContext bc) throws TransformerException {
-		wv = new WhileVisitor();
+		wv = new WhileVisitor(InterruptHandlerInjector.getInterval(bc, this));
 		wv.visitBeforeExpression(bc);
 		getAttribute("condition").getValue().writeOut(bc, Expression.MODE_VALUE);
 		wv.visitAfterExpressionBeforeBody(bc);

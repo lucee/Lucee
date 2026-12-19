@@ -25,7 +25,9 @@ import lucee.commons.io.CharsetUtil;
 import lucee.runtime.config.Config;
 import lucee.runtime.exp.TemplateException;
 import lucee.runtime.op.Caster;
+import lucee.transformer.bytecode.PageImpl;
 import lucee.transformer.bytecode.util.ASMUtil;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.cfml.Data;
 import lucee.transformer.cfml.evaluator.EvaluatorSupport;
 import lucee.transformer.library.function.FunctionLib;
@@ -86,6 +88,16 @@ public final class ProcessingDirective extends EvaluatorSupport {
 							+ "Dynamic expressions like #variables# or function calls are not allowed. "
 							+ "Examples of valid usage: executionLog=\"true\" or executionLog=\"false\"." + GENERAL_EXPLANATIONX);
 			if (exeLog.booleanValue() == data.srcCode.getWriteLog()) exeLog = null;
+		}
+
+		// loop interrupt interval, only needed when the bytecode is written, so no reparse is needed
+		if (tag.containsAttribute("loopinterruptinterval")) {
+			int interval = InterruptHandlerInjector.parseScoped(ASMUtil.getAttributeLiteral(tag, "loopinterruptinterval", null));
+			if (interval == 0) throw new TemplateException(data.srcCode, "The attribute [loopInterruptInterval] from the tag [processingdirective] must be a constant integer of 1 or more. "
+					+ "Dynamic expressions, 0 and negative values are not allowed. Example of valid usage: loopInterruptInterval=\"64\"." + GENERAL_EXPLANATIONX);
+			// with a body it only applies to the loops inside of it (resolved when the loops are written), without to the whole template
+			boolean scoped = tag.getBody() != null && tag.getBody().hasStatements();
+			if (!scoped && data.page instanceof PageImpl) ((PageImpl) data.page).setLoopInterruptInterval(interval);
 		}
 
 		if (cs != null || exeLog != null || dotNotationUpperCase != null) {

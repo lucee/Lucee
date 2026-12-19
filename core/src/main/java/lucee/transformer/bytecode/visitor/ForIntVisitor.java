@@ -35,17 +35,22 @@ public final class ForIntVisitor implements Opcodes, LoopVisitor {
 	private Label beforeUpdate = new Label(), afterUpdate = new Label();
 	private int i;
 	private int loopCounter;
+	private final int interval;
+
+	public ForIntVisitor(int interval) {
+		this.interval = interval;
+	}
 
 	public int visitBeforeExpression(GeneratorAdapter adapter, int start, int step, boolean isLocal) {
 		// init
-		loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
+		loopCounter = InterruptHandlerInjector.writeLoopInit(adapter, interval);
 		adapter.visitLabel(beforeInit);
 		forInit(adapter, start, isLocal);
 		adapter.goTo(beforeExpr);
 
 		// update
 		adapter.visitLabel(beforeUpdate);
-		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter, interval);
 		forUpdate(adapter, step, isLocal);
 
 		// expression

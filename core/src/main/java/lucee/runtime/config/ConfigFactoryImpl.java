@@ -118,6 +118,7 @@ import lucee.runtime.type.Struct;
 import lucee.runtime.type.StructImpl;
 import lucee.runtime.type.util.KeyConstants;
 import lucee.runtime.type.util.ListUtil;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.library.ClassDefinitionImpl;
 import lucee.transformer.library.function.FunctionLib;
 import lucee.transformer.library.function.FunctionLibException;
@@ -856,6 +857,7 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 			// Track ExecutionLog mode + engine version in marker file to detect
 			// restart-triggered cache invariants. Format:
 			//   "enabled:lineBased:engineVersion"
+			// plus ":loopInterval=n" when the loop interrupt interval is not the default.
 			// If any component changes, purge cfclasses so we recompile under the new
 			// engine. Engine-version inclusion catches Lucee upgrades; without it,
 			// .class files compiled by the previous engine survive on disk and get
@@ -863,6 +865,9 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 			// then trigger phantom-rename storms (every page-reload recompiles).
 			String engineVersion = ConfigUtil.getCFMLEngine(config).getInfo().getVersion().toString();
 			String val = config.getExecutionLogEnabled() + ":" + factory.isLineBased() + ":" + engineVersion;
+			// the loop interrupt interval is baked into the bytecode, only part of the marker when it is not the default
+			String loopMarker = InterruptHandlerInjector.getMarker();
+			if (loopMarker != null) val += ":" + loopMarker;
 			purgeClassDirectoryIfStale(config, config.getConfigDir(), config.getClassDirectory(), val);
 
 			return factory;
@@ -928,7 +933,7 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 
 	/**
 	 * Human-readable description of what changed in the exeLog marker between boots.
-	 * The marker val format is "executionLogEnabled:lineBased:engineVersion" — emit a
+	 * The marker val format is "executionLogEnabled:lineBased:engineVersion" (plus ":loopInterval=n" when the loop interrupt interval is not the default) — emit a
 	 * specific reason for each component that actually differs.
 	 */
 	private static String describeMarkerChange(String previousVal, String newVal) {
@@ -948,6 +953,12 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 		if (oldParts.length >= 3 && newParts.length >= 3 && !oldParts[2].equals(newParts[2])) {
 			if (reasons.length() > 0) reasons.append("; ");
 			reasons.append("Lucee engine version: ").append(oldParts[2]).append(" -> ").append(newParts[2]);
+		}
+		String oldLoop = oldParts.length >= 4 ? oldParts[3] : "default";
+		String newLoop = newParts.length >= 4 ? newParts[3] : "default";
+		if (!oldLoop.equals(newLoop)) {
+			if (reasons.length() > 0) reasons.append("; ");
+			reasons.append("loop interrupt interval: ").append(oldLoop).append(" -> ").append(newLoop);
 		}
 		if (reasons.length() == 0) {
 			reasons.append("marker mismatch with no specific delta detected [previous=").append(previousVal).append(", current=").append(newVal).append("]");
