@@ -3909,7 +3909,7 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 
 				KeyConstants._conversationSizeLimit, KeyConstants._class, KeyConstants._bundleName, KeyConstants._bundleVersion,
 
-				KeyConstants._custom }, 0, "factories");
+				KeyConstants._custom, KeyConstants._error }, 0, "factories");
 
 		int row;
 		AIEngine aie;
@@ -3935,6 +3935,13 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 			}
 
 			qry.setAtEL(KeyConstants._custom, row, props);
+		}
+
+		// broken connections stay visible with their error instead of vanishing
+		for (Map.Entry<String, String> e: config.getAIEngineErrors().entrySet()) {
+			row = qry.addRow();
+			qry.setAtEL(KeyConstants._name, row, e.getKey());
+			qry.setAtEL(KeyConstants._error, row, e.getValue());
 		}
 		pageContext.setVariable(getString("admin", action, "returnVariable"), qry);
 	}
