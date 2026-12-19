@@ -1,6 +1,9 @@
 package lucee.runtime.ai;
 
 import java.io.IOException;
+import java.net.URL;
+import java.nio.charset.Charset;
+import java.nio.charset.IllegalCharsetNameException;
 import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,7 +26,9 @@ import lucee.commons.io.log.LogUtil;
 import lucee.commons.io.res.ContentType;
 import lucee.commons.lang.ClassException;
 import lucee.commons.lang.ClassUtil;
+import lucee.commons.lang.ExceptionUtil;
 import lucee.commons.lang.StringUtil;
+import lucee.commons.net.HTTPUtil;
 import lucee.commons.net.http.HTTPEngine;
 import lucee.commons.net.http.HTTPResponse;
 import lucee.loader.engine.CFMLEngineFactory;
@@ -36,6 +41,7 @@ import lucee.runtime.exp.PageException;
 import lucee.runtime.net.proxy.ProxyData;
 import lucee.runtime.net.proxy.ProxyDataImpl;
 import lucee.runtime.op.Caster;
+import lucee.runtime.op.Decision;
 import lucee.runtime.type.Array;
 import lucee.runtime.type.ArrayImpl;
 import lucee.runtime.type.Collection.Key;
@@ -67,6 +73,39 @@ public final class AIUtil {
 		PageException ae = new ApplicationException(msg + appendix + "; type:" + type + "; code:" + code + "; status-code:" + statusCode);
 		ae.setErrorCode(code);
 		return ae;
+	}
+
+	public static URL checkUrl(String url) throws ApplicationException {
+		try {
+			return HTTPUtil.toURL(url, HTTPUtil.ENCODED_AUTO);
+		}
+		catch (Exception e) {
+			ApplicationException ae = new ApplicationException("property [url]: [" + url + "] is not a valid URL");
+			ExceptionUtil.initCauseEL(ae, e);
+			throw ae;
+		}
+	}
+
+	public static void checkCharset(String charset) throws ApplicationException {
+		try {
+			if (!Charset.isSupported(charset))
+				throw new ApplicationException("property [charset]: [" + charset + "] is not supported");
+		}
+		catch (IllegalCharsetNameException e) {
+			ApplicationException ae = new ApplicationException("property [charset]: [" + charset + "] is not supported");
+			ExceptionUtil.initCauseEL(ae, e);
+			throw ae;
+		}
+	}
+
+	public static Double checkTemperature(Object value) throws ApplicationException {
+		if (value == null || StringUtil.isEmpty(Caster.toString(value, null), true)) return null;
+		if (!Decision.isNumber(value))
+			throw new ApplicationException("property [temperature] should be a number between 0 and 1, was [" + value + "]");
+		Double temperature = Caster.toDouble(value, null);
+		if (temperature < 0D || temperature > 1D)
+			throw new ApplicationException("property [temperature] should be a number between 0 and 1, was [" + value + "]");
+		return temperature;
 	}
 
 	public static void valdate(AIEngine aie, int connectTimeout, int socketTimeout) throws PageException {
