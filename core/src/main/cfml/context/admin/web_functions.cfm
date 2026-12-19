@@ -508,12 +508,10 @@ function renderSysPropEnvVar(name, value, text="",defaultValue=true,boolean isEx
 	if(isNull(arguments.value)) {
 		arguments.value=server.system.environment[uname]?:(server.system.properties[name]?:arguments.defaultValue);
 	}
-	if(isBoolean(arguments.value) or isNumeric(arguments.value)) {
-		local.ev=local.sp=arguments.value;
-	}
-	else {
-		local.sp="'#trim(arguments.value)#'";
-		local.ev="""#trim(arguments.value)#""";
+	local.ev=local.sp=trim(arguments.value);
+	if(reFind("[\s;]", local.sp)) {
+		local.sp="'#local.sp#'";
+		local.ev='"' & local.ev & '"';
 	}
 	if(!arguments.isExpand) {
 		echo('<div class="coding-tip-trigger">% #stText.settings.syspropenvvar# %</div>');

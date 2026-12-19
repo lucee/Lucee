@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { r2Config, r2Key, uploadToR2, DEFAULT_SNAPSHOT_PREFIX, isMetadataKey } from './r2.js';
+import { r2Config, r2Exists, r2Key, uploadToR2, DEFAULT_SNAPSHOT_PREFIX, isMetadataKey } from './r2.js';
 import { coreFiles, buildPuts, versionMetadataXml } from './upload-core-to-r2.js';
 
 const full = { R2_ENDPOINT: 'https://x.r2.example.com', R2_BUCKET: 'b', R2_ACCESS_KEY_ID: 'k', R2_SECRET_ACCESS_KEY: 's' };
@@ -166,4 +166,16 @@ test('extension upload: neither S3 nor R2 configured uploads nothing', async () 
   const r = await runExt({ INPUT_VERSION: v, INPUT_DIR: extDir(v), INPUT_S3_BUCKET: 'lucee-downloads' });
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /nothing to upload/);
+});
+
+test('r2Exists: true for an object, false for a 404, throws on other errors', async () => {
+  const cfg = r2Config(full);
+  const seen = [];
+  const client = answer => ({ send: async cmd => { seen.push(cmd.input); return answer(); } });
+  assert.equal(await r2Exists(cfg, 'org/lucee/a/1.0/a-1.0.jar', client(() => ({}))), true);
+  assert.deepEqual(seen[0], { Bucket: 'b', Key: 'org/lucee/a/1.0/a-1.0.jar' });
+  const notFound = Object.assign(new Error('NotFound'), { name: 'NotFound', $metadata: { httpStatusCode: 404 } });
+  assert.equal(await r2Exists(cfg, 'x', client(() => { throw notFound; })), false);
+  const denied = Object.assign(new Error('AccessDenied'), { name: 'AccessDenied', $metadata: { httpStatusCode: 403 } });
+  await assert.rejects(() => r2Exists(cfg, 'x', client(() => { throw denied; })), /AccessDenied/);
 });

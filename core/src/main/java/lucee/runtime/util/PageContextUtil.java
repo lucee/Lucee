@@ -27,6 +27,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.http.conn.util.PublicSuffixMatcher;
+import org.apache.http.conn.util.PublicSuffixMatcherLoader;
+
 import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -108,7 +111,11 @@ public final class PageContextUtil {
 	public static String getCookieDomain(PageContext pc) {
 		if (!pc.getApplicationContext().isSetDomainCookies()) return null;
 
-		String result = Caster.toString(pc.cgiScope().get(KeyConstants._server_name, null), null);
+		return getCookieDomain(Caster.toString(pc.cgiScope().get(KeyConstants._server_name, null), null));
+	}
+
+	public static String getCookieDomain(String serverName) {
+		String result = serverName;
 
 		if (!StringUtil.isEmpty(result)) {
 
@@ -120,9 +127,9 @@ public final class PageContextUtil {
 				if (listLen > 2) {
 					if (listLast.length() == 2 || !StringUtil.isAscii(listLast)) { // country TLD
 
-						int tldMinus1 = ListUtil.getAt(result, '.', listLen - 1, true, "").length();
+						String tldMinus1 = ListUtil.getAt(result, '.', listLen - 1, true, "");
 
-						if (tldMinus1 == 2 || tldMinus1 == 3) // domain is in country like, example.co.uk or example.org.il
+						if (isPublicSuffix(tldMinus1 + "." + listLast, tldMinus1.length())) // domain is in country like, example.co.uk or example.org.il
 							numparts++;
 					}
 				}
@@ -133,6 +140,24 @@ public final class PageContextUtil {
 		}
 
 		return result;
+	}
+
+	private static PublicSuffixMatcher publicSuffixMatcher;
+
+	/*
+	 * the length of the second level label alone cannot tell "co.uk" (public suffix) from "abc.de" (a
+	 * domain), so the public suffix list bundled with httpclient is used, the length check is only a
+	 * fallback
+	 */
+	private static boolean isPublicSuffix(String lastTwoLabels, int secondLevelLength) {
+		try {
+			if (publicSuffixMatcher == null) publicSuffixMatcher = PublicSuffixMatcherLoader.getDefault();
+			if (publicSuffixMatcher != null) return publicSuffixMatcher.matches(lastTwoLabels.toLowerCase());
+		}
+		catch (Throwable t) {
+			ExceptionUtil.rethrowIfNecessary(t);
+		}
+		return secondLevelLength == 2 || secondLevelLength == 3;
 	}
 
 	public static PageContext getPageContext(Config config, ServletConfig servletConfig, File contextRoot, String host, String scriptName, String queryString, Cookie[] cookies,

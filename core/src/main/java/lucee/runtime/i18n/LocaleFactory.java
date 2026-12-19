@@ -20,6 +20,7 @@
 package lucee.runtime.i18n;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -43,6 +44,8 @@ public final class LocaleFactory {
 
 	private static Map<String, Locale> locales = new LinkedHashMap<String, Locale>();
 	private static Map<String, Locale> localeAlias = new LinkedHashMap<String, Locale>();
+	// Locale.toString() format (e.g. "sr_BA_#Latn"), used as value by the admin locale list
+	private static Map<String, Locale> localeIds = new HashMap<String, Locale>();
 
 	private static String list;
 	static {
@@ -53,6 +56,7 @@ public final class LocaleFactory {
 		for (int i = 0; i < ls.length; i++) {
 			key = ls[i].getDisplayName(Locale.US).toLowerCase();
 			locales.put(key, ls[i]);
+			localeIds.put(ls[i].toString().toLowerCase(), ls[i]);
 			if (key.indexOf(',') != -1) {
 				key = ls[i].toString();
 				// print.ln(key);
@@ -162,6 +166,9 @@ public final class LocaleFactory {
 		if (l != null) return l;
 
 		l = localeAlias.get(strLocaleLC);
+		if (l != null) return l;
+
+		l = localeIds.get(strLocaleLC);
 		if (l != null) return l;
 
 		Matcher matcher = localePattern2.matcher(strLocaleLC);

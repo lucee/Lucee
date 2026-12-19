@@ -211,13 +211,14 @@ async function run() {
   const bucket = process.env.INPUT_S3_BUCKET;
   const region = process.env.INPUT_S3_REGION || 'us-east-1';
   if (!/^[0-9]+(\.[0-9]+){3}(-[A-Za-z0-9]+)*$/.test(version)) throw new Error(`[${version}] is not a valid extension version`);
-  if (!bucket) throw new Error('INPUT_S3_BUCKET is required');
+  if (!bucket && process.env.INPUT_S3_ACCESS_KEY) throw new Error('INPUT_S3_BUCKET is required with S3 credentials');
 
   const d = decide(version);
   const r2 = r2Config(process.env);
-  const toS3 = d.upload && (dryRun || !!process.env.INPUT_S3_ACCESS_KEY);
+  // S3 only with credentials (extension-s3-upload.yml passes them only with the variable S3_UPLOAD=true)
+  const toS3 = d.upload && !!process.env.INPUT_S3_ACCESS_KEY;
   if (!d.upload) log(d.reason);
-  else if (!toS3) log('no S3 credentials, not uploading to S3', 'WARN');
+  else if (!toS3) log('no S3 credentials, not uploading to S3 (R2 only)');
   if (!toS3 && !r2.enabled) { log('nothing to upload'); return; }
 
   const found = findInputs(dir, version);

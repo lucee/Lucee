@@ -220,6 +220,7 @@ public final class GetApplicationSettings extends BIF {
 
 		sct.setEL("bufferOutput", Caster.toBoolean(ac.getBufferOutput()));
 		sct.setEL("suppressContent", Caster.toBoolean(ac.getSuppressContent()));
+		sct.setEL("compression", Caster.toBoolean(ac.getAllowCompression()));
 
 		sct.setEL("enableNullSupport", ac.getFullNullSupport());
 		sct.setEL("nullSupport", ac.getFullNullSupport());
@@ -427,7 +428,7 @@ public final class GetApplicationSettings extends BIF {
 			if (i > 0) sb.append(',');
 			sb.append(reses[i].getAbsolutePath());
 		}
-		jsSct.put("loadCFMLClassPath", sb.toString());
+		jsSct.put("loadPaths", sb.toString());
 
 		// maven
 		if (js instanceof JavaSettingsImpl) {

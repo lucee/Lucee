@@ -84,7 +84,7 @@ group("Execution Time","Execution times for templates, includes, modules, custom
 		variables.scopeNames = [ "Application", "CGI", "Client", "Cookie", "Form", "Request", "Server", "Session", "URL" ];
 
 		function buildSectionStruct(queries) {
-			var otherSections = [ "ALL", "Dump", "ExecTime","TestTime", "ExecOrder", "Templates", "Exceptions", "ImpAccess", "Info", "Query", "Timer", "Trace", "More" ];
+			var otherSections = [ "ALL", "Dump", "ExecTime","TestTime", "ExecOrder", "Templates", "Exceptions", "ImpAccess", "GenData", "Info", "Query", "Timer", "Trace", "More" ];
 			if(!queryColumnExists(queries, "hash")) {
 				queryAddColumn(queries, "hash",[]);
 			}
@@ -159,6 +159,10 @@ if(structKeyExists(arguments.custom, "metrics_Charts")) {
 		if(isNull(arguments.debugging.implicitAccess)) 
 			local.implicitAccess=queryNew('template,line,scope,count,name');
 		else local.implicitAccess=arguments.debugging.implicitAccess;
+
+		if(isNull(arguments.debugging.genericData))
+			local.genericData=queryNew('category,name,value');
+		else local.genericData=arguments.debugging.genericData;
 
 		if(isNull(arguments.debugging.dumps)) 
 			local.dumps=queryNew('output,template,line');
@@ -490,6 +494,42 @@ if(structKeyExists(arguments.custom, "metrics_Charts")) {
 											</tr>
 										</cfloop>
 									</tbody>
+									</table>
+								</td><!--- #-lucee-debugging-#sectionId# !--->
+							</tr>
+						</table>
+					</cfif>
+
+					<!--- Generic Data (warnings, debugAdd) --->
+					<cfif genericData.recordcount>
+
+						<cfset sectionId = "GenData">
+						<cfset isOpen = this.isSectionOpen( sectionId )>
+
+						<div class="section-title">Generic Debug Data</div>
+
+						<table>
+							<cfset renderSectionHeadTR( sectionId, "#genericData.recordcount# Entr#( genericData.recordcount GT 1 ) ? 'ies' : 'y'#" )>
+
+							<tr>
+								<td id="-lucee-debugging-#sectionId#" class="#isOpen ? '' : 'collapsed'#">
+									<table class="details">
+										<thead>
+											<tr>
+												<th>Category</th>
+												<th>Name</th>
+												<th>Value</th>
+											</tr>
+										</thead>
+										<tbody>
+											<cfloop query="genericData">
+												<tr>
+													<td>#encodeForHTML( genericData.category )#</td>
+													<td>#encodeForHTML( genericData.name )#</td>
+													<td>#encodeForHTML( genericData.value )#</td>
+												</tr>
+											</cfloop>
+										</tbody>
 									</table>
 								</td><!--- #-lucee-debugging-#sectionId# !--->
 							</tr>

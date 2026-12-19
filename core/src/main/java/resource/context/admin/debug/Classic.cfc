@@ -116,6 +116,10 @@ private function isColumnEmpty(query query, string columnName){
 		local.implicitAccess=queryNew('template,line,scope,count,name');
 	else local.implicitAccess=arguments.debugging.implicitAccess;
 
+	if(isNull(arguments.debugging.genericData))
+		local.genericData=queryNew('category,name,value');
+	else local.genericData=arguments.debugging.genericData;
+
 	if(isNull(arguments.debugging.dumps)) 
 		local.dumps=queryNew('output,template,line');
 	else local.dumps=arguments.debugging.dumps;
@@ -308,6 +312,25 @@ if(!pages.recordcount || !hasQueries) {
 		</tr>
 </cfloop>                
  </table>
+</cfif>
+
+<!--- Generic Data (warnings, debugAdd) --->
+<cfif genericData.recordcount>
+	<p class="cfdebug"><hr/><b class="cfdebuglge">Generic Debug Data</b></p>
+	<table border="1" cellpadding="2" cellspacing="0" class="cfdebug">
+		<tr>
+			<td class="cfdebug"><b>Category</b></td>
+			<td class="cfdebug"><b>Name</b></td>
+			<td class="cfdebug"><b>Value</b></td>
+		</tr>
+		<cfloop query="genericData">
+			<tr>
+				<td align="left" class="cfdebug" nowrap>#encodeForHTML(genericData.category)#</td>
+				<td align="left" class="cfdebug" nowrap>#encodeForHTML(genericData.name)#</td>
+				<td align="left" class="cfdebug">#encodeForHTML(genericData.value)#</td>
+			</tr>
+		</cfloop>
+	</table>
 </cfif>
 
 <!--- Access Scope --->

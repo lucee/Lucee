@@ -263,7 +263,7 @@ public final class CGIImplReadOnly extends ReadOnlyStruct implements CGI, Script
 						}
 					}
 
-					if (!StringUtil.isEmpty(pathInfo, true)) return pathInfo;
+					if (!StringUtil.isEmpty(pathInfo, true)) return doScriptProtect(pathInfo);
 					return "";
 				}
 				if (key.equals(KeyConstants._path_translated)) return getPathTranslated(pc);

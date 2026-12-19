@@ -22,6 +22,7 @@
 package lucee.runtime.functions.other;
 
 import lucee.runtime.Component;
+import lucee.runtime.ComponentImpl;
 import lucee.runtime.InterfaceImpl;
 import lucee.runtime.PageContext;
 import lucee.runtime.PageContextImpl;
@@ -35,6 +36,10 @@ import lucee.runtime.type.Struct;
 public final class GetComponentMetaData implements Function {
 
 	public static Struct call(PageContext pc, Object obj) throws PageException {
+		return call(pc, obj, true);
+	}
+
+	public static Struct call(PageContext pc, Object obj, boolean executeBody) throws PageException {
 		if (obj instanceof Component) {
 			return ((Component) obj).getMetaData(pc);
 		}
@@ -48,7 +53,10 @@ public final class GetComponentMetaData implements Function {
 		// load the cfc when metadata was not defined before
 		try {
 			// Component cfc = CreateObject.doComponent(pc, Caster.toString(obj));
-			Component cfc = ComponentLoader.searchComponent(pc, null, Caster.toString(obj), null, null, false, true/* MUST false does not produce properties */, false);
+			ComponentImpl cfc = ComponentLoader.searchComponent(pc, null, Caster.toString(obj), null, null, false, executeBody/* MUST false does not produce properties */, false);
+			// LDEV-7149 the metadata of a component whose body was not executed is not cached, because it
+			// does not contain functions added by the body (e.g. via an include)
+			if (!executeBody) return cfc.getMetaDataUncached(pc);
 			return cfc.getMetaData(pc);
 		}
 		// TODO better solution

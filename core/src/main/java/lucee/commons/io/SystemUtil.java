@@ -318,6 +318,9 @@ public final class SystemUtil {
 	}
 
 	private static Boolean isFSCaseSensitive;
+	private static final long CPU_PERCENTAGE_CACHE_MILLIS = 1000;
+	private static volatile float cpuPercentage = -1;
+	private static volatile long cpuPercentageTime;
 	private static Boolean isCLI;
 	private static double loaderVersion = 0D;
 	private static boolean hasMacAddress;
@@ -1143,9 +1146,25 @@ public final class SystemUtil {
 		return (cpuUsed / wallTimeNano) * 100.0;
 	}
 
+	/**
+	 * CPU usage from 0 to 1, measured at most once per CPU_PERCENTAGE_CACHE_MILLIS and shared by all
+	 * callers, so checking the request timeout threshold for many requests at full CPU load does not
+	 * wait for a new measurement per request
+	 */
 	public static float getCpuPercentage() {
+		if (cpuPercentageTime + CPU_PERCENTAGE_CACHE_MILLIS > System.currentTimeMillis()) return cpuPercentage;
+		synchronized (createToken("SystemUtil", "getCpuPercentage")) {
+			if (cpuPercentageTime + CPU_PERCENTAGE_CACHE_MILLIS > System.currentTimeMillis()) return cpuPercentage;
+			cpuPercentage = measureCpuPercentage();
+			cpuPercentageTime = System.currentTimeMillis();
+			return cpuPercentage;
+		}
+	}
+
+	private static float measureCpuPercentage() {
 		OperatingSystemMXBean osBean = (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
-		int max = 50;
+		// at full load every sample is 1, so the retries are limited to about one second
+		int max = 11;
 		float res = 0;
 		while (true) {
 			if (--max == 0) break;
