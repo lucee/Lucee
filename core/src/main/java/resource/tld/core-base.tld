@@ -9062,7 +9062,6 @@ Depending on this setting Lucee scans certain scopes to find a variable called f
 			<required>false</required>
 			<description>Default False
 			When true, form fields with the same name will be combined into an array.
-			This only works via Application.cfc
 			</description>
 		</attribute>
 		<attribute>
@@ -9071,7 +9070,6 @@ Depending on this setting Lucee scans certain scopes to find a variable called f
 			<required>false</required>
 			<description>Default False
 			When true, url fields/parameters with the same name will be combined into an array.
-			This only works via Application.cfc
 			</description>
 		</attribute>
 		<attribute>

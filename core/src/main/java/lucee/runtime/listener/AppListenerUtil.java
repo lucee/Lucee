@@ -116,6 +116,7 @@ public final class AppListenerUtil {
 		Page p;
 		if (mode == ApplicationListener.MODE_CURRENT) p = getApplicationPageCurrent(pc, requestedPage, filename);
 		else if (mode == ApplicationListener.MODE_ROOT) p = getApplicationPageRoot(pc, filename);
+		else if (mode == ApplicationListener.MODE_CURRENT_OR_ROOT) p = getApplicationPageCurrOrRoot(pc, requestedPage, filename);
 		else p = getApplicationPageCurr2Root(pc, requestedPage, filename);
 
 		if (res != null && p != null) ((ConfigPro) pc.getConfig()).putApplicationPageSource(dir, p.getPageSource(), filename, mode, isCFC(type));
@@ -129,8 +130,14 @@ public final class AppListenerUtil {
 
 	public static Page getApplicationPageCurrent(PageContext pc, PageSource requestedPage, String filename) throws PageException {
 		PageSource ps = ((PageSourceImpl) requestedPage).getRealPageSource(pc, filename);
-		if (ps.exists()) ps.loadPage(pc, false);
+		if (ps.exists()) return ps.loadPage(pc, false);
 		return null;
+	}
+
+	public static Page getApplicationPageCurrOrRoot(PageContext pc, PageSource requestedPage, String filename) throws PageException {
+		Page p = getApplicationPageCurrent(pc, requestedPage, filename);
+		if (p != null) return p;
+		return getApplicationPageRoot(pc, filename);
 	}
 
 	public static Page getApplicationPageRoot(PageContext pc, String filename) throws PageException {

@@ -383,7 +383,12 @@ public abstract class AbstrCFMLExprTransformer {
 			return new ArgumentImpl(spread(data, value, start), null);
 		}
 		Expression expr = assignOp(data);
+		// an assignment wrapped in parentheses "f( (a=1) )" is an expression (positional argument), not a named argument
+		boolean parenthesized = expr == data.lastParenthesized;
 		try {
+			if (parenthesized && !data.srcCode.isCurrent(':')) {
+				return new ArgumentImpl(expr, type);
+			}
 			if (data.srcCode.forwardIfCurrent(":")) {
 				comments(data);
 				return new NamedArgumentImpl(expr, assignOp(data), type, varKeyUpperCase, NamedArgument.SEPARATOR_COLON);
@@ -1437,6 +1442,7 @@ public abstract class AbstrCFMLExprTransformer {
 
 			if (!data.srcCode.forwardIfCurrent(')')) throw new TemplateException(data.srcCode, "Invalid Syntax Closing [)] not found");
 			comments(data);
+			data.lastParenthesized = expr;
 			return expr;// subDynamic(expr);
 
 		}

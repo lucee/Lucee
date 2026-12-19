@@ -20,12 +20,17 @@ package lucee.runtime.util;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
+
 
 import jakarta.servlet.ServletConfig;
 import jakarta.servlet.ServletException;
@@ -107,7 +112,11 @@ public final class PageContextUtil {
 	public static String getCookieDomain(PageContext pc) {
 		if (!pc.getApplicationContext().isSetDomainCookies()) return null;
 
-		String result = Caster.toString(pc.cgiScope().get(KeyConstants._server_name, null), null);
+		return getCookieDomain(Caster.toString(pc.cgiScope().get(KeyConstants._server_name, null), null));
+	}
+
+	public static String getCookieDomain(String serverName) {
+		String result = serverName;
 
 		if (!StringUtil.isEmpty(result)) {
 
@@ -119,9 +128,9 @@ public final class PageContextUtil {
 				if (listLen > 2) {
 					if (listLast.length() == 2 || !StringUtil.isAscii(listLast)) { // country TLD
 
-						int tldMinus1 = ListUtil.getAt(result, '.', listLen - 1, true, "").length();
+						String tldMinus1 = ListUtil.getAt(result, '.', listLen - 1, true, "");
 
-						if (tldMinus1 == 2 || tldMinus1 == 3) // domain is in country like, example.co.uk or example.org.il
+						if (isPublicSuffix(tldMinus1 + "." + listLast, tldMinus1.length())) // domain is in country like, example.co.uk or example.org.il
 							numparts++;
 					}
 				}
@@ -132,6 +141,63 @@ public final class PageContextUtil {
 		}
 
 		return result;
+	}
+
+	private static volatile Set<String> publicSuffixRules;
+	private static volatile Set<String> publicSuffixExceptions;
+
+	/*
+	 * the length of the second level label alone cannot tell "co.uk" (public suffix) from "abc.de" (a
+	 * domain), so the public suffix list (https://publicsuffix.org, MPL 2.0) is used, the length check is only a
+	 * fallback. Lucee 9 no longer ships Apache HttpClient, so the list is bundled as a resource and matched here
+	 * (LDEV-7115)
+	 */
+	private static boolean isPublicSuffix(String lastTwoLabels, int secondLevelLength) {
+		try {
+			if (publicSuffixRules == null) loadPublicSuffixList();
+			Set<String> rules = publicSuffixRules;
+			if (rules != null && !rules.isEmpty()) {
+				String unicode = java.net.IDN.toUnicode(lastTwoLabels.toLowerCase());
+				// an exception rule (e.g. !www.ck) means the domain is not a public suffix
+				if (publicSuffixExceptions.contains(unicode)) return false;
+				if (rules.contains(unicode)) return true;
+				int dot = unicode.indexOf('.');
+				if (dot != -1 && rules.contains("*" + unicode.substring(dot))) return true;
+				// prevailing rule "*": a single label is a public suffix, a longer name is not
+				return dot == -1;
+			}
+		}
+		catch (Throwable t) {
+			ExceptionUtil.rethrowIfNecessary(t);
+		}
+		return secondLevelLength == 2 || secondLevelLength == 3;
+	}
+
+	private static synchronized void loadPublicSuffixList() throws IOException {
+		if (publicSuffixRules != null) return;
+		Set<String> rules = new HashSet<>();
+		Set<String> exceptions = new HashSet<>();
+		try (InputStream is = PageContextUtil.class.getResourceAsStream("/resource/publicsuffix/public-suffix-list.txt")) {
+			if (is != null) {
+				boolean icann = false;
+				for (String line: new String(is.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
+					line = line.trim();
+					// Apache HttpClient's default matcher only uses the ICANN section, not the private domains
+					if (line.startsWith("// ===BEGIN ICANN DOMAINS===")) {
+						icann = true;
+						continue;
+					}
+					if (line.startsWith("// ===END ICANN DOMAINS===")) break;
+					if (!icann || line.isEmpty() || line.startsWith("//")) continue;
+					int sp = line.indexOf(' ');
+					if (sp != -1) line = line.substring(0, sp);
+					if (line.startsWith("!")) exceptions.add(java.net.IDN.toUnicode(line.substring(1).toLowerCase()));
+					else rules.add(java.net.IDN.toUnicode(line.toLowerCase()));
+				}
+			}
+		}
+		publicSuffixExceptions = exceptions;
+		publicSuffixRules = rules;
 	}
 
 	public static PageContext getPageContext(Config config, ServletConfig servletConfig, File contextRoot, String host, String scriptName, String queryString, Cookie[] cookies,

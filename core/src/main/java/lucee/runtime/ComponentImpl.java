@@ -1857,10 +1857,23 @@ public final class ComponentImpl extends StructSupport implements IteratorablePr
 		return null;
 	}
 
+	/**
+	 * returns the metadata without reading from or writing to the metadata cache of the component
+	 * page, used for components loaded without executing their body (pseudo-constructor), see
+	 * LDEV-7149
+	 */
+	public Struct getMetaDataUncached(PageContext pc) throws PageException {
+		return getMetaData(ACCESS_PRIVATE, pc, top, true, false);
+	}
+
 	protected static Struct getMetaData(int access, PageContext pc, ComponentImpl comp, boolean ignoreCache) throws PageException {
+		return getMetaData(access, pc, comp, ignoreCache, true);
+	}
+
+	private static Struct getMetaData(int access, PageContext pc, ComponentImpl comp, boolean ignoreCache, boolean useCache) throws PageException {
 		Struct existingMetaData = null;
 		// Cache
-		final Page page = MetadataUtil.getPageWhenMetaDataStillValid(pc, comp, ignoreCache);
+		final Page page = useCache ? MetadataUtil.getPageWhenMetaDataStillValid(pc, comp, ignoreCache) : null;
 		if (page != null && page.metaData != null && page.metaData.get() != null) {
 			existingMetaData = page.metaData.get();
 			if (existingMetaData != null) {
@@ -1896,7 +1909,7 @@ public final class ComponentImpl extends StructSupport implements IteratorablePr
 
 		// extends
 		Struct ex = null;
-		if (comp.base != null) ex = getMetaData(access, pc, comp.base, true);
+		if (comp.base != null) ex = getMetaData(access, pc, comp.base, true, useCache);
 		if (ex != null) sct.set(KeyConstants._extends, ex);
 
 		// implements

@@ -787,6 +787,22 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 		return Scope.SCOPE_URL == scope ? sameURLFieldAsArray : sameFormFieldAsArray;
 	}
 
+	/**
+	 * LDEV-7105: used by the cfapplication tag (sameFormFieldsAsArray / sameURLFieldsAsArray)
+	 */
+	public void setSameFieldAsArray(PageContext pc, int scope, boolean sameFieldAsArray) {
+		boolean changed = getSameFieldAsArray(scope) != sameFieldAsArray;
+		if (Scope.SCOPE_URL == scope) sameURLFieldAsArray = sameFieldAsArray;
+		else sameFormFieldAsArray = sameFieldAsArray;
+		if (changed) {
+			pc = ThreadLocalPageContext.get(pc);
+			if (pc != null) {
+				if (Scope.SCOPE_URL == scope) pc.urlScope().reinitialize(this);
+				else pc.formScope().reinitialize(this);
+			}
+		}
+	}
+
 	public void initSameFieldAsArray(PageContext pc) {
 
 		// Form
@@ -1981,7 +1997,7 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 						javaSettings = JavaSettingsImpl.getInstance(ConfigUtil.getConfigServerImpl(config), raw, null);
 
 						if (javaSettings != null && JavaSettingsImpl.doMerge(raw, true)) {
-							javaSettings = JavaSettingsImpl.merge(ConfigUtil.getConfigServerImpl(config), javaSettings, ((ConfigPro) config).getJavaSettings());
+							javaSettings = JavaSettingsImpl.mergeApplication(ConfigUtil.getConfigServerImpl(config), javaSettings, ((ConfigPro) config).getJavaSettings(), raw);
 						}
 					}
 				}
@@ -2361,18 +2377,20 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 	@Override
 	public int getQueryVarUsage() {
 		if (!initQueryVarUsage) {
-			Struct sct = Caster.toStruct(get(component, KeyConstants._query, null), null);
-			if (sct == null) sct = Caster.toStruct(get(component, KeyConstants._security, null), null);
-			if (sct != null) {
-				String str = Caster.toString(sct.get(KeyConstants._varusage, null), null);
-				if (StringUtil.isEmpty(str)) str = Caster.toString(sct.get(KeyConstants._variableusage, null), null);
-				if (!StringUtil.isEmpty(str)) queryVarUsage = AppListenerUtil.toVariableUsage(str, ((ConfigPro) config).getQueryVarUsage());
-				else queryVarUsage = ((ConfigPro) config).getQueryVarUsage();
-			}
+			String str = getVarUsage(Caster.toStruct(get(component, KeyConstants._query, null), null));
+			if (StringUtil.isEmpty(str)) str = getVarUsage(Caster.toStruct(get(component, KeyConstants._security, null), null));
+			if (!StringUtil.isEmpty(str)) queryVarUsage = AppListenerUtil.toVariableUsage(str, ((ConfigPro) config).getQueryVarUsage());
 			else queryVarUsage = ((ConfigPro) config).getQueryVarUsage();
 			initQueryVarUsage = true;
 		}
 		return queryVarUsage;
+	}
+
+	private static String getVarUsage(Struct sct) {
+		if (sct == null) return null;
+		String str = Caster.toString(sct.get(KeyConstants._varusage, null), null);
+		if (StringUtil.isEmpty(str)) str = Caster.toString(sct.get(KeyConstants._variableusage, null), null);
+		return str;
 	}
 
 	@Override

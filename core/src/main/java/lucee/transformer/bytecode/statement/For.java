@@ -36,6 +36,7 @@ import lucee.transformer.bytecode.expression.LocalExpression;
 import lucee.transformer.bytecode.expression.var.Assign;
 import lucee.transformer.bytecode.util.ASMUtil;
 import lucee.transformer.bytecode.util.Types;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.expression.Expression;
 import lucee.transformer.statement.HasBody;
 
@@ -97,6 +98,7 @@ public final class For extends StatementBaseNoFinal implements FlowControlBreak,
 		Label beforeInit = new Label();
 		Label afterInit = new Label();
 		Label afterUpdate = new Label();
+		final int loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
 
 		bc.visitLine(getStart());
 		adapter.visitLabel(beforeInit);
@@ -110,6 +112,7 @@ public final class For extends StatementBaseNoFinal implements FlowControlBreak,
 		body.writeOut(bc);
 
 		adapter.visitLabel(beforeUpdate);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
 		// ExpressionUtil.visitLine(bc, getStartLine());
 		if (update != null) {
 			update.writeOut(bc, Expression.MODE_VALUE);
@@ -156,6 +159,7 @@ public final class For extends StatementBaseNoFinal implements FlowControlBreak,
 		Label genericUpdate = new Label();
 		Label genericCondition = new Label();
 		Label noCounter = new Label();
+		final int loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
 
 		int lFast = adapter.newLocal(Type.BOOLEAN_TYPE);
 		int lCounter = adapter.newLocal(Type.DOUBLE_TYPE);
@@ -198,6 +202,7 @@ public final class For extends StatementBaseNoFinal implements FlowControlBreak,
 
 		// update
 		adapter.visitLabel(beforeUpdate);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
 		adapter.loadLocal(lFast);
 		adapter.ifZCmp(GeneratorAdapter.EQ, genericUpdate);
 		adapter.loadLocal(lCounter);

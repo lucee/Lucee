@@ -23,16 +23,20 @@ import org.objectweb.asm.Opcodes;
 
 import lucee.transformer.Position;
 import lucee.transformer.bytecode.BytecodeContext;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 
 public final class WhileVisitor implements LoopVisitor {
 
 	private Label begin;
 	private Label end;
+	private int loopCounter;
 
 	public void visitBeforeExpression(BytecodeContext bc) {
 		begin = new Label();
 		end = new Label();
+		loopCounter = InterruptHandlerInjector.writeLoopInit(bc.getAdapter());
 		bc.getAdapter().visitLabel(begin);
+		InterruptHandlerInjector.writeLoopTick(bc.getAdapter(), loopCounter);
 	}
 
 	public void visitAfterExpressionBeforeBody(BytecodeContext bc) {

@@ -1803,12 +1803,17 @@ public final class PageImpl extends BodyBase implements Page {
 			adapter.invokeVirtual(Types.COMPONENT_IMPL, INIT_COMPONENT);
 		}
 
+		// LDEV-7149 functions are registered also when the body (pseudo-constructor) is not executed,
+		// so a component loaded without executing the body (e.g. for metadata) still has its functions
+		List<IFunction> funcs = new ArrayList<IFunction>();
+		extractFunctions(bc, component.getBody(), funcs, IFunction.PAGE_TYPE_COMPONENT);
+		writeUDFProperties(bc, funcs, IFunction.PAGE_TYPE_COMPONENT);
+
 		// Check if executeConstr is true, if so execute the main logic
 		adapter.loadArg(2);
 		Label afterIf = new Label();
 		adapter.visitJumpInsn(Opcodes.IFEQ, afterIf); // Changed from IFNE to IFEQ
 
-		List<IFunction> funcs;
 		if (hasStatements) {
 
 			// int oldCheckArgs= pc.undefinedScope().setMode(Undefined.MODE_NO_LOCAL_AND_ARGUMENTS);
@@ -1850,7 +1855,7 @@ public final class PageImpl extends BodyBase implements Page {
 			adapter.storeLocal(oldData);
 			// Don't emit component wrapper lines - the body statements have their own line numbers.
 
-			funcs = writeOutCallBody(bc, component.getBody(), IFunction.PAGE_TYPE_COMPONENT, false);
+			writeOutCallBodyStatements(bc, component.getBody(), IFunction.PAGE_TYPE_COMPONENT, false);
 
 			int t = tcf.visitTryEndCatchBeging(bc);
 			// BodyContentUtil.flushAndPop(pc,bc);
@@ -1870,7 +1875,7 @@ public final class PageImpl extends BodyBase implements Page {
 		}
 		else {
 			// Don't emit component wrapper lines - the body statements have their own line numbers.
-			funcs = writeOutCallBody(bc, component.getBody(), IFunction.PAGE_TYPE_COMPONENT, false);
+			writeOutCallBodyStatements(bc, component.getBody(), IFunction.PAGE_TYPE_COMPONENT, false);
 		}
 
 		adapter.visitLabel(afterIf); // Move this label after the main logic
@@ -2257,6 +2262,11 @@ public final class PageImpl extends BodyBase implements Page {
 
 		// writeTags(bc, extractProperties(body));
 
+		writeOutCallBodyStatements(bc, body, pageType, needReturn);
+		return funcs;
+	}
+
+	private void writeOutCallBodyStatements(BytecodeContext bc, Body body, int pageType, boolean needReturn) throws TransformerException {
 		if (pageType != IFunction.PAGE_TYPE_INTERFACE) {
 			int rtn = -1;
 			if (bc.returnValue()) {
@@ -2280,7 +2290,6 @@ public final class PageImpl extends BodyBase implements Page {
 			adapter.visitVarInsn(Opcodes.ALOAD, 0);
 			adapter.invokeVirtual(Types.COMPONENT_IMPL, CHECK_INTERFACE);
 		}
-		return funcs;
 	}
 
 	private void writeUDFProperties(BytecodeContext bc, List<IFunction> funcs, int pageType) throws TransformerException {

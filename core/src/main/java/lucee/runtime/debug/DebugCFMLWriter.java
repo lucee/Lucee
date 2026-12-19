@@ -71,7 +71,8 @@ public final class DebugCFMLWriter extends CFMLWriter implements DebugOutputLog 
 
 	@Override
 	public void write(int i) throws IOException {
-		print(i);
+		log(String.valueOf((char) i));
+		writer.write(i);
 	}
 
 	@Override
@@ -199,13 +200,13 @@ public final class DebugCFMLWriter extends CFMLWriter implements DebugOutputLog 
 	@Override
 	public void print(char c) throws IOException {
 		log(new String(new char[] { c }));
-		writer.write(c);
+		writer.print(c);
 	}
 
 	@Override
 	public void print(int i) throws IOException {
 		log(Caster.toString(i));
-		writer.write(i);
+		writer.print(i);
 	}
 
 	@Override

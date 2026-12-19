@@ -389,6 +389,8 @@ public final class PageContextImpl extends PageContext {
 	private ThreadsImpl currentThread = null;
 
 	private StackTraceElement[] timeoutStacktrace;
+	private volatile boolean interruptRaised;
+	private volatile boolean stopRequested;
 
 	private static final boolean READ_CFID_FROM_URL;
 	private static final String READ_CFID_FROM_URL_LOG;
@@ -452,6 +454,30 @@ public final class PageContextImpl extends PageContext {
 
 	public StackTraceElement[] getTimeoutStackTrace() {
 		return timeoutStacktrace;
+	}
+
+	/**
+	 * Claims the right to raise the interrupt exception. Returns true only once per interrupt request,
+	 * so the error handling following the exception is not interrupted again by the very same request.
+	 */
+	public boolean claimInterrupt() {
+		if (interruptRaised) return false;
+		interruptRaised = true;
+		return true;
+	}
+
+	/** the thread running this request was asked to stop (cfthread terminate) */
+	public void setStopRequested() {
+		stopRequested = true;
+	}
+
+	public boolean isStopRequested() {
+		return stopRequested;
+	}
+
+	/** a new interrupt was requested for this thread, the next interrupt check may raise again */
+	public void rearmInterrupt() {
+		interruptRaised = false;
 	}
 
 	public void setTimeoutStackTrace() {
@@ -606,6 +632,8 @@ public final class PageContextImpl extends PageContext {
 			undefined.initialize(this);
 		}
 		timeoutStacktrace = null;
+		interruptRaised = false;
+		stopRequested = false;
 
 		if (clone) {
 			if (needsSession) tmplPC.getCFID();

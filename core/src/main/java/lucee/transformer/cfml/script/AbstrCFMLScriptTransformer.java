@@ -443,11 +443,12 @@ public abstract class AbstrCFMLScriptTransformer extends AbstrCFMLExprTransforme
 		if (!data.srcCode.forwardIfCurrent('{')) throw new TemplateException(data.srcCode, "switch statement must have a starting  [{]");
 
 		Switch swit = new Switch(expr, line, null);
+		java.util.Set<String> caseValues = new java.util.HashSet<>();
 
 		// cases
 		// Node child=null;
 		comments(data);
-		while (caseStatement(data, swit)) {
+		while (caseStatement(data, swit, caseValues)) {
 			comments(data);
 		}
 		// default
@@ -455,7 +456,7 @@ public abstract class AbstrCFMLScriptTransformer extends AbstrCFMLExprTransforme
 			comments(data);
 		}
 
-		while (caseStatement(data, swit)) {
+		while (caseStatement(data, swit, caseValues)) {
 			comments(data);
 		}
 
@@ -514,7 +515,7 @@ public abstract class AbstrCFMLScriptTransformer extends AbstrCFMLExprTransforme
 	 * @return case Statement
 	 * @throws TemplateException
 	 */
-	private final boolean caseStatement(Data data, Switch swit) throws TemplateException {
+	private final boolean caseStatement(Data data, Switch swit, java.util.Set<String> caseValues) throws TemplateException {
 		if (!data.srcCode.forwardIfCurrentAndNoWordAfter("case")) return false;
 
 		// int line=data.srcCode.getLine();
@@ -530,6 +531,10 @@ public abstract class AbstrCFMLScriptTransformer extends AbstrCFMLExprTransforme
 		}
 		comments(data);
 
+		if (expr instanceof Literal) {
+			String value = ((Literal) expr).getString();
+			if (value != null && !caseValues.add(value.toLowerCase())) throw new TemplateException(data.srcCode, "switch has a duplicate case for value [" + value + "]");
+		}
 		if (!data.srcCode.forwardIfCurrent(':')) throw new TemplateException(data.srcCode, "case body must start with [:]");
 
 		Body body = new BodyBase(data.factory);

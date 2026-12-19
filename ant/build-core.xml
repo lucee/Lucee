@@ -20,8 +20,8 @@
   <property name="extMongo"     value="org.lucee:mongodb-extension:3.12.13.10"/>
   <property name="extH2"        value="org.lucee:h2-jdbc-extension:2.1.214.1-RC"/>
   <property name="extOracle"    value="org.lucee:oracle-jdbc-extension:23.8.0.25.04-ojdbc11"/>
-  <property name="extLucene"    value="org.lucee:lucene-search-extension:3.0.0.163"/>
-  <property name="extAxis"      value="org.lucee:axis-extension:1.5.0.6"/>
+  <property name="extLucene"    value="org.lucee:lucene-search-extension:3.0.0.172"/>
+  <property name="extAxis"      value="org.lucee:axis-extension:1.5.0.9"/>
   <property name="extChart"     value="org.lucee:chart-extension:3.0.0.4-RC"/>
   <property name="extRedis"     value="org.lucee:redis-extension:4.2.0.6"/>
   <property name="extHibernate" value="org.lucee:hibernate-extension:7.4.14.2-SNAPSHOT"/>

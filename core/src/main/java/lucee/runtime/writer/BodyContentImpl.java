@@ -230,7 +230,7 @@ public final class BodyContentImpl extends BodyContent {
 
 	@Override
 	public void write(int c) {
-		print(c);
+		print((char) c);
 	}
 
 	@Override

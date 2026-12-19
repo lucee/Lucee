@@ -170,6 +170,10 @@
 			if(queries.recordcount)
 				print("Queries",array('src','line','datasource','name','sql','time','count'),queries);
 				
+		// GENERIC DATA
+			if(!isNull(arguments.debugging.genericData) && arguments.debugging.genericData.recordcount)
+				print("Generic Debug Data",array('category','name','value'),arguments.debugging.genericData);
+
 		// TIMER
 			 if(timers.recordcount)
 				print("Timers",array('template','label','time'),timers);

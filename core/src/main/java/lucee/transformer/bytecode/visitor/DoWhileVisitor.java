@@ -23,6 +23,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.commons.GeneratorAdapter;
 
 import lucee.transformer.bytecode.BytecodeContext;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 
 // TODO testen wurde noch nicht getestet
 
@@ -31,17 +32,20 @@ public final class DoWhileVisitor implements LoopVisitor {
 	private Label begin;
 	private Label end;
 	private Label beforeEnd;
+	private int loopCounter;
 
 	public void visitBeginBody(GeneratorAdapter mv) {
 		end = new Label();
 		beforeEnd = new Label();
 
 		begin = new Label();
+		loopCounter = InterruptHandlerInjector.writeLoopInit(mv);
 		mv.visitLabel(begin);
 	}
 
 	public void visitEndBodyBeginExpr(GeneratorAdapter mv) {
 		mv.visitLabel(beforeEnd);
+		InterruptHandlerInjector.writeLoopTick(mv, loopCounter);
 	}
 
 	public void visitEndExpr(GeneratorAdapter mv) {
