@@ -13,8 +13,10 @@ import lucee.commons.io.log.Log;
 import lucee.commons.io.log.LogUtil;
 import lucee.commons.lang.ClassException;
 import lucee.commons.lang.ClassUtil;
+import lucee.commons.lang.ExceptionUtil;
 import lucee.runtime.config.Config;
 import lucee.runtime.config.ConfigFactoryImpl;
+import lucee.runtime.config.ConfigPro;
 import lucee.runtime.config.Prop;
 import lucee.runtime.config.PropFactory;
 import lucee.runtime.db.ClassDefinition;
@@ -67,8 +69,14 @@ public final class AIEngineFactory implements PropFactory<AIEngine> {
 	public static AIEngine getInstance(Config config, String name, Struct data) throws PageException, ClassException, BundleException {
 
 		ClassDefinition<AIEngine> cd;
-
-		cd = ConfigFactoryImpl.getClassDefinition(config, data, "", config.getIdentification());
+		try {
+			cd = ConfigFactoryImpl.getClassDefinition(config, data, "", config.getIdentification());
+		}
+		catch (PageException e) {
+			ApplicationException ae = new ApplicationException("AI connection [" + name + "] " + e.getMessage());
+			ExceptionUtil.initCauseEL(ae, e);
+			throw ae;
+		}
 		if (cd.hasClass()) {
 
 			Struct custom = Caster.toStruct(data.get(KeyConstants._custom, null), null);
@@ -77,7 +85,7 @@ public final class AIEngineFactory implements PropFactory<AIEngine> {
 			String _default = Caster.toString(data.get(KeyConstants._default, null), null);
 			return getInstance(config, cd, custom, name, _default);
 		}
-		throw new ApplicationException("class defintion is invalid");
+		throw new ApplicationException("AI connection [" + name + "] has no class defined");
 	}
 
 	private static AIEngine getInstance(Config config, ClassDefinition<? extends AIEngine> cd, Struct properties, String name, String _default)
@@ -86,10 +94,18 @@ public final class AIEngineFactory implements PropFactory<AIEngine> {
 		AIEngine aie = getExistingInstance(id, null);
 		if (aie != null) return aie;
 
-		aie = (AIEngine) ClassUtil.loadInstance(cd.getClazz());
-		LogUtil.logx(config, Log.LEVEL_TRACE, "ai-factory", "create AI instance [" + cd.toString() + "]", "ai", "application");
-		if (aie instanceof AIEngineSupport) ((AIEngineSupport) aie).setConfig(config);
-		aie.init(cd, properties, name, _default, id);
+		try {
+			aie = (AIEngine) ClassUtil.loadInstance(cd.getClazz());
+			LogUtil.logx(config, Log.LEVEL_TRACE, "ai-factory", "create AI instance [" + cd.toString() + "]", "ai", "application");
+			if (aie instanceof AIEngineSupport) ((AIEngineSupport) aie).setConfig(config);
+			aie.init(cd, properties, name, _default, id);
+		}
+		catch (Exception e) {
+			ExceptionUtil.rethrowIfNecessary(e);
+			ApplicationException ae = new ApplicationException("AI connection [" + name + "] " + (e.getMessage() != null ? e.getMessage() : e.getClass().getName()));
+			ExceptionUtil.initCauseEL(ae, e);
+			throw ae;
+		}
 		instances.put(id, new SoftReference<AIEngine>(aie));
 		return aie;
 	}
@@ -111,7 +127,10 @@ public final class AIEngineFactory implements PropFactory<AIEngine> {
 			return getInstance(config, name, Caster.toStruct(val));
 		}
 		catch (Exception e) {
-			throw Caster.toPageException(e);
+			ExceptionUtil.rethrowIfNecessary(e);
+			ConfigFactoryImpl.log(config, e);
+			((ConfigPro) config).recordAIEngineError(name, e.getMessage() != null ? e.getMessage() : e.getClass().getName(), e);
+			return null;
 		}
 	}
 

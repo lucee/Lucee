@@ -1209,6 +1209,10 @@ public final class ConfigServerImpl implements ConfigServerPro {
 					+ "system instructions, and security keys, enabling specialized AI behavior across your applications.");
 	protected Map<String, AIEngine> ai;
 
+	protected final Map<String, String> aiEngineErrors = new ConcurrentHashMap<>();
+
+	protected final Map<String, Exception> aiEngineErrorCauses = new ConcurrentHashMap<>();
+
 	private static Prop<Startup> metaStartups = Prop.custom(StartupFactory.getInstance(), Prop.TYPE_LIST).keys("startupHooks")
 			.description("A list of custom Java classes to be instantiated upon Lucee startup. "
 					+ "Lucee follows a specific instantiation priority: it first looks for a constructor "
@@ -3287,14 +3291,33 @@ public final class ConfigServerImpl implements ConfigServerPro {
 	}
 
 	public ConfigServerImpl resetAIEngineFactories() {
-		if (ai != null) {
-			synchronized (SystemUtil.createToken("config", "getAIEngineFactories")) {
-				if (ai != null) {
-					ai = null;
-				}
-			}
+		synchronized (SystemUtil.createToken("config", "getAIEngineFactories")) {
+			ai = null;
+			aiEngineErrors.clear();
+			aiEngineErrorCauses.clear();
 		}
 		return this;
+	}
+
+	@Override
+	public void recordAIEngineError(String name, String error) {
+		aiEngineErrors.put(name, error);
+	}
+
+	@Override
+	public void recordAIEngineError(String name, String error, Exception cause) {
+		recordAIEngineError(name, error);
+		if (cause != null) aiEngineErrorCauses.put(name, cause);
+	}
+
+	@Override
+	public Exception getAIEngineError(String name) {
+		return aiEngineErrorCauses.get(name);
+	}
+
+	@Override
+	public Map<String, String> getAIEngineErrors() {
+		return Collections.unmodifiableMap(aiEngineErrors);
 	}
 
 	@Override
