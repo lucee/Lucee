@@ -33,9 +33,19 @@ public final class AIEnginePool {
 		if (aie != null) return aie;
 
 		// loading new instance
-		aie = ((ConfigPro) config).getAIEngine(name.toLowerCase());
+		ConfigPro cpro = (ConfigPro) config;
+		String key = name.toLowerCase();
+		aie = cpro.getAIEngine(key);
 		if (aie == null) {
-			throw new ApplicationException(ExceptionUtil.similarKeyMessage(((ConfigPro) config).getAIEngineNames(), name, "source", "sources", "ai pool", true));
+			String error = cpro.getAIEngineErrors().get(key);
+			if (error != null) {
+				// fail at source: replay the recorded init error, named, unmasked, chained
+				ApplicationException ae = new ApplicationException(error);
+				Exception cause = cpro.getAIEngineError(key);
+				if (cause != null) ExceptionUtil.initCauseEL(ae, cause);
+				throw ae;
+			}
+			throw new ApplicationException(ExceptionUtil.similarKeyMessage(cpro.getAIEngineNames(), name, "source", "sources", "ai pool", true));
 		}
 		instances.put(name, aie);
 		return aie;

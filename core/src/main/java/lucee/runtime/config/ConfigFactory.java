@@ -721,7 +721,7 @@ public abstract class ConfigFactory {
 			moveAsBool("clientManagement", "clientManagement", scope, root);
 			if (!root.containsKey("clientTimeout")) {
 				int clientMaxAge = Caster.toIntValue(scope.get(KeyConstants._clientMaxAge, null), -1);
-				if (clientMaxAge >= 0) root.setEL("clientTimeout", "0,0," + clientMaxAge + ",0");
+				if (clientMaxAge > 0) root.setEL("clientTimeout", clientMaxAge + ",0,0,0");
 			}
 			scope.removeEL(KeyConstants._clientMaxAge);
 			rem("scope", root);
