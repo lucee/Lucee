@@ -1,0 +1,25 @@
+name: Loader change
+
+# LDEV-7017 the loader is only modified on major changes: a pull request that changes /loader needs the label "loader-change",
+# set by a maintainer who agreed to the change (see CODEOWNERS and AGENTS.md)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - 'loader/**'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - name: The label loader-change is required when /loader is changed
+      env:
+        HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'loader-change') }}
+      run: |
+        if [ "$HAS_LABEL" != "true" ]; then
+          echo "::error::This pull request changes /loader. The loader may only be modified on major changes, a maintainer has to agree and set the label 'loader-change'."
+          exit 1
+        fi
