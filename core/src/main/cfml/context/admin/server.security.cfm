@@ -108,13 +108,28 @@ Error Output --->
 
 					stText.security.limitEvaluation="Limit variable evaluation in functions/tags";
 					stText.security.limitEvaluationDesc="If enable you cannot use expression within ""[ ]"" like this susi[getVariableName()] . 
-					This affects the following functions [IsDefined, structGet, empty] and the following tags [savecontent attribute ""variable""].";
+					This affects the following functions [IsDefined, structGet, empty] and the following tags [savecontent attribute ""variable""].
+					Only applies when ""Variable name expressions"" is enabled.";
+					stText.security.limitEvaluationNoEffect="Currently has no effect unless an application enables ""Variable name expressions"" (this.variableNameExpressions).";
+
+					stText.security.variableNameExpressions="Variable name expressions";
+					stText.security.variableNameExpressionsDesc="If disabled (default), only literal keys are allowed within ""[ ]"", like isDefined(""susi['one']""); expressions like isDefined(""susi[n]"") throw an exception.";
+					variableNameExpressions=getPageContext().getConfig().getVariableNameExpressions();
 				
 				</cfscript>
 				<!--- limit function isDefined --->
 				<tr>
 					<th scope="row">#stText.security.limitEvaluation#</th>
 					<td>
+						<!--- variable name expressions (LDEV-7057), read only, limitEvaluation only applies when enabled --->
+						<div>#stText.security.variableNameExpressions#: <b>#yesNoFormat(variableNameExpressions)#</b></div>
+						<div class="comment">#stText.security.variableNameExpressionsDesc#</div>
+						<cfsavecontent variable="codeSample">
+							this.variableNameExpressions=#variableNameExpressions#;
+						</cfsavecontent>
+						<cfset renderCodingTip( codeSample)>
+						<cfset renderSysPropEnvVar( "lucee.variable.name.expressions",variableNameExpressions)>
+						<br>
 						<cfmodule template="systemSetting.cfm" 
 							name="security_limitEvaluation" 
 							value="#security.limitEvaluation?:true#"
@@ -122,6 +137,9 @@ Error Output --->
 							description="#stText.security.limitEvaluationDesc#">
 							<input type="checkbox" class="checkbox" <cfif (security.limitEvaluation?:true)> checked="checked"</cfif> name="security_limitEvaluation" value="true" />
 						</cfmodule>
+						<cfif !variableNameExpressions>
+							<div class="comment"><b>#stText.security.limitEvaluationNoEffect#</b></div>
+						</cfif>
 					</td>
 				</tr>
 

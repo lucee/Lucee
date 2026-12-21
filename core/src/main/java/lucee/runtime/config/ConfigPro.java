@@ -413,6 +413,18 @@ public interface ConfigPro extends Config {
 
 	public AIEngine getAIEngine(String name);
 
+	public Map<String, String> getAIEngineErrors();
+
+	public void recordAIEngineError(String name, String error);
+
+	default void recordAIEngineError(String name, String error, Exception cause) {
+		recordAIEngineError(name, error);
+	}
+
+	default Exception getAIEngineError(String name) {
+		return null;
+	}
+
 	public SecretProvider getSecretProvider(String name) throws ApplicationException;
 
 	public Map<String, SecretProvider> getSecretProviders();
