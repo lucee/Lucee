@@ -1175,7 +1175,8 @@ public final class SystemUtil {
 			double cpuAfter = osBean.getProcessCpuTime();
 			double cpuUsed = cpuAfter - cpuBefore;
 			double wallTimeNano = timeAfterNano - timeBeforeNano;
-			res = (float) ((cpuUsed / wallTimeNano) * 100.0);
+			// 0 to 1, like the CPU threshold setting (GetCPUUsage returns 0 to 100 instead)
+			res = (float) (cpuUsed / wallTimeNano);
 			if (res != 1) break;
 		}
 		return res;
