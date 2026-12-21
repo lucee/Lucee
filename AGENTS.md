@@ -4,7 +4,7 @@ Open source CFML Server deployed as a Java Servlet.
 
 ## Folder Structure
 
-- `/loader`: The Loader Interface API for Lucee Core and its extensions, do not modify any interfaces
+- `/loader`: The Loader API for Lucee Core and its extensions, only modify it on major changes (see Contribution Workflow)
 - `/core`: The main source code for Lucee Server
 - `/test`: CFML test suites
 
@@ -59,6 +59,7 @@ See the [script-runner README](https://github.com/lucee/script-runner/blob/main/
 - Rebase with the latest upstream changes before submitting.
 - Commit messages must include the ticket number, e.g., `LDEV-007 Add support for OSGI bundles`.
 - Include a link to the JIRA ticket in your pull request description.
+- `/loader` is only modified on major changes. A pull request that changes `/loader` needs the label `loader-change`, set by a maintainer who agreed to the change (checked by the workflow `.github/workflows/loader-change.yml`, `/loader` is listed in `.github/CODEOWNERS`).
 - If your change affects a documented feature, also submit a PR to the Lucee docs repo.
 
 ## Code Style

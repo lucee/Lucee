@@ -1,0 +1,2 @@
+# LDEV-7017 the loader is only modified on major changes
+/loader/ @michaeloffner
