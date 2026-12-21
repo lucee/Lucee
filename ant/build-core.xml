@@ -370,49 +370,6 @@
     <outputTrimmedString str="${exc2}"/>
 </target>
 <!--
-  MARK: Upload to S3
--->
-<target name="upload_to_s3">
-    <!-- LDEV-7014 the jar, light and zero are built by Maven (root pom.xml), there is no .lco anymore -->
-    <property name="luceeJar" location="${trgLoader}/lucee-${version}.jar"/>
-    <listDirectory directory="${test}/lib" delimiter=":" returnvalue="test_jars"/>
-    <echots message="upload to S3"/>
-    <echots message="${test_jars}"/>
-
-    <!-- Upload to S3 -->
-    <java classname="org.apache.tools.ant.launch.Launcher" dir="${ant}" fork="true" failonerror="true" errorproperty="exc3">
-      <classpath path="${java.class.path}">
-          <pathelement location="${luceeJar}"/>
-          <pathelement path="${runtime_classpath_shaded}"/>
-          <pathelement path="${test_jars}"/>
-      </classpath>
-
-      <arg value="-f"/>
-      <arg value="${ant}/upload-to-s3.xml"/>
-
-      <jvmarg value="-Dantdir=${ant}"/>
-      <jvmarg value="-Dbasedir=${baseDir}"/>
-      <jvmarg value="-Dlucee.base.dir=${temp}/archive/base"/>
-      <jvmarg value="-Dlucee.web.dir=${temp}/archive/webroot"/>
-      <jvmarg value="-Dlucee.extensions.install=true"/>
-      <jvmarg value="-Dlucee.full.null.support=false"/>
-      <jvmarg value="-Dluceejar=${luceeJar}"/>
-      <jvmarg value="-DluceeLight=${trgLoader}/lucee-light-${version}.jar"/>
-      <jvmarg value="-DluceeZero=${trgLoader}/lucee-zero-${version}.jar"/>
-      <jvmarg value="-DtrgLoader=${trgLoader}"/>
-      <jvmarg value="-DluceeVersion=${version}"/>
-      <jvmarg value="-DluceePom=${rootDir}/.flattened-pom.xml"/>
-      <jvmarg value="-DluceeConfigSchema=${trgLoader}/config-schema.json"/>
-      <jvmarg value="-DluceeEnvVars=${trgLoader}/env-vars.json"/>
-      <!--
-      <jvmarg value="-Dlucee.cascading.write.to.variables.log=deploy"/>
-      -->
-
-    </java>
-    <outputTrimmedString str="${exc3}"/>
-
-</target>
-<!--
   MARK: Test Warm up
 -->
 <target name="test_warmup" if="testcases">
