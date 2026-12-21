@@ -113,7 +113,7 @@ Error Output --->
 					stText.security.limitEvaluationDesc="If enable you cannot use expression within ""[ ]"" like this susi[getVariableName()] . 
 					This affects the following functions [IsDefined, structGet, empty] and the following tags [savecontent attribute ""variable""].
 					Only applies when ""Variable name expressions"" is enabled.";
-					stText.security.limitEvaluationNoEffect="Currently has no effect, because ""Variable name expressions"" is disabled.";
+					stText.security.limitEvaluationNoEffect="Currently has no effect unless an application enables ""Variable name expressions"" (this.variableNameExpressions).";
 
 					stText.security.variableNameExpressions="Variable name expressions";
 					stText.security.variableNameExpressionsDesc="If disabled (default), only literal keys are allowed within ""[ ]"", like isDefined(""susi['one']""); expressions like isDefined(""susi[n]"") throw an exception.";
