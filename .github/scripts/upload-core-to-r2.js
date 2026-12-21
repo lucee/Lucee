@@ -41,7 +41,7 @@ ${exts.map(e => `      <snapshotVersion>
 </metadata>`;
 }
 
-// Build output name -> Maven name, the same files the former S3 upload puts into org/lucee/lucee/<version>/
+// Build output name -> Maven name, the files the S3 upload used to put into org/lucee/lucee/<version>/
 export function coreFiles(dir, pomFile, version) {
   const files = [
     { src: join(dir, `lucee-${version}.jar`), name: `lucee-${version}.jar`, type: 'application/java-archive' },

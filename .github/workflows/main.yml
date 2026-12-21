@@ -520,16 +520,16 @@ jobs:
           | gh api repos/lucee/lucee-dockerfiles/dispatches --input -
         echo "Lucee Docker build triggered for $VERSION, see https://github.com/lucee/lucee-dockerfiles/actions"
     - name: Update the downloads page
-      # was in ant/upload_to_s3.cfm: ran for every deployed build, the response is only logged
-      if: ${{ success() && env.DO_DEPLOY == 'true' && env.DID_DEPLOY == 'true' }}
+      # was in ant/upload_to_s3.cfm: ran for every build of a deploy push (also the ALPHA ones that are not deployed to Maven), the response is only logged
+      if: ${{ success() && env.DO_DEPLOY == 'true' }}
       continue-on-error: true
       run: |
         code=$(curl -sS --max-time 90 -o /dev/null -w '%{http_code}' 'https://download.lucee.org/?type=snapshots&reset=force' || true)
         echo "Downloads page reset, server response status code: $code"
     - name: Trigger the ForgeBox engine publish
-      # was in ant/upload_to_s3.cfm: ran for every deployed build, GitHub answers 204 no content, the output is in
+      # was in ant/upload_to_s3.cfm: ran for every build of a deploy push (also the ALPHA ones that are not deployed to Maven), GitHub answers 204 no content, the output is in
       # https://github.com/Ortus-Lucee/forgebox-cfengine-publisher/actions
-      if: ${{ success() && env.DO_DEPLOY == 'true' && env.DID_DEPLOY == 'true' }}
+      if: ${{ success() && env.DO_DEPLOY == 'true' }}
       continue-on-error: true
       env:
         GH_TOKEN: ${{ secrets.LUCEE_DOCKER_FILES_PAT_TOKEN }}
