@@ -297,24 +297,6 @@ Built-Date: ${maven.build.timestamp}</echo>
               </target>
             </configuration>
           </execution>
-          <!-- LDEV-7014 the light (no bundled extensions) and zero (also no admin and documentation) jars, built from the shaded jar -->
-          <execution>
-            <id>variants</id>
-            <phase>pre-integration-test</phase>
-            <goals>
-              <goal>run</goal>
-            </goals>
-            <configuration>
-              <skip>${lucee.skip.archives}</skip>
-              <target>
-                <property name="version" value="${project.version}"/>
-                <property name="target" value="${project.build.directory}"/>
-                <property name="rootDir" value="${basedir}"/>
-                <property name="jarName" value="${project.build.finalName}"/>
-                <ant antfile="ant/build-single-jar.xml" target="variants"/>
-              </target>
-            </configuration>
-          </execution>
           <!-- runs the CFML test cases (mvn verify -DtestFilter="..." / -DtestLabels="..."), against the jar that is built, skipped with -DskipTests -->
           <execution>
             <id>tests</id>
@@ -517,6 +499,26 @@ Built-Date: ${maven.build.timestamp}</echo>
                 <argument>${basedir}/temp</argument>
                 <argument>${project.build.outputDirectory}</argument>
                 <argument>${project.build.directory}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- LDEV-7140 the light (no bundled extensions) and zero (also no admin and documentation) jars, built from the shaded jar, before the attach (integration-test) -->
+          <execution>
+            <id>variants</id>
+            <phase>pre-integration-test</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${lucee.skip.archives}</skip>
+              <executable>${java.home}/bin/java</executable>
+              <workingDirectory>${basedir}</workingDirectory>
+              <arguments>
+                <argument>build/Build.java</argument>
+                <argument>variants</argument>
+                <argument>${project.build.directory}/${project.build.finalName}.jar</argument>
+                <argument>${project.build.directory}</argument>
+                <argument>${project.version}</argument>
               </arguments>
             </configuration>
           </execution>
