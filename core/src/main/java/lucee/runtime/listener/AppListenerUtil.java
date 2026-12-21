@@ -805,7 +805,7 @@ public final class AppListenerUtil {
 
 		return new SessionCookieDataImpl(Caster.toBooleanValue(data.get(KeyConstants._httponly, null), SessionCookieDataImpl.DEFAULT.isHttpOnly()),
 				Caster.toBooleanValue(data.get(KeyConstants._secure, null), SessionCookieDataImpl.DEFAULT.isSecure()),
-				toTimespan(data.get(KeyConstants._timeout, null), SessionCookieDataImpl.DEFAULT.getTimeout()),
+				toSessionCookieTimeout(data.get(KeyConstants._timeout, null), SessionCookieDataImpl.DEFAULT.getTimeout()),
 				Caster.toString(data.get(KeyConstants._domain, null), SessionCookieDataImpl.DEFAULT.getDomain()),
 				Caster.toBooleanValue(data.get(DISABLE_UPDATE, null), SessionCookieDataImpl.DEFAULT.isDisableUpdate()),
 				SessionCookieDataImpl.toSamesite(Caster.toString(data.get(KeyConstants._SameSite, null), null), SessionCookieDataImpl.DEFAULT.getSamesite()),
@@ -819,6 +819,15 @@ public final class AppListenerUtil {
 		if (data == null) return AuthCookieDataImpl.DEFAULT;
 		return new AuthCookieDataImpl(toTimespan(data.get(KeyConstants._timeout, null), AuthCookieDataImpl.DEFAULT.getTimeout()),
 				Caster.toBooleanValue(data.get(DISABLE_UPDATE, null), AuthCookieDataImpl.DEFAULT.isDisableUpdate()));
+	}
+
+	// LDEV-3726: a negative sessionCookie.timeout (ACF uses -1) means a browser session cookie, i.e. no Expires
+	private static TimeSpan toSessionCookieTimeout(Object obj, TimeSpan defaultValue) {
+		if (obj != null && !(obj instanceof TimeSpan)) {
+			Double tmp = Caster.toDouble(obj, null);
+			if (tmp != null && tmp.doubleValue() < 0d) return TimeSpanImpl.fromMillis(-1000L);
+		}
+		return toTimespan(obj, defaultValue);
 	}
 
 	private static TimeSpan toTimespan(Object obj, TimeSpan defaultValue) {
