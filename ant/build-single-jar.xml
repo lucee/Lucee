@@ -5,7 +5,6 @@
   (rootDir, outputDir, target, version, dependencies, runtime_classpath ...) for what is left of the Ant build:
   - tests: runs the CFML test cases against the jar that was built
   - variants: the light and zero jars
-  - publish: uploads the build to maven.lucee-services.com
   The archives, the extensions and the context files are created by build/Build.java and build/RunCfml.java (LDEV-7140, exec-maven-plugin).
 -->
 <project default="tests" basedir="${rootDir}" name="luceeSingleJar">
@@ -97,15 +96,5 @@
     </sequential>
   </macrodef>
 
-  <!--
-    LDEV-7014 publishes the build (jar, light, zero, pom, json files) to maven.lucee-services.com with ant/upload_to_s3.cfm,
-    the Lucee of the build runs it with the base folder of the archive step (it has the S3 extension installed)
-  -->
-  <target name="publish" depends="init">
-    <copy todir="${temp}/archive" includeemptydirs="true">
-      <fileset dir="${target}/archive" includes="**"/>
-    </copy>
-    <antcall target="upload_to_s3"/>
-  </target>
 
 </project>

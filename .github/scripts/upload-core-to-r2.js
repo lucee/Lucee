@@ -1,4 +1,4 @@
-// Uploads one Lucee core build into the Maven layout of the Cloudflare R2 bucket (LDEV-6804), next to the S3 upload:
+// Uploads one Lucee core build into the Maven layout of the Cloudflare R2 bucket (LDEV-6804), the only place a build is published:
 //   org/lucee/lucee/<version>/lucee-<version>.jar, -light.jar, -zero.jar, .pom, -config-schema.json, -env-vars.json (+ .sha1, .sha256 and .sha512 of each)
 //   and .lco when the build has one (Lucee 9 has none, LDEV-7014)
 //   maven-metadata.xml is still built in the put list but is not written to R2 (the Maven bridge worker generates metadata from the bucket)
@@ -41,7 +41,7 @@ ${exts.map(e => `      <snapshotVersion>
 </metadata>`;
 }
 
-// Build output name -> Maven name, the same files ant/upload_to_s3.cfm puts into org/lucee/lucee/<version>/
+// Build output name -> Maven name, the same files the former S3 upload puts into org/lucee/lucee/<version>/
 export function coreFiles(dir, pomFile, version) {
   const files = [
     { src: join(dir, `lucee-${version}.jar`), name: `lucee-${version}.jar`, type: 'application/java-archive' },
