@@ -35,7 +35,7 @@ import org.xml.sax.InputSource;
  * manifest [root folder] [classes folder] [version] [build timestamp]
  *
  * extensions: the extensions of the build (what the Ant targets check-*, addExtensions and copyExtensions did). The extensions are
- * defined in the header Require-Extension of the manifest of the core, the manifest is the only place for their versions.
+ * defined in the headers Require-Extension (bundled in the jar) and Minimal-Extension (only the build installs them) of the manifest of the core. The build property build.extensions of the pom repeats the versions of Minimal-Extension.
  *
  * - cleans the temp folder of the build
  * - downloads the .lex files that are not in the cache folder yet (the cache is shared with the other worktrees of the clone, a download
@@ -187,7 +187,15 @@ public class Build {
 		String snapshots = slash(args[7]);
 
 		List<Ext> exts = readRequiredExtensions(manifest);
-		if (exts.isEmpty()) throw new IOException("no extension defined in the header Require-Extension of " + manifest);
+		// LDEV-6589 the extensions of Minimal-Extension are not part of the jar, but the build needs them (the archives are compiled with them)
+		List<Ext> all = new ArrayList<>(exts);
+		for (Ext ext: readExtensions(manifest, "Minimal-Extension")) {
+			boolean known = false;
+			for (Ext e: exts)
+				if (e.group.equals(ext.group) && e.artifact.equals(ext.artifact)) known = true;
+			if (!known) all.add(ext);
+		}
+		if (all.isEmpty()) throw new IOException("no extension defined in the header Require-Extension or Minimal-Extension of " + manifest);
 
 		System.out.println("---------- clean " + temp + " ----------");
 		delete(temp.toPath());
@@ -200,21 +208,22 @@ public class Build {
 		Files.createDirectories(available);
 
 		StringBuilder index = new StringBuilder();
-		for (Ext ext: exts) {
+		for (Ext ext: all) {
 			File lex = new File(cache, ext.cacheName());
 			if (!isCompleteArchive(lex)) {
 				String url = resolve(ext, central, cdn, snapshots);
 				System.out.println("download " + url);
 				downloadWithRetry(url, lex);
 			}
+			Files.copy(lex.toPath(), available.resolve(ext.availableName()), StandardCopyOption.REPLACE_EXISTING);
+			if (!exts.contains(ext)) continue;
 			String name = "mvn_" + ext.group + "_" + ext.artifact + "_" + version(lex) + ".lex";
 			Files.copy(lex.toPath(), extDir.resolve(name), StandardCopyOption.REPLACE_EXISTING);
 			index.append(name).append(';');
-			Files.copy(lex.toPath(), available.resolve(ext.availableName()), StandardCopyOption.REPLACE_EXISTING);
 			System.out.println("add " + extDir.resolve(name));
 		}
 		Files.write(extDir.resolve(".index"), index.toString().getBytes(StandardCharsets.UTF_8));
-		System.out.println("---------- " + exts.size() + " extensions ----------");
+		System.out.println("---------- " + exts.size() + " bundled extensions, " + (all.size() - exts.size()) + " more for the build ----------");
 	}
 
 	/** in a git worktree .git is a file ("gitdir: [main]/.git/worktrees/[name]"), the default cache is then the cache of the main worktree */
@@ -689,9 +698,13 @@ public class Build {
 
 	/** group:artifact:version[:classifier][;name=value]..., the other attributes (since, label ...) are not needed here */
 	static List<Ext> readRequiredExtensions(File manifestFile) throws IOException {
+		return readExtensions(manifestFile, "Require-Extension");
+	}
+
+	static List<Ext> readExtensions(File manifestFile, String header) throws IOException {
 		String value;
 		try (InputStream is = Files.newInputStream(manifestFile.toPath())) {
-			value = new Manifest(is).getMainAttributes().getValue("Require-Extension");
+			value = new Manifest(is).getMainAttributes().getValue(header);
 		}
 		List<Ext> result = new ArrayList<>();
 		if (value == null) return result;

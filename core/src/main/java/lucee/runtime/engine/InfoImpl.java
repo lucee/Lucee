@@ -36,6 +36,8 @@ import lucee.commons.lang.StringUtil;
 import lucee.runtime.config.Constants;
 import lucee.runtime.extension.ExtensionDefintion;
 import lucee.runtime.extension.RHExtension;
+import lucee.runtime.mvn.MavenUtil;
+import lucee.runtime.mvn.MavenUtil.MavenCoordinate;
 import lucee.runtime.op.Caster;
 import lucee.runtime.type.KeyImpl;
 import lucee.runtime.type.dt.DateTime;
@@ -63,6 +65,8 @@ public final class InfoImpl implements Info {
 	private String level;
 	private List<ExtensionDefintion> requiredExtensions;
 	public String requiredExtensionsRaw;
+	private List<ExtensionDefintion> minimalExtensions;
+	private String minimalExtensionsRaw;
 
 	public InfoImpl(Version version, Dictionary<String, String> headers) {
 
@@ -84,6 +88,15 @@ public final class InfoImpl implements Info {
 		}
 		else {
 			this.requiredExtensionsRaw = str;
+		}
+
+		// LDEV-6589 minimal versions: never installs an extension, an installed extension below the version is updated
+		str = headers.get("Minimal-Extension");
+		if (StringUtil.isEmpty(str, true)) {
+			this.minimalExtensions = new ArrayList<ExtensionDefintion>();
+		}
+		else {
+			this.minimalExtensionsRaw = str;
 		}
 	}
 
@@ -138,6 +151,41 @@ public final class InfoImpl implements Info {
 			this.requiredExtensions = RHExtension.toExtensionDefinitions(requiredExtensionsRaw);
 		}
 		return requiredExtensions;
+	}
+
+	/**
+	 * LDEV-6589 the header Minimal-Extension, same syntax as Require-Extension. An extension in this list is
+	 * not installed by Lucee, but an installed one in a lower version is replaced by the version of the
+	 * list.
+	 */
+	public List<ExtensionDefintion> getMinimalExtension() {
+		if (minimalExtensions == null) {
+			// the entries are only Maven coordinates (group:artifact:version[:lite]), they are not resolved, resolving an
+			// entry can download the extension just to read its id
+			List<ExtensionDefintion> list = new ArrayList<ExtensionDefintion>();
+			if (!StringUtil.isEmpty(minimalExtensionsRaw, true)) {
+				for (String entry: minimalExtensionsRaw.split(",")) {
+					String gav = entry.split(";")[0].trim();
+					if (gav.length() > 5 && gav.regionMatches(true, gav.length() - 5, ":lite", 0, 5)) gav = gav.substring(0, gav.length() - 5);
+					MavenCoordinate coordinate = MavenUtil.toCoordinate(gav, null);
+					if (coordinate != null) list.add(new ExtensionDefintion().setCoordinate(coordinate));
+				}
+			}
+			this.minimalExtensions = list;
+		}
+		return minimalExtensions;
+	}
+
+	/**
+	 * the definition of the extension with this group and artifact in Minimal-Extension, the version of
+	 * it is the minimal version
+	 */
+	public ExtensionDefintion getMinimalExtension(String groupId, String artifactId) {
+		if (groupId == null || artifactId == null) return null;
+		for (ExtensionDefintion ed: getMinimalExtension()) {
+			if (groupId.equalsIgnoreCase(ed.getGroupId()) && artifactId.equalsIgnoreCase(ed.getArtifactId())) return ed;
+		}
+		return null;
 	}
 
 	@Override

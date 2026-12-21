@@ -68,6 +68,14 @@ public final class ExtensionDefintion {
 		return coordinate;
 	}
 
+	/**
+	 * true if the definition is a Maven coordinate, the id is a legacy thing and extensions without a
+	 * mapping do not have one
+	 */
+	public boolean hasCoordinate() {
+		return coordinate != null;
+	}
+
 	public ExtensionDefintion setCoordinate(MavenCoordinate coordinate) {
 		this.coordinate = coordinate;
 		if (coordinate != null) {
