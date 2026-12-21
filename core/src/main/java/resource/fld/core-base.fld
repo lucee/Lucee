@@ -13093,6 +13093,13 @@ You can find a list of all available timezones in the Lucee administrator (Setti
 - one (default): Replace the first occurrence
 - all: Replace all occurrences</description>
 		</argument>
+		<argument>
+			<name>start</name>
+			<type>number</type>
+			<required>No</required>
+			<default>1</default>
+		<description>Position to start searching in the string (starts at 1). Only occurrences at or after this position are replaced.</description>
+		</argument>
 		<return>
 			<type>string</type>
 		</return>
