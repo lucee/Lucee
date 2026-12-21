@@ -9,33 +9,9 @@
 
   <property name="build.compiler" value="extJavac"/>
   
-  <!-- testboxVersion, testboxURL, globberVersion and globberURL come from the pom.xml -->
-  <property name="extURLMaven" value="https://repo1.maven.org/maven2/"/>
-  <property name="extURLCDN" value="https://maven.lucee-services.com/"/>
-  <property name="extURLSnapshot" value="https://central.sonatype.com/repository/maven-snapshots/"/>
-  <!-- the jakarta 11 patch in __build_testbox: the version is defined here once, see getJakartaJar -->
-  <property name="jakarta.patch.version" value="11.0.0"/>
-  <property name="jakarta.m2.dir" location="${user.home}/.m2/repository/jakarta/platform"/>
-  
-  <property name="extMongo"     value="org.lucee:mongodb-extension:3.12.13.10"/>
-  <property name="extH2"        value="org.lucee:h2-jdbc-extension:2.1.214.1-RC"/>
-  <property name="extOracle"    value="org.lucee:oracle-jdbc-extension:23.8.0.25.04-ojdbc11"/>
-  <property name="extLucene"    value="org.lucee:lucene-search-extension:3.0.0.172"/>
-  <property name="extAxis"      value="org.lucee:axis-extension:1.5.0.9"/>
-  <property name="extChart"     value="org.lucee:chart-extension:3.0.0.4-RC"/>
-  <property name="extRedis"     value="org.lucee:redis-extension:4.2.0.6"/>
-  <property name="extHibernate" value="org.lucee:hibernate-extension:7.4.14.2-SNAPSHOT"/>
-  <property name="extEHCache"   value="org.lucee:ehcache-extension:2.10.9.2-BETA"/>
-  <property name="extJtds"      value="org.lucee:jtds-jdbc-extension:1.3.1.1"/>
-  <property name="extMD"      value="org.lucee:markdown-extension:1.0.0.2"/>
-  <property name="extSMB"     value="org.lucee:smb-extension:1.0.0.10"/>
-  <property name="extFtp"      value="org.lucee:ftp-extension:1.0.0.9"/>
-  <property name="extImage"     value="org.lucee:image-extension:3.1.0.23"/>
-
   <property name="javaVersionCoreDefault" value="21"/>
   
   <import file="../ant/build-utils.xml"/>
-  <import file="../ant/build-extensions.xml"/>
 
 <!-- TODO get the version number from manifest.mf -->
   
@@ -55,55 +31,11 @@
     </sequential>
   </macrodef>
 
-<!-- TODO make extension handling more dynamic
-<target name="setVar">
-    <splitIdVersion prefix="ext." value="${var}"/>
-    
-    <available file="${cache}/${ext.id}-${ext.version}.lex" property="ext.available"/>
-    <echo>available: ${ext.id}:${ext.available}</echo>
-
-</target>
--->
   <target name="init">
 
     <property name="srcLoader" location="${rootDir}/loader/src/main/java"/>
     <property name="srcCore" location="${rootDir}/core/src/main/java"/>
     <property name="coreManifest" location="${srcCore}/META-INF/MANIFEST.MF"/>
-    <property name="cache" location="${rootDir}/cache"/>
-    <available file="${rootDir}/.git" type="file" property="git.isWorktreeFile"/>
-    <!-- in a git worktree .git is a file that points to the main worktree, the downloaded extensions (${cache}) are shared with it, so a new worktree does not download them again -->
-    <script language="javascript" classpath="${nashorn_classpath}"><![CDATA[
-      // the id of this build process, a download in progress gets a name only this process uses, see download-to-cache
-      project.setProperty( "build.pid", java.lang.management.ManagementFactory.getRuntimeMXBean().getName().split( "@" )[ 0 ] );
-      // a -Dcache=... comes from Ant as a user property, from Maven (antrun) as a normal property, so compare the value with the default
-      var rootDir = new java.io.File( project.getProperty( "rootDir" ) );
-      var defaultCache = new java.io.File( rootDir, "cache" );
-      if ( !new java.io.File( project.getProperty( "cache" ) ).getCanonicalFile().equals( defaultCache.getCanonicalFile() ) ) {
-        project.log( "cache set by the user: " + project.getProperty( "cache" ) );
-      }
-      else if ( project.getProperty( "git.isWorktreeFile" ) != null ) {
-        var line = new java.io.BufferedReader( new java.io.FileReader( new java.io.File( rootDir, ".git" ) ) ).readLine();
-        // "gitdir: <main>/.git/worktrees/<name>", a submodule has "<main>/.git/modules/<name>" and is left alone
-        var gitdir = line == null ? "" : line.substring( line.indexOf( ":" ) + 1 ).trim();
-        var idx = gitdir.lastIndexOf( "/worktrees/" );
-        if ( idx == -1 ) idx = gitdir.lastIndexOf( "\\worktrees\\" );
-        // a bare repository has "<bare>/worktrees/<name>" as well, only "<main>/.git/worktrees/<name>" is a worktree of a normal repository
-        var commonDir = idx == -1 ? null : new java.io.File( gitdir.substring( 0, idx ) );
-        if ( commonDir == null || commonDir.getName() != ".git" || !commonDir.isDirectory() ) {
-          project.log( rootDir + " is no worktree of a normal repository, the cache stays in this tree" );
-        }
-        else {
-          var mainWorktree = commonDir.getParentFile();
-          var shared = new java.io.File( mainWorktree, "cache" );
-          project.log( "worktree of " + mainWorktree + ", the extension cache is shared: " + shared );
-          project.setProperty( "cache", shared.getAbsolutePath() );
-        }
-      }
-
-    ]]></script>
-    <!-- a download that was interrupted leaves its part file behind, it is never used and is only removed once it is old enough to not belong to a running build -->
-    <cleanStalePartFiles dir="${cache}" older_than="3600000"/>
-    <cleanStalePartFiles dir="${jakarta.m2.dir}" older_than="3600000"/>
     <property name="trgLoader" location="${rootDir}/target"/>
     <property name="srcCFML" location="${rootDir}/core/src/main/cfml"/>
     <property name="srcAll" location="${rootDir}/core/src/main"/>
@@ -111,39 +43,6 @@
 
     <property name="runtime_classpath_shaded" value="${runtime_classpath}"/>
     <property name="test" location="${rootDir}/test"/>
-    <!-- free text filter, comma delimitered to filter tests based on path -->
-    <property name="testFilter" value=""/>
-    <!-- list of labels to filter tests by, comma delimitered -->
-    <property name="testLabels" value=""/>
-    <!-- true to hide the java stacktraces in the test output -->
-    <property name="testHideJavaStack" value=""/>
-    <!-- true to log the test server deploy log and the maven download messages to the console -->
-    <property name="testVerbose" value="true"/>
-    <!-- a local directory to install additional extensions -->
-    <property name="testExtensions" value=""/>
-    <!-- a local directory to run additional tests  -->
-    <property name="testAdditional" value=""/>
-    <!-- enable running disabled tests (either via _ prefix or skip=true)  -->
-    <property name="testSkip" value=""/>
-    <!-- enable debug output from tests (i.e tests which crash are normally silently skipped)  -->
-    <property name="testDebug" value=""/>
-    <!-- exit after scanning test suites, good for finding broken or skipped test cases  -->
-    <property name="testDebugAbort" value=""/>
-    <!-- use random sort order for running tests to expose any inter dependencies  -->
-    <property name="testRandomSort" value=""/>
-    <!-- allow restricting which test services are enabled  -->
-    <property name="testServices" value=""/>
-    <!-- allow running tests with different/additional base specs, default is org.lucee.cfml.test.LuceeTestCase -->
-    <property name="testSuiteExtends" value=""/>
-    <!-- allow running tests with a different java version (ant needs the exe not java home)  -->    
-    <property name="testJavaVersionExec" value=""/>
-    <!-- enable jpda / java debugging when running test cases  -->
-    <property name="testDebugger" value=""/>
-    <!-- UseEpsilonGC for memory profiling  -->
-    <property name="UseEpsilonGC" value=""/>
-    
-    <!-- specify the build file to use  -->
-    <property name="LUCEE_BUILD_ENV" value=""/>
     
     
     <property name="temp" location="${rootDir}/temp"/>
@@ -201,7 +100,6 @@
     <echo level="info" message="Root: ${rootDir}"/>
     <echo level="info" message="Java: ${java.version}" />
     <echo level="info" message="Java: ${java.home}" />
-    <echo level="info" message="Optional Java Version for tests: ${testJavaVersionExec}" />
 
     <!--
     <fail message="Unsupported Java version: ${ant.java.version} for building Lucee 6.1 onwards. Ensure that the Java version is 21 or greater."> 
@@ -221,180 +119,9 @@
     <!-- Create the  directory structure needed -->
     <mkdir dir="${core}"/>
     <mkdir dir="${loader}"/>
-    <mkdir dir="${cache}"/>
     <mkdir dir="${tmpContext}"/>
     <mkdir dir="${tmpContext}/cfml"/>
 
   </target>
-
-    <target name="check" depends="check-testbox,check-testbox-globber">
-      <mkdir dir="${temp}/loader/extensions/"/>
-    </target> 
-
-
-<!--
-  MARK: TestBox
--->
-<target name="__extract_testbox" if="testcases">
-    <echots message="extracting cached testbox"/>
-    <!-- extract testbox from cache -->
-    <copy 
-			file="${cache}/testbox-${testboxVersion}.zip" 
-			todir="${temp}"/>
-    <!-- testbox -->		
-    <unzip src="${temp}/testbox-${testboxVersion}.zip" dest="${temp}/testbox"/>
-    <delete file="${temp}/testbox-${testboxVersion}.zip"/>
-
-    <!-- TestBox requires the globber module, normally installed with CommandBox, only the models are needed -->
-    <unzip src="${cache}/globber-${globberVersion}.zip" dest="${temp}/testbox/system/modules/globber">
-      <patternset>
-        <include name="globber-${globberVersion}/models/**"/>
-        <include name="globber-${globberVersion}/box.json"/>
-      </patternset>
-      <cutdirsmapper dirs="1"/>
-    </unzip>
-</target>
-<!--
-  MARK: Run Tests
--->
-<target name="__build_testbox" if="testcases">
-    <!-- optionally install test lucee extensions from a directory -->
-    <deployTestExtensions
-      srcdir="${testExtensions}" 
-      deploydir="${temp}/archive/base/lucee-server/deploy/"/>
-
-    <listDirectory directory="${test}/lib" delimiter=":" returnvalue="test_jars"/>
-    <echots message="execute testcases with java ${testJavaVersionExec}"/>
-
-      <!-- 
-      XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-        This is a temporary patch to ensure that the runtime runs on jakarta 11, 
-        as soon we switch to jakarta 11 this change get obsolete, 
-        until then it ensures our code base works with both
-      XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-      -->
-
-    <!-- Download Jakarta EE JARs if they are not in the repository -->
-    <getJakartaJar artifact="jakarta.jakartaee-api"/>
-    <getJakartaJar artifact="jakarta.jakartaee-web-api"/>
-    
-    <!-- Replace Jakarta EE API versions for Java 17 compatibility -->
-    <loadresource property="runtime_classpath_updated">
-        <string value="${runtime_classpath_shaded}"/>
-        <filterchain>
-            <tokenfilter>
-                <stringtokenizer/>
-                <!-- Replace full path including directory and filename -->
-                <replaceregex pattern="jakarta/platform/jakarta\.jakartaee-api/10\.0\.0/jakarta\.jakartaee-api-10\.0\.0\.jar" 
-                             replace="jakarta/platform/jakarta.jakartaee-api/${jakarta.patch.version}/jakarta.jakartaee-api-${jakarta.patch.version}.jar" flags="g"/>
-                <replaceregex pattern="jakarta/platform/jakarta\.jakartaee-web-api/10\.0\.0/jakarta\.jakartaee-web-api-10\.0\.0\.jar" 
-                             replace="jakarta/platform/jakarta.jakartaee-web-api/${jakarta.patch.version}/jakarta.jakartaee-web-api-${jakarta.patch.version}.jar" flags="g"/>
-            </tokenfilter>
-        </filterchain>
-    </loadresource>
-    
-
-    
-    <echots message="runtime_classpath: ${runtime_classpath_updated}"/>
-   
-
-    <!-- execute CFML testcases -->
-    <java classname="org.apache.tools.ant.launch.Launcher" dir="${ant}" fork="true" failonerror="true" errorproperty="exc2" jvm="${testJavaVersionExec}">
-      <classpath path="${java.class.path}">
-          <pathelement location="${temp}/lucee.jar"/>
-          <pathelement path="${runtime_classpath_updated}"/>
-          <pathelement path="${test_jars}"/>
-      </classpath>
-
-      <arg value="-f"/>
-      <arg value="${ant}/run-testcases.xml"/>
-
-      <jvmarg value="-Dtest=${test}"/>
-      <jvmarg value="-DtestFilter=${testFilter}"/>
-      <jvmarg value="-DtestLabels=${testLabels}"/>
-      <jvmarg value="-DtestHideJavaStack=${testHideJavaStack}"/>
-      <jvmarg value="-DtestVerbose=${testVerbose}"/>
-      <jvmarg value="-DtestAdditional=${testAdditional}"/>
-      <jvmarg value="-DtestSkip=${testSkip}"/>
-      <jvmarg value="-DtestDebug=${testDebug}"/>
-      <jvmarg value="-DtestDebugAbort=${testDebugAbort}"/>
-      <jvmarg value="-DtestRandomSort=${testRandomSort}"/>
-      <jvmarg value="-DtestSuiteExtends=${testSuiteExtends}"/>      
-      <jvmarg value="-DtestServices=${testServices}"/>
-      <jvmarg value="-Dtemp=${temp}"/>
-      <jvmarg value="-Dbasedir=${baseDir}"/>
-      <jvmarg value="-Dsrcall=${srcAll}"/>
-      <jvmarg value="-Dlucee.allow.reflection=true"/>
-      <jvmarg value="-DtestboxArchive=${temp}/archive/testbox.lar"/>
-      <jvmarg value="-Dexecute=${testcases}"/>
-      <jvmarg value="-DindividualStorageKeys=false"/>
-      <jvmarg value="-Dlucee.base.dir=${temp}/archive/base"/>
-      <jvmarg value="-Dlucee.web.dir=${temp}/archive/webroot"/>
-      <jvmarg value="-Dlucee.cli.contextRoot=${test}"/>
-      <!-- TODO remove axis, lucene -->
-      <!-- TODO LDEV-6627 mongodb (${extMongo}) is not installed until its FLD is Maven based, it needs the OSGi extension -->
-      <jvmarg value="-Dlucee-extensions=${extH2},${extOracle},${extLucene},${extAxis},${extChart},${extRedis},${extHibernate},${extEHCache},${extJtds},${extMD},${extSMB},${extFtp},${extImage}"/>
-      <jvmarg value="-Dlucee.enable.dialect=true"/>
-      <jvmarg value="-Dlucee.extensions.install=true"/>
-      <jvmarg value="-Dlucee.full.null.support=false"/>
-      <jvmarg value="-Dlucee.cli.printExceptions=true"/>
-      <jvmarg value="-Dlucee.ssl.checkserveridentity=false"/>
-      <jvmarg value="-DLUCEE_BUILD_ENV=${LUCEE_BUILD_ENV}"/>
-      <jvmarg value="-Dlucee.enable.bundle.download=true"/>
-      <!-- some test cases downoad jars, so that is okay, but we wanna see them -->
-      <jvmarg value="-Dlucee.maven.download.policy.startup=warn"/>
-      <jvmarg value="-Dlucee.maven.download.policy.runtime=warn"/>
-      <jvmarg value="-Dlucee.maven.download.policy.log.level=info" if:true="${testVerbose}"/>
-      <jvmarg value="-Dlucee.vdirs.sharedkey=testsecret"/>
-
-      <jvmarg value="-XX:+UnlockExperimentalVMOptions" if:true="${UseEpsilonGC}"/>
-      <jvmarg value="-XX:+UseEpsilonGC" if:true="${UseEpsilonGC}"/>
-      <jvmarg value="-XX:+AlwaysPreTouch" if:true="${UseEpsilonGC}"/>
-      <jvmarg value="-XX:StartFlightRecording=disk=true,dumponexit=true,filename=${temp}/../lucee-testcases.jfr,maxsize=1024m,maxage=1d,settings=profile,path-to-gc-roots=true" if:true="${FlightRecording}"/>
-			<jvmarg value="-XX:FlightRecorderOptions=stackdepth=128" if:true="${FlightRecording}"/>
-      <!--
-      <jvmarg value="-XX:StartFlightRecording=disk=true,dumponexit=true,filename=${temp}/../lucee-testcases.jfr,maxsize=1024m,maxage=1d,settings=profile,path-to-gc-roots=true"/>
-      <jvmarg value="-Dlucee.system.out=file:.../out.txt"/>
-      <jvmarg value="-Dlucee.system.err=file:.../err.txt"/>
-      -->
-      <jvmarg value="-Xdebug" if:true="${testDebugger}"/>
-      <jvmarg value="-Xrunjdwp:transport=dt_socket,server=y,suspend=y,address=5000" if:true="${testDebugger}"/>
-      <!--
-      <jvmarg value="-Dlucee.cascading.write.to.variables.log=deploy"/>
-      -->
-      <!--
-        lucee.controller.disabled
-    -->
-
-    </java>
-    <outputTrimmedString str="${exc2}"/>
-</target>
-<!--
-  MARK: Test Warm up
--->
-<target name="test_warmup" if="testcases">
-    <echots message="Testing LUCEE_ENABLE_WARMUP"/>
-    <mkdir dir="${temp}/warmup"/>
-    <!-- Test Lucee Warmup -->
-    <java classname="org.apache.tools.ant.launch.Launcher" dir="${temp}/warmup" fork="true" failonerror="true" errorproperty="exc4" jvm="${testJavaVersionExec}">
-      <classpath path="${java.class.path}">
-          <pathelement location="${trgLoader}/lucee-${version}.jar"/>
-          <pathelement path="${runtime_classpath_shaded}"/>
-      </classpath>
-
-      <arg value="-f"/>
-      <arg value="${ant}/build-warmup-test.xml"/>
-
-      <jvmarg value="-Dbasedir=${baseDir}"/>
-      <jvmarg value="-Dlucee.base.dir=${temp}/warmup/base"/>
-      <jvmarg value="-Dlucee.web.dir=${temp}/warmup/webroot"/>
-      <jvmarg value="-Dlucee.enable.warmup=true"/>
-      <!--
-      <jvmarg value="-Dlucee.cascading.write.to.variables.log=deploy"/>
-      -->
-    </java>
-    <echo level="info">${exc4}</echo>
-</target>
-
 
 </project>

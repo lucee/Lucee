@@ -6,7 +6,7 @@
 	setting requesttimeout = 10*60; // 10 mins, for when running via script-runner and _internalRequest
 
 	// doing the bare minimum here, all the action happends in /test/run-tests.cfm
-	// this duplicates the boostrap code in run-testcases.xml
+	// this duplicates the boostrap code in build/tests.cfs
 
 	param name="test" default="";
 	param name="testFilter" default="";

@@ -82,6 +82,47 @@
     <testbox.url>https://downloads.ortussolutions.com/ortussolutions/testbox/${testbox.version}/testbox-${testbox.version}.zip</testbox.url>
     <globber.version>3.2.0</globber.version>
     <globber.url>https://github.com/Ortus-Solutions/globber/archive/refs/tags/v${globber.version}.zip</globber.url>
+    <!-- the CFML test cases (mvn verify -DtestFilter="..."), see test/README.md, what is not set is empty (testVerbose is true by default) -->
+    <!-- free text filter, comma delimitered to filter tests based on path -->
+    <testFilter></testFilter>
+    <!-- list of labels to filter tests by, comma delimitered -->
+    <testLabels></testLabels>
+    <!-- true to hide the java stacktraces in the test output -->
+    <testHideJavaStack></testHideJavaStack>
+    <!-- true to log the test server deploy log and the maven download messages to the console -->
+    <testVerbose>true</testVerbose>
+    <!-- a local directory to install additional extensions -->
+    <testExtensions></testExtensions>
+    <!-- a local directory to run additional tests -->
+    <testAdditional></testAdditional>
+    <!-- enable running disabled tests (either via _ prefix or skip=true) -->
+    <testSkip></testSkip>
+    <!-- enable debug output from tests (i.e tests which crash are normally silently skipped) -->
+    <testDebug></testDebug>
+    <!-- exit after scanning test suites, good for finding broken or skipped test cases -->
+    <testDebugAbort></testDebugAbort>
+    <!-- use random sort order for running tests to expose any inter dependencies -->
+    <testRandomSort></testRandomSort>
+    <!-- allow restricting which test services are enabled -->
+    <testServices></testServices>
+    <!-- allow running tests with different/additional base specs, default is org.lucee.cfml.test.LuceeTestCase -->
+    <testSuiteExtends></testSuiteExtends>
+    <!-- allow running tests with a different java version (the executable, not java home) -->
+    <testJavaVersionExec></testJavaVersionExec>
+    <!-- enable jpda / java debugging when running test cases -->
+    <testDebugger></testDebugger>
+    <!-- UseEpsilonGC for memory profiling -->
+    <UseEpsilonGC></UseEpsilonGC>
+    <!-- true to record the tests with the Java flight recorder -->
+    <FlightRecording></FlightRecording>
+    <!-- specify the build file to use -->
+    <LUCEE_BUILD_ENV></LUCEE_BUILD_ENV>
+    <!-- the tests run with jakarta 11, the code base has to work with 10 and 11 -->
+    <jakarta.patch.version>11.0.0</jakarta.patch.version>
+    <!-- the extensions the tests need -->
+    <!-- TODO remove axis, lucene -->
+    <!-- TODO LDEV-6627 mongodb (org.lucee:mongodb-extension:3.12.13.10) is not installed until its FLD is Maven based, it needs the OSGi extension -->
+    <test.extensions>org.lucee:h2-jdbc-extension:2.1.214.1-RC,org.lucee:oracle-jdbc-extension:23.8.0.25.04-ojdbc11,org.lucee:lucene-search-extension:3.0.0.172,org.lucee:axis-extension:1.5.0.9,org.lucee:chart-extension:3.0.0.4-RC,org.lucee:redis-extension:4.2.0.6,org.lucee:hibernate-extension:7.4.14.2-SNAPSHOT,org.lucee:ehcache-extension:2.10.9.2-BETA,org.lucee:jtds-jdbc-extension:1.3.1.1,org.lucee:markdown-extension:1.0.0.2,org.lucee:smb-extension:1.0.0.10,org.lucee:ftp-extension:1.0.0.9,org.lucee:image-extension:3.1.0.23</test.extensions>
     <!-- true: the maven folder of the bundled extensions is not collected -->
     <skipMavenBundle>false</skipMavenBundle>
   </properties>
@@ -295,43 +336,6 @@ Built-Date: ${maven.build.timestamp}</echo>
               </target>
             </configuration>
           </execution>
-          <!-- runs the CFML test cases (mvn verify -DtestFilter="..." / -DtestLabels="..."), against the jar that is built, skipped with -DskipTests -->
-          <execution>
-            <id>tests</id>
-            <phase>verify</phase>
-            <goals>
-              <goal>run</goal>
-            </goals>
-            <configuration>
-              <skip>${skipTests}</skip>
-              <target>
-                <path id="nashorn.classpath">
-                  <pathelement path="ant/lib/nashorn-core-15.4.jar"/>
-                  <pathelement path="ant/lib/asm-9.5.jar"/>
-                  <pathelement path="ant/lib/asm-util-9.5.jar"/>
-                  <pathelement path="ant/lib/asm-commons-9.5.jar"/>
-                  <pathelement path="ant/lib/asm-tree-9.5.jar"/>
-                </path>
-                <pathconvert property="nashorn_classpath" refid="nashorn.classpath"/>
-                <dependencyfilesets prefix="mydeps."/>
-                <pathconvert property="dependencies" refid="mydeps.maven.project.dependencies"/>
-                <property name="version" value="${project.version}"/>
-                <property name="runtime_classpath" refid="maven.runtime.classpath"/>
-                <property name="outputDir" value="${project.build.outputDirectory}"/>
-                <property name="target" value="${project.build.directory}"/>
-                <property name="baseDir" value="${basedir}"/>
-                <property name="rootDir" value="${basedir}"/>
-                <property name="testcases" value="true"/>
-                <property name="buildLoaderJar" value="true"/>
-                <property name="jarName" value="${project.build.finalName}"/>
-                <property name="testboxVersion" value="${testbox.version}"/>
-                <property name="testboxURL" value="${testbox.url}"/>
-                <property name="globberVersion" value="${globber.version}"/>
-                <property name="globberURL" value="${globber.url}"/>
-                <ant antfile="ant/build-single-jar.xml" target="tests"/>
-              </target>
-            </configuration>
-          </execution>
         </executions>
       </plugin>
       <!--
@@ -488,6 +492,76 @@ Built-Date: ${maven.build.timestamp}</echo>
                 <argument>${project.build.directory}/${project.build.finalName}.jar</argument>
                 <argument>${project.build.directory}</argument>
                 <argument>${project.version}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- LDEV-7140 runs the CFML test cases (mvn verify -DtestFilter="..." / -DtestLabels="..."), against the jar that is built, skipped with -DskipTests -->
+          <execution>
+            <id>tests</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${skipTests}</skip>
+              <executable>${java.home}/bin/java</executable>
+              <workingDirectory>${basedir}</workingDirectory>
+              <arguments>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>build/Build.java</argument>
+                <argument>tests</argument>
+                <argument>root=${basedir}</argument>
+                <argument>temp=${basedir}/temp</argument>
+                <argument>jar=${project.build.directory}/${project.build.finalName}.jar</argument>
+                <argument>java=${testJavaVersionExec}</argument>
+                <argument>cache=${cache}</argument>
+                <argument>target=${project.build.directory}</argument>
+                <argument>testbox.version=${testbox.version}</argument>
+                <argument>testbox.url=${testbox.url}</argument>
+                <argument>globber.version=${globber.version}</argument>
+                <argument>globber.url=${globber.url}</argument>
+                <argument>jakarta.version=${jakarta.patch.version}</argument>
+                <argument>test.extensions=${test.extensions}</argument>
+                <argument>testFilter=${testFilter}</argument>
+                <argument>testLabels=${testLabels}</argument>
+                <argument>testHideJavaStack=${testHideJavaStack}</argument>
+                <argument>testVerbose=${testVerbose}</argument>
+                <argument>testExtensions=${testExtensions}</argument>
+                <argument>testAdditional=${testAdditional}</argument>
+                <argument>testSkip=${testSkip}</argument>
+                <argument>testDebug=${testDebug}</argument>
+                <argument>testDebugAbort=${testDebugAbort}</argument>
+                <argument>testRandomSort=${testRandomSort}</argument>
+                <argument>testServices=${testServices}</argument>
+                <argument>testSuiteExtends=${testSuiteExtends}</argument>
+                <argument>testDebugger=${testDebugger}</argument>
+                <argument>UseEpsilonGC=${UseEpsilonGC}</argument>
+                <argument>FlightRecording=${FlightRecording}</argument>
+                <argument>LUCEE_BUILD_ENV=${LUCEE_BUILD_ENV}</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- LDEV-7140 starts the jar with lucee.enable.warmup=true, as the release build did, Lucee has to exit by itself -->
+          <execution>
+            <id>warmup</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <skip>${skipTests}</skip>
+              <executable>${java.home}/bin/java</executable>
+              <workingDirectory>${basedir}</workingDirectory>
+              <arguments>
+                <argument>-classpath</argument>
+                <classpath/>
+                <argument>build/Build.java</argument>
+                <argument>warmup</argument>
+                <argument>root=${basedir}</argument>
+                <argument>temp=${basedir}/temp</argument>
+                <argument>jar=${project.build.directory}/${project.build.finalName}.jar</argument>
+                <argument>java=${testJavaVersionExec}</argument>
               </arguments>
             </configuration>
           </execution>
