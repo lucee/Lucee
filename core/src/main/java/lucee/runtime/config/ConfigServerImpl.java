@@ -488,7 +488,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 	private boolean tempDirectoryReload;
 
 	public final static Prop<TimeSpan> metaClientTimeout = Prop.timespan().keys("clientTimeout").systemPropEnvVar("lucee.client.timeout")
-			.defaultValue(new TimeSpanImpl(0, 0, 90, 0)).description("Sets the amount of time Lucee will keep the client scope alive.");
+			.defaultValue(new TimeSpanImpl(90, 0, 0, 0)).description("Sets the amount of time Lucee will keep the client scope alive.");
 	private final ConfigValue<TimeSpan> clientTimeout = new ConfigValue<>(metaClientTimeout);
 
 	public final static Prop<TimeSpan> metaSessionTimeout = Prop.timespan().keys("sessionTimeout").systemPropEnvVar("lucee.session.timeout")
