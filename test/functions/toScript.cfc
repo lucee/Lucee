@@ -49,6 +49,24 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
                 var res = ToScript(data, "cfg");
                 expect(res).toBe('cfg=new Object();cfg["enabled"]=false;');
             });
+
+            it( title = "LDEV-7205 - checking toScript function with ASFormat for a Java Map", body = function( currentSpec ) {
+                var map = createObject( "java", "java.util.LinkedHashMap" ).init();
+                map.put( "a", 1 );
+                expect( ToScript( map, "x", true, true ) ).toBe( 'x={};x["a"]=1;' );
+                expect( ToScript( map, "x", true, false ) ).toBe( 'x=new Object();x["a"]=1;' );
+            });
+
+            it( title = "LDEV-7205 - checking toScript function with ASFormat for a Java Map inside a struct", body = function( currentSpec ) {
+                var map = createObject( "java", "java.util.LinkedHashMap" ).init();
+                map.put( "a", 1 );
+                expect( ToScript( { m: map }, "x", true, true ) ).toBe( 'x={};x["m"]={};x["m"]["a"]=1;' );
+            });
+
+            it( title = "LDEV-7205 - checking toScript function with ASFormat for a struct and an array", body = function( currentSpec ) {
+                expect( ToScript( { a: 1 }, "x", true, true ) ).toBe( 'x={};x["a"]=1;' );
+                expect( ToScript( [ 1 ], "x", true, true ) ).toBe( 'x=[];x[0]=1;' );
+            });
         });
     }
 }

@@ -242,7 +242,7 @@ public final class JSConverter extends ConverterSupport {
 	 */
 	private String _serializeMap(String name, Map map, StringBuilder sb, Set<Object> done) throws ConverterException {
 
-		if (useShortcuts) sb.append("{}");
+		if (useShortcuts) sb.append("{};");
 		else sb.append("new Object();");
 		Iterator it = map.keySet().iterator();
 		while (it.hasNext()) {
