@@ -229,8 +229,8 @@ public final class Log4j2Engine extends LogEngine {
 				layoutArgs.put("locationinfo", locInfo + "");
 
 				// Properties TODO
-				Boolean props = Caster.toBoolean(layoutArgs.get("properties"), null);
-				layoutArgs.put("properties", props.toString());
+				boolean props = Caster.toBooleanValue(layoutArgs.get("properties"), false);
+				layoutArgs.put("properties", props + "");
 				// TODO add more attribute
 
 				return new XMLLayout(charset, true, locInfo);
