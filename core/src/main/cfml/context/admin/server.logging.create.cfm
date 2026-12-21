@@ -279,8 +279,10 @@ function showLayout() {
 						<cfset default=custom[field.getName()]>
 					<cfelseif isNew>
 						<cfset default=field.getDefaultValue()>
-					<cfelse>
+					<cfelseif field.getType() EQ "radio" or field.getType() EQ "checkbox">
 						<cfset default="">
+					<cfelse>
+						<cfset default=field.getDefaultValue()>
 					</cfif>
 					<cfset type=field.getType()>
 					<tr>
