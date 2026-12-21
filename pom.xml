@@ -64,8 +64,6 @@
     <!-- true: only compile and package, without the archives, the extensions and the bundles (the jar is not usable) -->
     <lucee.skip.archives>false</lucee.skip.archives>
     <skipTests>false</skipTests>
-    <!-- LDEV-7014 false: publish the build to maven.lucee-services.com (ant/upload_to_s3.cfm) after the tests, set by .github/workflows/main.yml for the builds that get published -->
-    <lucee.skip.publish>true</lucee.skip.publish>
     <!-- the version of ASM that gets shaded into the core -->
     <asm.version>9.11.1</asm.version>
     <!-- the version of commons-pool2 that gets shaded into the core -->
@@ -335,35 +333,6 @@
                 <echo file="${project.build.outputDirectory}/META-INF/MANIFEST.MF" append="true" encoding="UTF-8">Lucee-Version: ${project.version}
 Built-Date: ${maven.build.timestamp}</echo>
                 <echo file="${project.build.outputDirectory}/META-INF/MANIFEST.MF" append="true" message=""/>
-              </target>
-            </configuration>
-          </execution>
-          <!-- LDEV-7014 publishes the build to maven.lucee-services.com (ant/upload_to_s3.cfm), only with -Dlucee.skip.publish=false (set by .github/workflows/main.yml). It runs in the phase install, after the tests and the warmup test (verify, LDEV-7140), so a build whose tests fail is not published. -->
-          <execution>
-            <id>publish</id>
-            <phase>install</phase>
-            <goals>
-              <goal>run</goal>
-            </goals>
-            <configuration>
-              <skip>${lucee.skip.publish}</skip>
-              <target>
-                <path id="nashorn.classpath">
-                  <pathelement path="ant/lib/nashorn-core-15.4.jar"/>
-                  <pathelement path="ant/lib/asm-9.5.jar"/>
-                  <pathelement path="ant/lib/asm-util-9.5.jar"/>
-                  <pathelement path="ant/lib/asm-commons-9.5.jar"/>
-                  <pathelement path="ant/lib/asm-tree-9.5.jar"/>
-                </path>
-                <pathconvert property="nashorn_classpath" refid="nashorn.classpath"/>
-                <property name="version" value="${project.version}"/>
-                <property name="runtime_classpath" refid="maven.runtime.classpath"/>
-                <property name="outputDir" value="${project.build.outputDirectory}"/>
-                <property name="target" value="${project.build.directory}"/>
-                <property name="baseDir" value="${basedir}"/>
-                <property name="rootDir" value="${basedir}"/>
-                <property name="jarName" value="${project.build.finalName}"/>
-                <ant antfile="ant/build-single-jar.xml" target="publish"/>
               </target>
             </configuration>
           </execution>

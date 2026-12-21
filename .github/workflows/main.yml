@@ -49,12 +49,6 @@ jobs:
       # Push to 8.0, 9.0, 10.0 or 11.0 with "[release]" in the commit message publishes the build even when pom version ends with -ALPHA
       # (LDEV-6708: to the GitHub release and maven.lucee-services.com, pre-releases do not go to Maven Central)
       FORCE_RELEASE: "${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[release]') }}"
-      # bucket behind cdn.lucee.org (ant/upload_to_s3.cfm uploads the build there, see LDEV-6537 for the cut-off)
-      S3_DOWNLOAD_BUCKET: lucee-downloads
-      S3_DOWNLOAD_REGION: us-east-1
-      # the build is no longer uploaded to S3 (only to R2, step "Upload the build to Cloudflare R2"); set the repository
-      # variable S3_UPLOAD to "true" to upload it to S3 again (ant/upload_to_s3.cfm and the S3 metadata step below)
-      S3_UPLOAD: ${{ vars.S3_UPLOAD == 'true' && 'true' || 'false' }}
       LUCEE_BUILD_JAVA_VERSION: 21
       LUCEE_TEST_JAVA_VERSION: ''
     services:
@@ -374,9 +368,6 @@ jobs:
         S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_ID_TEST }}
         S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY_TEST }}
         S3_BUCKET_PREFIX: lucee-ldev-6-
-        # for uploading successful builds
-        S3_ACCESS_ID_DOWNLOAD: ${{ secrets.S3_ACCESS_ID_DOWNLOAD }}
-        S3_SECRET_KEY_DOWNLOAD: ${{ secrets.S3_SECRET_KEY_DOWNLOAD }}
         # used by maven-settings.xml
         MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
         MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
@@ -387,7 +378,6 @@ jobs:
         GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
         GITHUB_RUN_NUMBER: ${{ github.run_number }}
         GITHUB_SHA: ${{ github.sha }}
-        LUCEE_DOCKER_FILES_PAT_TOKEN: ${{ secrets.LUCEE_DOCKER_FILES_PAT_TOKEN }}
         LUCEE_BUILD_FAIL_CONFIGURED_SERVICES_FATAL: true
       run: |
         VERSION_CLEAN="${VERSION//[$'\t\r\n ']}"
@@ -408,30 +398,30 @@ jobs:
           mvn -B -e "${REVISION_ARGS[@]}" verify -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
         elif [[ "$VERSION_CLEAN" == *-SNAPSHOT ]]; then
           echo "------- Maven Deploy SNAPSHOT on ${{ github.event_name }} ---------"
-          mvn -B -e "${REVISION_ARGS[@]}" clean deploy --settings maven-settings.xml -Dlucee.skip.publish=false -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
+          mvn -B -e "${REVISION_ARGS[@]}" clean deploy --settings maven-settings.xml -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
           echo "DID_DEPLOY=true" >> "$GITHUB_ENV"
         elif [[ "$VERSION_CLEAN" == *-ALPHA ]]; then
           if [[ "${{ env.FORCE_RELEASE }}" == "true" && "${{ env.DO_DEPLOY }}" == "true" ]]; then
-            # LDEV-6708: pre-releases are not published on Maven Central, only on maven.lucee-services.com (S3 upload during the build) and the GitHub release
+            # LDEV-6708: pre-releases are not published on Maven Central, only on maven.lucee-services.com (R2 upload after the build) and the GitHub release
             echo "------- Maven Install ALPHA RELEASE (forced via [release] commit message, not on Maven Central) on ${{ github.event_name }} -------"
-            mvn -B -e "${REVISION_ARGS[@]}" clean install -Dlucee.skip.publish=false -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
+            mvn -B -e "${REVISION_ARGS[@]}" clean install -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
             echo "DID_DEPLOY=true" >> "$GITHUB_ENV"
           else
             echo "------- Maven Install ALPHA (no deployment) on ${{ github.event_name }} ---------"
-            mvn -B -e "${REVISION_ARGS[@]}" clean install -Dlucee.skip.publish=false -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
+            mvn -B -e "${REVISION_ARGS[@]}" clean install -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
           fi
         else
           if [[ "${{ env.DO_DEPLOY }}" == "true" && "$VERSION_CLEAN" == *-* ]]; then
             # LDEV-6708: RC, BETA and other pre-releases are not published on Maven Central,
-            # only on maven.lucee-services.com (S3 upload during the build) and the GitHub release
+            # only on maven.lucee-services.com (R2 upload after the build) and the GitHub release
             echo "------- Maven Install PRE-RELEASE (not on Maven Central) on ${{ github.event_name }} -------"
-            mvn -B -e "${REVISION_ARGS[@]}" clean install -Dlucee.skip.publish=false -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
+            mvn -B -e "${REVISION_ARGS[@]}" clean install -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
             echo "DID_DEPLOY=true" >> "$GITHUB_ENV"
           elif [[ "${{ env.DO_DEPLOY }}" == "true" ]]; then
             # LDEV-6708: only the main jar, its pom, sources and a minimal javadoc go to Maven Central (profile maven-central in pom.xml, it also fails the build for a version with a qualifier),
-            # everything else goes to maven.lucee-services.com (S3 upload during the build) and the GitHub release
+            # everything else goes to maven.lucee-services.com (R2 upload after the build) and the GitHub release
             echo "------- Maven Deploy RELEASE (main jar only) on ${{ github.event_name }} -------"
-            mvn -B -e "${REVISION_ARGS[@]}" clean deploy --settings maven-settings.xml -Pmaven-central -DperformRelease=true -Dlucee.skip.publish=false -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
+            mvn -B -e "${REVISION_ARGS[@]}" clean deploy --settings maven-settings.xml -Pmaven-central -DperformRelease=true -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
             echo "DID_DEPLOY=true" >> "$GITHUB_ENV"
           else
             echo "------- Maven Test RELEASE (no deploy) on ${{ github.event_name }} ---------"
@@ -517,7 +507,7 @@ jobs:
         gh release upload "$TAG" release-assets/* --clobber
 
     - name: Trigger the Lucee Docker image build
-      # LDEV-6536: runs after the maven deploy (was in ant/upload_to_s3.cfm)
+      # LDEV-6536: runs after the maven deploy
       # LDEV-6708: and after the GitHub release, pre-releases are not on Maven Central
       # alpha versions get no docker images
       # Do not trigger a Docker image build for SNAPSHOT versions.
@@ -529,22 +519,27 @@ jobs:
         jq -n --arg v "$VERSION" '{event_type: "build-docker-images", client_payload: {LUCEE_VERSION: $v}}' \
           | gh api repos/lucee/lucee-dockerfiles/dispatches --input -
         echo "Lucee Docker build triggered for $VERSION, see https://github.com/lucee/lucee-dockerfiles/actions"
-    - name: Regenerate org/lucee index.html and group maven-metadata.xml on S3
-      # LDEV-XXXX: what organize-artifacts.yml did after organizing a version, now on every build that was published to S3
-      if: ${{ success() && env.DID_DEPLOY == 'true' && env.S3_UPLOAD == 'true' && env.S3_PUBLISHED == 'true' }}
+    - name: Update the downloads page
+      # was in ant/upload_to_s3.cfm: ran for every build of a deploy push (also the ALPHA ones that are not deployed to Maven), the response is only logged
+      if: ${{ success() && env.DO_DEPLOY == 'true' }}
+      continue-on-error: true
       run: |
-        cd .github/scripts
-        npm ci
-        node rebuild-group-metadata.js
+        code=$(curl -sS --max-time 90 -o /dev/null -w '%{http_code}' 'https://download.lucee.org/?type=snapshots&reset=force' || true)
+        echo "Downloads page reset, server response status code: $code"
+    - name: Trigger the ForgeBox engine publish
+      # was in ant/upload_to_s3.cfm: ran for every build of a deploy push (also the ALPHA ones that are not deployed to Maven), GitHub answers 204 no content, the output is in
+      # https://github.com/Ortus-Lucee/forgebox-cfengine-publisher/actions
+      if: ${{ success() && env.DO_DEPLOY == 'true' }}
+      continue-on-error: true
       env:
-        INPUT_S3_ACCESS_KEY: ${{ secrets.S3_ACCESS_ID_DOWNLOAD }}
-        INPUT_S3_SECRET_KEY: ${{ secrets.S3_SECRET_KEY_DOWNLOAD }}
-        INPUT_S3_BUCKET: ${{ env.S3_DOWNLOAD_BUCKET }}
-        INPUT_S3_REGION: ${{ env.S3_DOWNLOAD_REGION }}
+        GH_TOKEN: ${{ secrets.LUCEE_DOCKER_FILES_PAT_TOKEN }}
+      run: |
+        jq -n '{event_type: "forgebox_deploy"}' | gh api repos/Ortus-Lucee/forgebox-cfengine-publisher/dispatches --input -
+        echo "ForgeBox build triggered for $VERSION"
 
     - name: Upload the build to Cloudflare R2 (Maven layout)
-      # LDEV-6804: same Maven layout files as the S3 upload (org/lucee/lucee/<version>/...), so S3 and cdn.lucee.org can be retired.
-      # Independent of the S3 cut-off (LDEV-6537). Runs only when R2 is configured (org variables R2_ENDPOINT and R2_BUCKET),
+      # LDEV-6804: the build goes to the Maven layout org/lucee/lucee/<version>/..., the only place it is published (no S3 upload anymore).
+      # Runs only when R2 is configured (org variables R2_ENDPOINT and R2_BUCKET),
       # from then on a missing secret or a failed upload fails the job. Not skipped when an earlier step failed, so a published
       # version is never left without its R2 copy; only a cancelled run skips it.
       # SNAPSHOTs go to <R2_PREFIX><R2_SNAPSHOT_PREFIX> (default snapshots/, as in the Maven bridge worker), everything else to <R2_PREFIX>.
