@@ -88,6 +88,7 @@ public final class GeminiEngine extends AIEngineSupport {
 
 		if (type.equalsIgnoreCase("other")) {
 			if (Util.isEmpty(urlStr, true)) throw new ApplicationException("the property [url] is required when [type] is [other] for Gemini");
+			AIUtil.checkUrl(urlStr);
 			baseURL = urlStr;
 			if (!baseURL.endsWith("/")) baseURL += '/';
 			props.remove(KeyConstants._beta, null);
@@ -114,10 +115,8 @@ public final class GeminiEngine extends AIEngineSupport {
 		conversationSizeLimit = Caster.toIntValue(props.remove(KeyConstants._conversationSizeLimit, null), DEFAULT_CONVERSATION_SIZE_LIMIT);
 
 		// temperature
-		temperature = Caster.toDouble(props.remove(KeyConstants._temperature, null), null);
-		if (temperature != null && (temperature < 0D || temperature > 1D)) {
-			throw new ApplicationException("temperature has to be a number between 0 and 1, now it is [" + temperature + "]");
-		}
+		Object temperatureValue = props.remove(KeyConstants._temperature, null);
+		temperature = AIUtil.checkTemperature(temperatureValue);
 
 		// location
 		location = Caster.toStringTrim(props.remove(KeyConstants._location, null), DEFAULT_LOCATION);
@@ -133,6 +132,7 @@ public final class GeminiEngine extends AIEngineSupport {
 		// charset
 		charset = Caster.toStringTrim(props.remove(KeyConstants._charset, null), DEFAULT_CHARSET);
 		if (Util.isEmpty(charset, true)) charset = DEFAULT_CHARSET;
+		AIUtil.checkCharset(charset);
 
 		// model, when it is missing or empty, the model is resolved from the models the provider has (LDEV-6618)
 		model = readModel(props);

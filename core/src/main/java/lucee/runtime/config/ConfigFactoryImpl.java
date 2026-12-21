@@ -955,6 +955,14 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 		return "purging cfclasses, templates will recompile under the current engine (" + reasons + ")";
 	}
 
+	/**
+	 * loads the datasources from the given raw config data the same way the server config does
+	 * (used by tests, e.g. LDEV-7110)
+	 */
+	public static Map<String, DataSource> loadDataSources(ConfigServerImpl config, Struct root) {
+		return ConfigServerImpl.metaDatasourcesAll.map(config, root);
+	}
+
 	private static void setDatasource(ConfigServerImpl config, Map<String, DataSource> datasources, String datasourceName, ClassDefinition cd, String server, String databasename,
 			int port, String dsn, String bundleName, String bundleVersion, String user, String pass, TagListener listener, int connectionLimit, int idleTimeout, int liveTimeout,
 			int minIdle, int maxIdle, int maxTotal, long metaCacheTimeout, boolean blob, boolean clob, int allow, boolean validate, boolean storage, String timezone, Struct custom,

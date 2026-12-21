@@ -118,6 +118,10 @@ public class Prop<T> {
 		return new Prop<TimeSpan>(PropFactory.TIMESPAN_FACTORY);
 	}
 
+	public static Prop<TimeSpan> appPathCacheTimeout() {
+		return new Prop<TimeSpan>(PropFactory.APP_PATH_CACHE_TIMEOUT_FACTORY);
+	}
+
 	public static Prop<TimeSpan> timespan(short type) {
 		return new Prop<TimeSpan>(PropFactory.TIMESPAN_FACTORY, type);
 	}
@@ -590,7 +594,10 @@ public class Prop<T> {
 			else {
 				data = ConfigUtil.getAsStruct(parent, root);
 			}
-			data = ConfigUtil.getAsStruct(config, data, true, keys);
+			// LDEV-7110: for datasources the placeholders are replaced per datasource (DataSourceFactory),
+			// so an unresolvable placeholder in one datasource does not drop all datasources
+			boolean isDataSources = type == TYPE_MAP && keys != null && keys.length > 0 && "dataSources".equals(keys[0]);
+			data = isDataSources ? ConfigUtil.getAsStruct(config, data, true, false, keys) : ConfigUtil.getAsStruct(config, data, true, keys);
 			_map(config, data, map, Prop.SOURCE_CFCONFIG);
 			return map;
 		}

@@ -2076,6 +2076,26 @@ public final class ConfigWebImpl implements ConfigWebPro {
 	}
 
 	@Override
+	public Map<String, String> getAIEngineErrors() {
+		return cs.getAIEngineErrors();
+	}
+
+	@Override
+	public void recordAIEngineError(String name, String error) {
+		cs.recordAIEngineError(name, error);
+	}
+
+	@Override
+	public void recordAIEngineError(String name, String error, Exception cause) {
+		cs.recordAIEngineError(name, error, cause);
+	}
+
+	@Override
+	public Exception getAIEngineError(String name) {
+		return cs.getAIEngineError(name);
+	}
+
+	@Override
 	public AIEnginePool getAIEnginePool() {
 		return cs.getAIEnginePool();
 	}

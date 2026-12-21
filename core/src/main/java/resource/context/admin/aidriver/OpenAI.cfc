@@ -20,7 +20,7 @@ component extends="AI" {
 		,field(displayName = "Secret Key",
 			name = "secretKey",
 			defaultValue = "",
-			required = true,
+			required = false,
 			description = "Secret key for accessing the AI engine. You can use environment variables like this: ${MY_SECRET_KEY}.",
 			type = "password"
 		)

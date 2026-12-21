@@ -5,11 +5,19 @@
 //   org/lucee/<artifactId>/maven-metadata.xml
 // The jar and the optional POM are downloaded from the given URLs. Without a POM URL the POM embedded in the jar
 // (META-INF/maven/org.lucee/<artifactId>/pom.xml) is used, when there is one. A version that is already there is never overwritten.
-// When R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY are set, the files are also uploaded to R2 (LDEV-6804).
+// When R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY are set, the files are uploaded to R2 (LDEV-6804);
+// maven-metadata.xml is not written to R2 (the Maven bridge generates it). S3 is only written when its credentials are
+// passed (INPUT_S3_ACCESS_KEY / INPUT_S3_SECRET_KEY; upload-maven-jar.yml passes them only with the variable S3_UPLOAD=true).
+//
+// Batch mode: INPUT_BATCH_URL is an https URL of a list with one entry per line, "artifactId,version,jar_url[,pom_url]"
+// (CSV, an optional header line is ignored) or a JSON array of { "artifactId", "version", "jar_url", "pom_url" }.
+// The entries are processed one after the other with the same checks as a single upload. An entry that already exists
+// is skipped, a failing entry is reported and the next one is processed. At the end a summary is printed, and the run
+// fails when at least one entry failed. Nothing is published to Maven Central.
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
-import { r2Config, r2Key, uploadToR2 } from './r2.js';
+import { r2Config, r2Exists, r2Key, uploadToR2 } from './r2.js';
 import { DEFAULT_ORG_LUCEE_PREFIX, mavenTimestamp } from './maven-group-metadata.js';
 import { artifactMetadataXml, versionMetadataXml, readZip, client, getText } from './upload-extension-to-s3.js';
 
@@ -72,15 +80,59 @@ async function download(url) {
   return Buffer.from(await res.arrayBuffer());
 }
 
-async function run() {
-  const artifactId = (process.env.INPUT_ARTIFACT_ID || '').trim();
-  const version = (process.env.INPUT_VERSION || '').trim();
-  const jarUrl = (process.env.INPUT_JAR_URL || '').trim();
-  const pomUrl = (process.env.INPUT_POM_URL || '').trim();
-  const dryRun = process.env.INPUT_DRY_RUN === 'true';
-  const bucket = process.env.INPUT_S3_BUCKET;
-  const region = process.env.INPUT_S3_REGION || 'us-east-1';
-  if (!bucket) throw new Error('INPUT_S3_BUCKET is required');
+
+// one line of CSV, fields may be quoted with "
+function csvFields(line) {
+  const out = [];
+  let cur = '', quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cur += ch;
+    }
+    else if (ch === '"') quoted = true;
+    else if (ch === ',') { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out.map(s => s.trim());
+}
+
+// the entries of a batch list: CSV lines "artifactId,version,jar_url[,pom_url]" or a JSON array. Blank lines and
+// lines starting with # are ignored, as is a CSV header line whose first field is artifactId (or artifact_id).
+export function parseBatch(text) {
+  const t = text.replace(/^\uFEFF/, '').trim();
+  if (!t) throw new Error('the batch list is empty');
+  const entries = [];
+  if (t.startsWith('[')) {
+    const arr = JSON.parse(t);
+    if (!Array.isArray(arr)) throw new Error('the batch list has to be a JSON array');
+    arr.forEach((e, i) => {
+      if (!e || typeof e !== 'object') throw new Error(`batch entry ${i + 1} is not an object`);
+      entries.push({ line: i + 1, artifactId: String(e.artifactId ?? e.artifact_id ?? '').trim(), version: String(e.version ?? '').trim(),
+        jarUrl: String(e.jar_url ?? e.jarUrl ?? '').trim(), pomUrl: String(e.pom_url ?? e.pomUrl ?? '').trim() });
+    });
+  }
+  else {
+    t.split(/\r?\n/).forEach((raw, i) => {
+      const line = raw.trim();
+      if (!line || line.startsWith('#')) return;
+      const f = csvFields(line);
+      if (!entries.length && /^(artifact_?id)$/i.test(f[0])) return;
+      if (f.length < 3 || f.length > 4) throw new Error(`batch line ${i + 1} has ${f.length} fields, expected artifactId,version,jar_url[,pom_url]`);
+      entries.push({ line: i + 1, artifactId: f[0], version: f[1], jarUrl: f[2], pomUrl: f[3] || '' });
+    });
+  }
+  if (!entries.length) throw new Error('the batch list has no entries');
+  return entries;
+}
+
+class AlreadyExists extends Error {}
+
+// uploads one jar, throws on any problem. Returns 'uploaded' or 'dry-run'
+async function uploadOne({ artifactId, version, jarUrl, pomUrl, dryRun, bucket, region }) {
   validate(artifactId, version, jarUrl, pomUrl);
 
   const jar = await download(jarUrl);
@@ -100,27 +152,33 @@ async function run() {
   const puts = planUpload({ artifactId, version, jar, pom, ts });
   const base = `${DEFAULT_ORG_LUCEE_PREFIX}${artifactId}/`;
   const r2 = r2Config(process.env);
-  if (!dryRun && !process.env.INPUT_S3_ACCESS_KEY) throw new Error('no S3 credentials, they are needed to check that the version does not exist yet');
+  if (!dryRun && !process.env.INPUT_S3_ACCESS_KEY && !r2.enabled) throw new Error('neither S3 credentials nor R2 are configured, nothing to upload to');
 
   // never overwrite: the public repositories (S3 and R2 are both behind them), the jar and the artifact metadata in S3
   const rel = `${base}${version}/${artifactId}-${version}.jar`;
   for (const host of ['https://maven.lucee-services.com/', 'https://cdn.lucee.org/']) {
     const res = await fetch(host + rel, { method: 'HEAD' });
-    if (res.status === 200) throw new Error(`org.lucee:${artifactId}:${version} already exists at ${host}${rel}, it is not overwritten`);
+    if (res.status === 200) throw new AlreadyExists(`org.lucee:${artifactId}:${version} already exists at ${host}${rel}, it is not overwritten`);
     if (res.status !== 404) throw new Error(`could not check if ${host}${rel} exists, status code ${res.status}`);
+  }
+  // and the jar in R2 itself (the public repositories may still answer from a cache)
+  if (r2.enabled && (await r2Exists(r2, r2Key(r2, rel, version)) || await r2Exists(r2, r2Key(r2, rel + '.sha1', version)))) {
+    throw new AlreadyExists(`org.lucee:${artifactId}:${version} already exists in R2, it is not overwritten`);
   }
   let c = null;
   if (process.env.INPUT_S3_ACCESS_KEY) {
     c = await client(process.env.INPUT_S3_ACCESS_KEY, process.env.INPUT_S3_SECRET_KEY, bucket, region);
     const meta = await getText(c, bucket, `${base}maven-metadata.xml`);
-    if (await getText(c, bucket, rel + '.sha1') !== null || (meta && meta.includes(`<version>${version}</version>`))) throw new Error(`org.lucee:${artifactId}:${version} already exists, it is not overwritten`);
+    if (await getText(c, bucket, rel + '.sha1') !== null || (meta && meta.includes(`<version>${version}</version>`))) throw new AlreadyExists(`org.lucee:${artifactId}:${version} already exists, it is not overwritten`);
   }
-  else log('dry run without S3 credentials, the S3 metadata was not checked', 'WARN');
+  else log('no S3 credentials, S3 is neither checked nor written (R2 only)');
   if (dryRun) {
-    puts.forEach(p => log(`DRY RUN would upload ${bucket}/${p.key}`));
-    log(`DRY RUN would update ${base}maven-metadata.xml`);
+    if (c) {
+      puts.forEach(p => log(`DRY RUN would upload ${bucket}/${p.key}`));
+      log(`DRY RUN would update ${base}maven-metadata.xml`);
+    }
     if (r2.enabled) puts.forEach(p => log(`DRY RUN would upload to R2 ${r2.bucket}/${r2Key(r2, p.key, version)}`));
-    return;
+    return 'dry-run';
   }
 
   const errors = [];
@@ -140,7 +198,53 @@ async function run() {
     try { await uploadToR2(r2, version, puts, log); }
     catch (e) { log(`R2 upload failed: ${e.message}`, 'ERROR'); errors.push(e); }
   }
+
   if (errors.length) throw errors[0];
+  return 'uploaded';
+}
+
+async function runBatch(batchUrl, ctx) {
+  if (!/^https:\/\//.test(batchUrl)) throw new Error(`batch_url has to be an https URL, got [${batchUrl}]`);
+  const entries = parseBatch((await download(batchUrl)).toString('utf8'));
+  log(`batch of ${entries.length} entries from ${batchUrl}${ctx.dryRun ? ' (dry run)' : ''}`);
+  const result = { uploaded: [], skipped: [], failed: [] };
+  const seen = new Set();
+  for (const [i, e] of entries.entries()) {
+    const name = `org.lucee:${e.artifactId}:${e.version}`;
+    log(`--- [${i + 1}/${entries.length}] ${name}`);
+    try {
+      if (seen.has(name)) throw new Error(`${name} is listed more than once in the batch`);
+      seen.add(name);
+      const r = await uploadOne({ ...e, ...ctx });
+      result.uploaded.push(name + (r === 'dry-run' ? ' (dry run)' : ''));
+    }
+    catch (err) {
+      if (err instanceof AlreadyExists) { log(`skipped: ${err.message}`, 'WARN'); result.skipped.push(name); }
+      else { log(`failed: ${err.message}`, 'ERROR'); result.failed.push(`${name} (line ${e.line}): ${err.message}`); }
+    }
+  }
+  log(`=== batch summary: ${entries.length} entries, ${result.uploaded.length} ${ctx.dryRun ? 'would be uploaded' : 'uploaded'}, ${result.skipped.length} skipped (already exist), ${result.failed.length} failed`);
+  result.uploaded.forEach(n => log(`  ${ctx.dryRun ? 'would upload' : 'uploaded'}: ${n}`));
+  result.skipped.forEach(n => log(`  skipped: ${n}`));
+  result.failed.forEach(n => log(`  failed: ${n}`, 'ERROR'));
+  if (result.failed.length) process.exitCode = 1;
+}
+
+async function run() {
+  const artifactId = (process.env.INPUT_ARTIFACT_ID || '').trim();
+  const version = (process.env.INPUT_VERSION || '').trim();
+  const jarUrl = (process.env.INPUT_JAR_URL || '').trim();
+  const pomUrl = (process.env.INPUT_POM_URL || '').trim();
+  const batchUrl = (process.env.INPUT_BATCH_URL || '').trim();
+  const dryRun = process.env.INPUT_DRY_RUN === 'true';
+  const bucket = process.env.INPUT_S3_BUCKET;
+  const region = process.env.INPUT_S3_REGION || 'us-east-1';
+  if (!bucket && process.env.INPUT_S3_ACCESS_KEY) throw new Error('INPUT_S3_BUCKET is required with S3 credentials');
+  if (batchUrl) {
+    if (artifactId || version || jarUrl || pomUrl) throw new Error('use either batch_url or artifact_id, version and jar_url, not both');
+    return runBatch(batchUrl, { dryRun, bucket, region });
+  }
+  await uploadOne({ artifactId, version, jarUrl, pomUrl, dryRun, bucket, region });
 }
 
 if (process.argv[1] && basename(process.argv[1]) === 'upload-maven-jar-to-s3.js') run().catch(e => { log(e.message, 'ERROR'); process.exit(1); });

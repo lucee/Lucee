@@ -1,6 +1,8 @@
 package lucee.runtime.future;
 
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lucee.commons.io.DevNullOutputStream;
@@ -11,6 +13,7 @@ import lucee.runtime.engine.ThreadLocalPageContext;
 import lucee.runtime.listener.ApplicationContext;
 import lucee.runtime.net.http.HttpUtil;
 import lucee.runtime.net.http.ReqRspUtil;
+import lucee.runtime.op.Caster;
 import lucee.runtime.thread.SerializableCookie;
 import lucee.runtime.thread.ThreadUtil;
 import lucee.runtime.type.Struct;
@@ -30,6 +33,16 @@ public final class CallableUDF implements Callable<Object> {
 	private ConfigWeb cw;
 	private Object arg;
 	private ApplicationContext ac;
+	private java.util.concurrent.Future<Object> previous;
+	private long previousTimeout;
+	private boolean errorHandler;
+
+	public CallableUDF(PageContext parent, UDF udf, java.util.concurrent.Future<Object> previous, long previousTimeout, boolean errorHandler) {
+		this(parent, udf, Future.ARG_NULL);
+		this.previous = previous;
+		this.previousTimeout = previousTimeout;
+		this.errorHandler = errorHandler;
+	}
 
 	public CallableUDF(PageContext parent, UDF udf, Object arg) {
 		// this.template=page.getPageSource().getRealpathWithVirtual();
@@ -53,6 +66,21 @@ public final class CallableUDF implements Callable<Object> {
 
 	@Override
 	public Object call() throws Exception {
+		Object arg = this.arg;
+		if (previous != null) {
+			try {
+				arg = previousTimeout > 0 ? previous.get(previousTimeout, TimeUnit.MILLISECONDS) : previous.get();
+				if (errorHandler) return arg;
+			}
+			catch (ExecutionException ee) {
+				if (!errorHandler) {
+					Throwable cause = ee.getCause();
+					if (cause instanceof Exception) throw (Exception) cause;
+					throw ee;
+				}
+				arg = Caster.toPageException(ee).getCatchBlock(cw);
+			}
+		}
 		PageContext pc = null;
 
 		DevNullOutputStream os = DevNullOutputStream.DEV_NULL_OUTPUT_STREAM;

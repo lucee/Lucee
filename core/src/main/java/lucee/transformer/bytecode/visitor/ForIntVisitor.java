@@ -24,6 +24,7 @@ import org.objectweb.asm.commons.GeneratorAdapter;
 
 import lucee.transformer.Position;
 import lucee.transformer.bytecode.BytecodeContext;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.bytecode.util.Types;
 
 public final class ForIntVisitor implements Opcodes, LoopVisitor {
@@ -33,15 +34,18 @@ public final class ForIntVisitor implements Opcodes, LoopVisitor {
 	private Label beforeBody = new Label(), afterBody = new Label();
 	private Label beforeUpdate = new Label(), afterUpdate = new Label();
 	private int i;
+	private int loopCounter;
 
 	public int visitBeforeExpression(GeneratorAdapter adapter, int start, int step, boolean isLocal) {
 		// init
+		loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
 		adapter.visitLabel(beforeInit);
 		forInit(adapter, start, isLocal);
 		adapter.goTo(beforeExpr);
 
 		// update
 		adapter.visitLabel(beforeUpdate);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
 		forUpdate(adapter, step, isLocal);
 
 		// expression

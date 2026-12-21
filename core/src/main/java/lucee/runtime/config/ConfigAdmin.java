@@ -84,6 +84,8 @@ import lucee.loader.osgi.BundleCollection;
 import lucee.loader.util.ExtensionFilter;
 import lucee.runtime.PageContext;
 import lucee.runtime.ai.AIEngine;
+import lucee.runtime.ai.AITokenLimits;
+import lucee.runtime.ai.AIUtil;
 import lucee.runtime.cache.CacheConnection;
 import lucee.runtime.cache.CacheUtil;
 import lucee.runtime.cfx.CFXTagException;
@@ -2053,7 +2055,27 @@ public final class ConfigAdmin {
 				throw new ExpressionException("class [" + clazz.getName() + "] is not of type [" + AIEngine.class.getName() + "]");
 		}
 		catch (Exception e) {
-			throw Caster.toPageException(e);
+			ApplicationException ae = new ApplicationException("AI connection [" + name + "] " + (e.getMessage() != null ? e.getMessage() : e.getClass().getName()));
+			ExceptionUtil.initCauseEL(ae, e);
+			throw ae;
+		}
+
+		// statics only, no I/O: offline machines can still save
+		if (custom != null) {
+			try {
+				String url = Caster.toStringTrim(custom.get(KeyConstants._URL, null), null);
+				if (!StringUtil.isEmpty(url, true)) AIUtil.checkUrl(url);
+				String charset = Caster.toStringTrim(custom.get(KeyConstants._charset, null), null);
+				if (!StringUtil.isEmpty(charset, true)) AIUtil.checkCharset(charset);
+				AIUtil.checkTemperature(custom.get(KeyConstants._temperature, null));
+				// validate on a copy: read() strips the limits from the struct, the saved config must keep them
+				AITokenLimits.read(StructImpl.copy(custom, false));
+			}
+			catch (ApplicationException e) {
+				ApplicationException ae = new ApplicationException("AI connection [" + name + "] " + e.getMessage());
+				ExceptionUtil.initCauseEL(ae, e);
+				throw ae;
+			}
 		}
 
 		Struct parent = _getRootElement("ai");
@@ -2592,7 +2614,7 @@ public final class ConfigAdmin {
 		if (!hasAccess) throw new SecurityException("no access to update scope setting");
 
 		if (span != null) {
-			if (span.getMillis() <= 0) throw new ApplicationException("value must be a positive number");
+			if (span.getMillis() < 0) throw new ApplicationException("value must be 0 or a positive number");
 			root.setEL("applicationPathTimeout", span.getDay() + "," + span.getHour() + "," + span.getMinute() + "," + span.getSecond());
 		}
 		else rem(root, "applicationPathTimeout");

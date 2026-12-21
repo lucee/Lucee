@@ -218,7 +218,8 @@ public class ModernAppListener extends AppListenerSupport {
 						}
 						else {
 							try {
-								ComponentPageImpl.writeToResponseStream(pc, app, method.toString(), urlReturnFormat, headerReturnFormat, queryFormat, rtn);
+								ComponentPageImpl.writeToResponseStream(pc, loadRequestedComponent(pc, requestedPage), method.toString(), urlReturnFormat, headerReturnFormat,
+										queryFormat, rtn);
 							}
 							catch (Exception e) {
 								throw Caster.toPageException(e);
@@ -258,6 +259,24 @@ public class ModernAppListener extends AppListenerSupport {
 			}
 
 			pci._doInclude(new PageSource[] { requestedPage }, false, null);
+		}
+	}
+
+	/**
+	 * loads the requested component without executing its body, only to read the settings of its functions
+	 *
+	 * @return the component or null in case it does not exist or cannot be loaded, onCFCRequest can handle
+	 *         requests to components like that
+	 */
+	private static Component loadRequestedComponent(PageContext pc, PageSource requestedPage) {
+		try {
+			Page page = requestedPage.loadPage(pc, false, null);
+			if (!(page instanceof ComponentPageImpl)) return null;
+			return ComponentLoader.loadComponent(pc, page, requestedPage.getComponentName(), true, true, false, false, false);
+		}
+		catch (Exception e) {
+			LogUtil.log(pc, ModernAppListener.class.getName(), e);
+			return null;
 		}
 	}
 

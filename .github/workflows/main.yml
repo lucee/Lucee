@@ -52,6 +52,9 @@ jobs:
       # bucket behind cdn.lucee.org (ant/upload_to_s3.cfm uploads the build there, see LDEV-6537 for the cut-off)
       S3_DOWNLOAD_BUCKET: lucee-downloads
       S3_DOWNLOAD_REGION: us-east-1
+      # the build is no longer uploaded to S3 (only to R2, step "Upload the build to Cloudflare R2"); set the repository
+      # variable S3_UPLOAD to "true" to upload it to S3 again (ant/upload_to_s3.cfm and the S3 metadata step below)
+      S3_UPLOAD: ${{ vars.S3_UPLOAD == 'true' && 'true' || 'false' }}
       LUCEE_BUILD_JAVA_VERSION: 21
       LUCEE_TEST_JAVA_VERSION: ''
     services:
@@ -376,8 +379,11 @@ jobs:
           REVISION_ARGS=(-Drevision="$VERSION")
           echo "------- Using -Drevision=$VERSION -------"
         fi
-        if [ "${{ secrets.GPG_PASSPHRASE }}" == "" ]; then
-          echo "------- Maven Test on ${{ github.event_name }} ---------"
+        # LDEV-6674: PR builds and non-deploy pushes must only test, even when GPG secrets
+        # are present. Otherwise a pom qualifier such as -RC is treated as a pre-release
+        # deploy (DID_DEPLOY=true) and artifacts can be uploaded.
+        if [ "${{ env.DO_DEPLOY }}" != "true" ] || [ "${{ secrets.GPG_PASSPHRASE }}" == "" ]; then
+          echo "------- Maven Test on ${{ github.event_name }} ---------";
           mvn -B -e -f loader/pom.xml "${REVISION_ARGS[@]}" test -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
         elif [[ "$VERSION_CLEAN" == *-SNAPSHOT ]]; then
           echo "------- Maven Deploy SNAPSHOT on ${{ github.event_name }} ---------"
@@ -448,7 +454,7 @@ jobs:
         fi
     - name: Attach Lucee artifacts (express zip, jar, light, zero, lco) to the GitHub release
       # LDEV-6529: releases only (no snapshots), uses the files this job just built, nothing comes from cdn.lucee.org
-      if: ${{ env.DID_DEPLOY == 'true' && env.VERSION != '' && !contains(env.VERSION, '-SNAPSHOT') }}
+      if: ${{ env.DO_DEPLOY == 'true' && env.DID_DEPLOY == 'true' && env.VERSION != '' && !contains(env.VERSION, '-SNAPSHOT') }}
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
@@ -501,7 +507,7 @@ jobs:
         echo "Lucee Docker build triggered for $VERSION, see https://github.com/lucee/lucee-dockerfiles/actions"
     - name: Regenerate org/lucee index.html and group maven-metadata.xml on S3
       # LDEV-XXXX: what organize-artifacts.yml did after organizing a version, now on every build that was published to S3
-      if: ${{ success() && env.DID_DEPLOY == 'true' && env.S3_PUBLISHED == 'true' }}
+      if: ${{ success() && env.DID_DEPLOY == 'true' && env.S3_UPLOAD == 'true' && env.S3_PUBLISHED == 'true' }}
       run: |
         cd .github/scripts
         npm ci
@@ -512,13 +518,15 @@ jobs:
         INPUT_S3_BUCKET: ${{ env.S3_DOWNLOAD_BUCKET }}
         INPUT_S3_REGION: ${{ env.S3_DOWNLOAD_REGION }}
 
-    - name: Upload the build to Cloudflare R2 (Maven layout, next to S3)
+    - name: Upload the build to Cloudflare R2 (Maven layout)
       # LDEV-6804: same Maven layout files as the S3 upload (org/lucee/lucee/<version>/...), so S3 and cdn.lucee.org can be retired.
       # Independent of the S3 cut-off (LDEV-6537). Runs only when R2 is configured (org variables R2_ENDPOINT and R2_BUCKET),
       # from then on a missing secret or a failed upload fails the job. Not skipped when an earlier step failed, so a published
       # version is never left without its R2 copy; only a cancelled run skips it.
       # SNAPSHOTs go to <R2_PREFIX><R2_SNAPSHOT_PREFIX> (default snapshots/, as in the Maven bridge worker), everything else to <R2_PREFIX>.
-      if: ${{ !cancelled() && env.DID_DEPLOY == 'true' && env.VERSION != '' && vars.R2_ENDPOINT != '' && vars.R2_BUCKET != '' }}
+      # Also requires DO_DEPLOY, so a PR or non-deploy push cannot upload even if DID_DEPLOY was set.
+      # Keep !cancelled() so a real deploy still gets its R2 copy if a later step (e.g. attach) failed.
+      if: ${{ !cancelled() && env.DO_DEPLOY == 'true' && env.DID_DEPLOY == 'true' && env.VERSION != '' && vars.R2_ENDPOINT != '' && vars.R2_BUCKET != '' }}
       env:
         INPUT_VERSION: ${{ env.VERSION }}
         INPUT_DIR: ${{ github.workspace }}/loader/target

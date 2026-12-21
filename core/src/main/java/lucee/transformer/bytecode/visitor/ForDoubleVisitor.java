@@ -24,6 +24,7 @@ import org.objectweb.asm.commons.GeneratorAdapter;
 
 import lucee.transformer.Position;
 import lucee.transformer.bytecode.BytecodeContext;
+import lucee.transformer.bytecode.util.InterruptHandlerInjector;
 import lucee.transformer.bytecode.util.Types;
 
 public final class ForDoubleVisitor implements Opcodes, LoopVisitor {
@@ -33,15 +34,28 @@ public final class ForDoubleVisitor implements Opcodes, LoopVisitor {
 	public Label beforeBody = new Label(), afterBody = new Label();
 	public Label beforeUpdate = new Label(), afterUpdate = new Label();
 	public int i;
+	private int loopCounter;
+
+	/** for callers writing the loop by hand, instead of through visitBeforeExpression */
+	public void writeInterruptInit(GeneratorAdapter adapter) {
+		loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
+	}
+
+	/** the poll, to be written at the continue target of a hand written loop */
+	public void writeInterruptTick(GeneratorAdapter adapter) {
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
+	}
 
 	public int visitBeforeExpression(GeneratorAdapter adapter, int start, int step, boolean isLocal) {
 		// init
+		loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
 		adapter.visitLabel(beforeInit);
 		forInit(adapter, start, isLocal);
 		adapter.goTo(beforeExpr);
 
 		// update
 		adapter.visitLabel(beforeUpdate);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
 		forUpdate(adapter, step, isLocal);
 
 		// expression

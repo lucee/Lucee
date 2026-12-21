@@ -9,12 +9,17 @@
 	S3_CUTOFF = createDateTime( 2027, 3, 1, 0, 0, 0, 0, "UTC" );
 	CDN_RETIRED = now() GTE S3_CUTOFF;
 	IS_SNAPSHOT = findNoCase( "-SNAPSHOT", server.system.properties.luceeVersion ?: listLast( server.system.properties.luceeCore, "\/" ) ) GT 0;
-	PUBLISH_TO_S3 = DO_DEPLOY && ( !CDN_RETIRED || !IS_SNAPSHOT );
+	// the S3 upload is off unless S3_UPLOAD is "true" (repository variable S3_UPLOAD, see .github/workflows/main.yml);
+	// the build goes to R2 (Maven layout) in main.yml, the light and zero jars are still built here
+	S3_UPLOAD = ( server.system.environment.S3_UPLOAD ?: "false" ) == "true";
+	PUBLISH_TO_S3 = DO_DEPLOY && S3_UPLOAD && ( !CDN_RETIRED || !IS_SNAPSHOT );
 	PUBLISH_TO_S3_ROOT = PUBLISH_TO_S3 && !CDN_RETIRED;
 
 	_logger( "" );
 	_logger( " #### Publish Builds to S3" );
-	if ( DO_DEPLOY && !PUBLISH_TO_S3 ) {
+	if ( DO_DEPLOY && !S3_UPLOAD ) {
+		_logger( "Not publishing to S3, the S3 upload is off (S3_UPLOAD), the build goes to R2 only; only building Light and Zero" );
+	} else if ( DO_DEPLOY && !PUBLISH_TO_S3 ) {
 		_logger( "Not publishing SNAPSHOT to S3, since #dateTimeFormat( S3_CUTOFF, "yyyy-mm-dd", "UTC" )# snapshots are only on Sonatype (LDEV-6537), only building Light and Zero" );
 	} else if ( PUBLISH_TO_S3 && !PUBLISH_TO_S3_ROOT ) {
 		_logger( "Publishing to the Maven layout only, the bucket root is retired since #dateTimeFormat( S3_CUTOFF, "yyyy-mm-dd", "UTC" )# (LDEV-6537)" );

@@ -1439,9 +1439,19 @@ public final class QueryImpl implements Query, Objects, QueryResult {
 		}
 		return (upperCase ? sb.toString().toUpperCase() : sb.toString());
 	}
-	/*
-	 * public String getColumnlist() { return getColumnlist(true); }
+	/**
+	 * return the column names as an array, like query.getColumnList() in ACF (getColumnlist(boolean)
+	 * and query.columnList return a string list)
+	 *
+	 * @return array of column names
 	 */
+	public Array getColumnlist() {
+		Array arr = new ArrayImpl(columnNames.length);
+		for (int i = 0; i < columnNames.length; i++) {
+			arr.appendEL(columnNames[i].getString());
+		}
+		return arr;
+	}
 
 	public boolean go(int index) {
 		return go(index, ThreadLocalPageContext.getId());

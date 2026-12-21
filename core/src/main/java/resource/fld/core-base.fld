@@ -6403,6 +6403,13 @@ Example Values:
 			<required>yes</required>
 			<description>path to a component or component itself</description>
 		</argument>
+		<argument>
+			<name>executeBody</name>
+			<type>boolean</type>
+			<required>no</required>
+			<default>true</default>
+			<description>Only used when a path is passed. If set to false, the body of the component (pseudo-constructor) is not executed to read the metadata, so it has no side effects (output, logging, ...) and is faster. In that case functions that are only added by the body (for example via an include or by assigning a function to the this or variables scope) are not part of the metadata. The static constructor is executed in any case.</description>
+		</argument>
 		<return>
 			<type>struct</type>
 		</return>
@@ -13325,6 +13332,13 @@ You can find a list of all available timezones in the Lucee administrator (Setti
 		<description>scope for the execution:
 - one (default): Replace the first occurrence
 - all: Replace all occurrences</description>
+		</argument>
+		<argument>
+			<name>start</name>
+			<type>number</type>
+			<required>No</required>
+			<default>1</default>
+		<description>Position to start searching in the string (starts at 1). Only occurrences at or after this position are replaced.</description>
 		</argument>
 		<return>
 			<type>string</type>

@@ -388,7 +388,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 
 	private Map<Integer, String> cacheDefaultConnectionNames = null;
 
-	private static Prop<DataSource> metaDatasourcesAll = Prop.custom(DataSourceFactory.getInstance(), Prop.TYPE_MAP).keys("dataSources").access(SecurityManager.TYPE_DATASOURCE)
+	public final static Prop<DataSource> metaDatasourcesAll = Prop.custom(DataSourceFactory.getInstance(), Prop.TYPE_MAP).keys("dataSources").access(SecurityManager.TYPE_DATASOURCE)
 			.lowerCaseKeys().description("Defines database connections. Supports loading drivers via OSGi bundles or Maven coordinates,"
 					+ " cloud-native credential resolution, and advanced pooling controls like connection limits and live timeouts.");
 	private Map<String, DataSource> dataSources;
@@ -488,7 +488,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 	private boolean tempDirectoryReload;
 
 	public final static Prop<TimeSpan> metaClientTimeout = Prop.timespan().keys("clientTimeout").systemPropEnvVar("lucee.client.timeout")
-			.defaultValue(new TimeSpanImpl(0, 0, 90, 0)).description("Sets the amount of time Lucee will keep the client scope alive.");
+			.defaultValue(new TimeSpanImpl(90, 0, 0, 0)).description("Sets the amount of time Lucee will keep the client scope alive.");
 	private final ConfigValue<TimeSpan> clientTimeout = new ConfigValue<>(metaClientTimeout);
 
 	public final static Prop<TimeSpan> metaSessionTimeout = Prop.timespan().keys("sessionTimeout").systemPropEnvVar("lucee.session.timeout")
@@ -1042,7 +1042,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 					+ "Deprecated: perl (Classic) as the default, Lucee 9 uses java as the default and perl is only available with the Perl Regex extension.");
 	private final ConfigValue<Regex> regexType = new ConfigValue<>(metaRegex);
 
-	private static Prop<TimeSpan> metaApplicationPathCacheTimeout = Prop.timespan().keys("applicationPathTimeout").systemPropEnvVar("lucee.application.path.cache.timeout")
+	private static Prop<TimeSpan> metaApplicationPathCacheTimeout = Prop.appPathCacheTimeout().keys("applicationPathTimeout").systemPropEnvVar("lucee.application.path.cache.timeout")
 			.defaultValue(TimeSpanImpl.fromMillis(20000L)) // 20 seconds
 			.description("Specifies how long Lucee caches the resolved location of Application.cfc or Application.cfm files. "
 					+ "Caching this path prevents repetitive, expensive file-system lookups on every request. "
@@ -1140,7 +1140,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 					+ "of the brackets are parsed as a CFML expression. Compiled CFML and evaluate() are not affected.");
 	private final ConfigValue<Boolean> variableNameExpressions = new ConfigValue<>(metaVariableNameExpressions);
 
-	public final static Prop<Boolean> metaMergeFormAndURL = Prop.bool().keys("mergeUrlForm").defaultValue(false).description(
+	public final static Prop<Boolean> metaMergeFormAndURL = Prop.bool().keys("mergeUrlForm", "mergeFormAndUrl").defaultValue(false).description(
 			"This setting defines if the scopes URL and Form will be merged together (CFML Default is false). If a key already exists in Form and URL Scopes, the value from the Form Scope is used.");
 	private final ConfigValue<Boolean> mergeUrlForm = new ConfigValue<>(metaMergeFormAndURL);
 
@@ -1208,6 +1208,10 @@ public final class ConfigServerImpl implements ConfigServerPro {
 					+ "or local instances like Ollama. Each engine can be configured with specific models, "
 					+ "system instructions, and security keys, enabling specialized AI behavior across your applications.");
 	protected Map<String, AIEngine> ai;
+
+	protected final Map<String, String> aiEngineErrors = new ConcurrentHashMap<>();
+
+	protected final Map<String, Exception> aiEngineErrorCauses = new ConcurrentHashMap<>();
 
 	private static Prop<Startup> metaStartups = Prop.custom(StartupFactory.getInstance(), Prop.TYPE_LIST).keys("startupHooks")
 			.description("A list of custom Java classes to be instantiated upon Lucee startup. "
@@ -3287,14 +3291,33 @@ public final class ConfigServerImpl implements ConfigServerPro {
 	}
 
 	public ConfigServerImpl resetAIEngineFactories() {
-		if (ai != null) {
-			synchronized (SystemUtil.createToken("config", "getAIEngineFactories")) {
-				if (ai != null) {
-					ai = null;
-				}
-			}
+		synchronized (SystemUtil.createToken("config", "getAIEngineFactories")) {
+			ai = null;
+			aiEngineErrors.clear();
+			aiEngineErrorCauses.clear();
 		}
 		return this;
+	}
+
+	@Override
+	public void recordAIEngineError(String name, String error) {
+		aiEngineErrors.put(name, error);
+	}
+
+	@Override
+	public void recordAIEngineError(String name, String error, Exception cause) {
+		recordAIEngineError(name, error);
+		if (cause != null) aiEngineErrorCauses.put(name, cause);
+	}
+
+	@Override
+	public Exception getAIEngineError(String name) {
+		return aiEngineErrorCauses.get(name);
+	}
+
+	@Override
+	public Map<String, String> getAIEngineErrors() {
+		return Collections.unmodifiableMap(aiEngineErrors);
 	}
 
 	@Override
@@ -5534,6 +5557,9 @@ public final class ConfigServerImpl implements ConfigServerPro {
 				if (inspectTemplateAutoIntervalSlow == ConfigPro.INSPECT_INTERVAL_UNDEFINED) {
 					inspectTemplateAutoIntervalFast = metaInspectTemplateAutoIntervalFast.get(this, root);
 					inspectTemplateAutoIntervalSlow = metaInspectTemplateAutoIntervalSlow.get(this, root);
+					// as on 7.1: a stored value below 1 (e.g. -1 written by an admin reset) means the default (LDEV-7103)
+					if (inspectTemplateAutoIntervalFast <= 0) inspectTemplateAutoIntervalFast = ConfigPro.INSPECT_INTERVAL_FAST;
+					if (inspectTemplateAutoIntervalSlow <= 0) inspectTemplateAutoIntervalSlow = ConfigPro.INSPECT_INTERVAL_SLOW;
 				}
 			}
 		}

@@ -1,5 +1,5 @@
 // Uploads one Lucee core build into the Maven layout of the Cloudflare R2 bucket (LDEV-6804), next to the S3 upload:
-//   org/lucee/lucee/<version>/lucee-<version>.jar, -light.jar, -zero.jar, .lco, .pom (+ .sha1, .sha256 and .sha512 of each)
+//   org/lucee/lucee/<version>/lucee-<version>.jar, -light.jar, -zero.jar, .lco, .pom, -config-schema.json, -env-vars.json (+ .sha1, .sha256 and .sha512 of each)
 //   maven-metadata.xml is still built in the put list but is not written to R2 (the Maven bridge worker generates metadata from the bucket)
 // Only the Maven layout is written, not the legacy bucket-root names (lucee-<version>.jar, lucee-light-<version>.jar, ...).
 // The express zip and the war are only attached to the GitHub release, so they are not uploaded either.
@@ -51,6 +51,12 @@ export function coreFiles(dir, pomFile, version) {
     { src: pomFile, name: `lucee-${version}.pom`, type: 'application/xml' }
   ];
   const missing = files.filter(f => !f.src || !existsSync(f.src));
+  // config schema and env vars (LDEV-6707): written next to the jar by the build, uploaded when there
+  for (const [file, suffix] of [['config-schema.json', 'config-schema'], ['env-vars.json', 'env-vars']]) {
+    const src = join(dir, file);
+    if (existsSync(src)) files.push({ src, name: `lucee-${version}-${suffix}.json`, type: 'application/json' });
+    else log(`no ${src}, lucee-${version}-${suffix}.json is not uploaded`, 'WARN');
+  }
   if (missing.length) throw new Error(`build output missing: ${missing.map(f => f.src || f.name).join(', ')}`);
   return files;
 }

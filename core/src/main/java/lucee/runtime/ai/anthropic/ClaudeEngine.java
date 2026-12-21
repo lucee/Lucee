@@ -17,7 +17,6 @@ import org.apache.http.util.EntityUtils;
 
 import lucee.commons.lang.StringUtil;
 import lucee.commons.lang.mimetype.MimeType;
-import lucee.commons.net.HTTPUtil;
 import lucee.loader.util.Util;
 import lucee.runtime.ai.AIEngine;
 import lucee.runtime.ai.AIEngineSupport;
@@ -85,12 +84,7 @@ public final class ClaudeEngine extends AIEngineSupport {
 		else {
 			urlStr = DEFAULT_URL;
 		}
-		try {
-			baseURL = HTTPUtil.toURL(urlStr, HTTPUtil.ENCODED_AUTO);
-		}
-		catch (Exception e) {
-			throw Caster.toPageException(e);
-		}
+		baseURL = AIUtil.checkUrl(urlStr);
 
 		// Timeout
 		connectTimeout = Caster.toIntValue(props.remove(KeyConstants._connectTimeout, null), DEFAULT_CONNECT_TIMEOUT);
@@ -100,10 +94,8 @@ public final class ClaudeEngine extends AIEngineSupport {
 		if (socketTimeout <= 0) socketTimeout = DEFAULT_SOCKET_TIMEOUT;
 
 		// temperature
-		temperature = Caster.toDouble(props.remove(KeyConstants._temperature, null), null);
-		if (temperature != null && (temperature < 0D || temperature > 1D)) {
-			throw new ApplicationException("temperature has to be a number between 0 and 1, now it is [" + temperature + "]");
-		}
+		Object temperatureValue = props.remove(KeyConstants._temperature, null);
+		temperature = AIUtil.checkTemperature(temperatureValue);
 		// conversation Size Limit
 		conversationSizeLimit = Caster.toIntValue(props.remove(KeyConstants._conversationSizeLimit, null), DEFAULT_CONVERSATION_SIZE_LIMIT);
 
@@ -120,6 +112,7 @@ public final class ClaudeEngine extends AIEngineSupport {
 		// charset
 		charset = Caster.toStringTrim(props.remove(KeyConstants._charset, null), DEFAULT_CHARSET);
 		if (Util.isEmpty(charset, true)) charset = DEFAULT_CHARSET;
+		AIUtil.checkCharset(charset);
 
 		// headers
 		headers = toHeaders(Caster.toStruct(props.remove(KeyConstants._headers, null), null));

@@ -57,6 +57,8 @@ public final class Data {
 	private Body parent;
 	public ExprTransformer transformer;
 
+	// last expression that was parsed inside parentheses "( expr )", used to tell "f( (a=1) )" from "f( a=1 )"
+	public Object lastParenthesized;
 	public boolean insideTenaryMiddle = false;
 	public boolean insideCase = false;
 	public boolean hasWriteLog;
