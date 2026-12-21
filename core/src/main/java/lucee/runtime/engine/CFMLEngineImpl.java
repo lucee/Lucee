@@ -1940,13 +1940,22 @@ public final class CFMLEngineImpl implements CFMLEngine {
 			warmupCompilePending = false;
 		}
 		ConfigServerImpl cs = ConfigUtil.getConfigServerImpl(config);
-		WarmupCompile.Result result = WarmupCompile.compile(config);
-		String summary = "Lucee warmup compile: " + result.toSummary();
-		int level = result.getFailed() > 0 ? Log.LEVEL_ERROR : Log.LEVEL_INFO;
-		if (result.getFailed() > 0) System.err.println(summary + ", see the application log for the details");
-		else System.out.println(summary);
-		LogUtil.logGlobal(cs, level, "config", summary);
-		LogUtil.log(config, level, "application", summary);
+		// LDEV-7208 nothing can be compiled, one log line instead of a failure for every template
+		if (lucee.runtime.compiler.CFMLCompilerImpl.isDisabled()) {
+			String skipped = "Lucee warmup compile skipped: the CFML compiler is disabled (lucee.compiler.disable=true)";
+			System.out.println(skipped);
+			LogUtil.logGlobal(cs, Log.LEVEL_INFO, "config", skipped);
+			LogUtil.log(config, Log.LEVEL_INFO, "application", skipped);
+		}
+		else {
+			WarmupCompile.Result result = WarmupCompile.compile(config);
+			String summary = "Lucee warmup compile: " + result.toSummary();
+			int level = result.getFailed() > 0 ? Log.LEVEL_ERROR : Log.LEVEL_INFO;
+			if (result.getFailed() > 0) System.err.println(summary + ", see the application log for the details");
+			else System.out.println(summary);
+			LogUtil.logGlobal(cs, level, "config", summary);
+			LogUtil.log(config, level, "application", summary);
+		}
 
 		// compile errors do not fail the warmup, except an unresolved javasettings maven dependency (LDEV-5281)
 		if (WarmupJavaSettings.hasFailures()) {
