@@ -33,6 +33,7 @@ import lucee.commons.lang.types.RefBoolean;
 import lucee.commons.lang.types.RefBooleanImpl;
 import lucee.runtime.MappingImpl;
 import lucee.runtime.PageSource;
+import lucee.runtime.compiler.CFMLCompilerImpl;
 import lucee.runtime.config.ConfigPro;
 import lucee.runtime.config.Constants;
 import lucee.runtime.config.Identification;
@@ -423,6 +424,8 @@ public final class CFMLTransformer {
 	 */
 	public Page transform(Factory factory, ConfigPro config, SourceCode sc, TagLib[] tlibs, FunctionLib flibs, long sourceLastModified, Boolean dotNotationUpperCase,
 			boolean returnValue, boolean ignoreScope, boolean hasWriteLog, boolean hasUpper, boolean hasCharset, boolean allowUnknownTags) throws TemplateException {
+		// LDEV-7208 the source is about to be compiled, precompiled bytecode never gets here (AlreadyClassException), the AST (allowUnknownTags) is not a compilation
+		if (!allowUnknownTags) CFMLCompilerImpl.checkEnabled(sc);
 		boolean dnuc;
 		if (dotNotationUpperCase == null) {
 			if (sc instanceof PageSourceCode) dnuc = ((MappingImpl) ((PageSourceCode) sc).getPageSource().getMapping()).getDotNotationUpperCase();
