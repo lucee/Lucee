@@ -1,0 +1,5 @@
+artifactId,version,jar_url
+kinesis-extension,1.0.0.82,https://raw.githubusercontent.com/lucee/Lucee/bundle-backfill-batch-2026-12-16/backfill/jars/kinesis-extension-1.0.0.82.jar
+org.lucee.compress.extension,2.0.0.3,https://raw.githubusercontent.com/lucee/Lucee/bundle-backfill-batch-2026-12-16/backfill/jars/org.lucee.compress.extension-2.0.0.3.jar
+org.lucee.pdf.extension,2.0.1.0,https://raw.githubusercontent.com/lucee/Lucee/bundle-backfill-batch-2026-12-16/backfill/jars/org.lucee.pdf.extension-2.0.1.0.jar
+org.lucee.s3.extension,2.0.2.21,https://raw.githubusercontent.com/lucee/Lucee/bundle-backfill-batch-2026-12-16/backfill/jars/org.lucee.s3.extension-2.0.2.21.jar
