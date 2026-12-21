@@ -51,6 +51,10 @@ import org.xml.sax.InputSource;
  * finish: the archives that Lucee created (build/archives.cfs) go in the jar, the json files next to it, the base folder for the tests in target/archive
  * finish [temp folder] [classes folder] [target folder]
  *
+ * tests: runs the CFML test cases (build/tests.cfs) with the jar that was built, in a JVM of its own (what the Ant targets tests, __build_testbox and __extract_testbox did)
+ * warmup: starts the jar that was built with lucee.enable.warmup=true, Lucee has to exit with 0 by itself (build/warmup.cfs)
+ * both: key=value arguments, see tests() and warmup()
+ *
  * In a git worktree the default cache (root/cache) is the cache of the main worktree, so a new worktree does not download the extensions again.
  */
 public class Build {
@@ -97,6 +101,12 @@ public class Build {
 			break;
 		case "finish":
 			finish(args);
+			break;
+		case "tests":
+			tests(args);
+			break;
+		case "warmup":
+			warmup(args);
 			break;
 		default:
 			System.err.println("unknown mode [" + all[0] + "]");
@@ -251,20 +261,23 @@ public class Build {
 		copyTree(srcCfml.resolve("admin/resources/language"), ctx.resolve("cfml-context/admin/resources/language"), json);
 		copyTree(srcCfml.resolve("admin/plugin"), ctx.resolve("cfml-context/admin/plugin"), BuildFilters.PLUGIN);
 
-		// TestBox and its globber module
+		testbox(cache, temp, args[4], args[5], args[6], args[7]);
+		Files.createDirectories(temp.resolve("loader/extensions"));
+	}
+
+	/** TestBox and its globber module: downloaded into the cache, extracted into temp/testbox */
+	private static void testbox(File cache, Path temp, String tbVersion, String tbUrl, String gVersion, String gUrl) throws IOException {
 		cache.mkdirs();
-		String tbVersion = args[4];
 		File tbZip = new File(cache, "testbox-" + tbVersion + ".zip");
-		if (!isCompleteArchive(tbZip)) downloadWithRetry(args[5], tbZip);
-		String gVersion = args[6];
+		if (!isCompleteArchive(tbZip)) downloadWithRetry(tbUrl, tbZip);
 		File gZip = new File(cache, "globber-" + gVersion + ".zip");
-		if (!isCompleteArchive(gZip)) downloadWithRetry(args[7], gZip);
+		if (!isCompleteArchive(gZip)) downloadWithRetry(gUrl, gZip);
 		Path testbox = temp.resolve("testbox");
+		delete(testbox);
 		System.out.println("---------- extracting TestBox " + tbVersion + " and globber " + gVersion + " ----------");
 		unzip(tbZip, testbox, null, 0);
 		// only the models are needed, without the first folder of the archive
 		unzip(gZip, testbox.resolve("system/modules/globber"), name -> name.startsWith("globber-" + gVersion + "/models/") || name.equals("globber-" + gVersion + "/box.json"), 1);
-		Files.createDirectories(temp.resolve("loader/extensions"));
 	}
 
 	private interface NameFilter {
@@ -343,6 +356,190 @@ public class Build {
 		if (!Files.isRegularFile(from)) throw new IOException(from + " was not created");
 		Files.createDirectories(to.getParent());
 		Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING);
+	}
+
+	// MARK: tests and warmup
+
+	private static java.util.Map<String, String> options(String[] args) {
+		java.util.Map<String, String> map = new java.util.HashMap<>();
+		for (String arg: args) {
+			int index = arg.indexOf('=');
+			if (index == -1) continue;
+			map.put(arg.substring(0, index), arg.substring(index + 1));
+		}
+		return map;
+	}
+
+	private static boolean on(String value) {
+		return "true".equalsIgnoreCase(value == null ? "" : value.trim());
+	}
+
+	/** the classpath of the project without what the jar brings itself (the classes folder, ASM and commons-pool2 are shaded into it) */
+	private static List<String> runtimeClasspath(String classpath, File classes) throws IOException {
+		List<String> result = new ArrayList<>();
+		for (String entry: classpath.split(File.pathSeparator)) {
+			if (entry.isEmpty()) continue;
+			String norm = entry.replace('\\', '/');
+			if (new File(entry).getCanonicalFile().equals(classes.getCanonicalFile())) continue;
+			if (norm.contains("/org/ow2/asm/") || norm.contains("/org/apache/commons/commons-pool2/")) continue;
+			result.add(entry);
+		}
+		return result;
+	}
+
+	/**
+	 * the tests run with jakarta 11 (a patch from the Ant build: the code base has to work with 10 and 11), the jars are in the maven repository of the user, downloaded
+	 * from Maven Central when they are not there
+	 */
+	private static List<String> jakarta11(List<String> classpath, String version, String central) throws IOException {
+		List<String> result = new ArrayList<>();
+		for (String entry: classpath) {
+			String norm = entry.replace('\\', '/');
+			String replaced = entry;
+			for (String artifact: new String[] { "jakarta.jakartaee-api", "jakarta.jakartaee-web-api" }) {
+				if (!norm.matches(".*/jakarta/platform/" + artifact.replace(".", "\\.") + "/[^/]+/" + artifact.replace(".", "\\.") + "-[^/]+\\.jar")) continue;
+				File jar = new File(System.getProperty("user.home"), ".m2/repository/jakarta/platform/" + artifact + "/" + version + "/" + artifact + "-" + version + ".jar");
+				if (!isCompleteArchive(jar)) {
+					jar.getParentFile().mkdirs();
+					downloadWithRetry(slash(central) + "jakarta/platform/" + artifact + "/" + version + "/" + artifact + "-" + version + ".jar", jar);
+				}
+				replaced = jar.getPath();
+			}
+			result.add(replaced);
+		}
+		return result;
+	}
+
+	private static int run(List<String> command, File dir) throws IOException, InterruptedException {
+		System.out.println("---------- " + String.join(" ", command.subList(0, Math.min(command.size(), 3))) + " ... ----------");
+		return new ProcessBuilder(command).directory(dir).inheritIO().start().waitFor();
+	}
+
+	/**
+	 * key=value: root, cache, temp, target, jar (the jar that was built), java (another Java for the tests, optional), testbox.version,
+	 * testbox.url, globber.version, globber.url, jakarta.version, central, test.extensions (the extensions the tests need), testExtensions (a folder with additional .lex
+	 * files) and the test properties (testFilter, testLabels, testHideJavaStack, testVerbose, testAdditional, testSkip, testDebug, testDebugAbort, testRandomSort,
+	 * testSuiteExtends, testServices, testDebugger, UseEpsilonGC, FlightRecording, LUCEE_BUILD_ENV), that are handed over to the tests.
+	 */
+	private static void tests(String[] args) throws Exception {
+		java.util.Map<String, String> o = options(args);
+		File root = new File(o.get("root"));
+		File cache = sharedCache(root, new File(o.get("cache")));
+		Path temp = new File(o.get("temp")).toPath();
+		File target = new File(o.get("target"));
+		Path test = root.toPath().resolve("test");
+
+		// the tests start with a clean temp folder, what they need from the build is put back: the archives (base folder, testbox.lar), the jar
+		delete(temp);
+		Files.createDirectories(temp);
+		copyTree(target.toPath().resolve("archive"), temp.resolve("archive"), null);
+		Files.copy(new File(o.get("jar")).toPath(), temp.resolve("lucee.jar"), StandardCopyOption.REPLACE_EXISTING);
+		testbox(cache, temp, o.get("testbox.version"), o.get("testbox.url"), o.get("globber.version"), o.get("globber.url"));
+
+		// additional extensions to install
+		String extDir = o.getOrDefault("testExtensions", "");
+		if (!extDir.isEmpty()) {
+			File[] lexes = new File(extDir).listFiles((d, n) -> n.endsWith(".lex"));
+			Path deploy = temp.resolve("archive/base/lucee-server/deploy");
+			Files.createDirectories(deploy);
+			System.out.println("Adding test extensions (*.lex) from: [" + extDir + "]");
+			if (lexes != null) for (File lex: lexes) {
+				System.out.println("Deploying test extension: [" + lex + "]");
+				Files.copy(lex.toPath(), deploy.resolve(lex.getName()), StandardCopyOption.REPLACE_EXISTING);
+			}
+		}
+
+		// the jar first, then the libraries, then the jars of the tests
+		List<String> cp = new ArrayList<>();
+		cp.add(temp.resolve("lucee.jar").toString());
+		cp.addAll(jakarta11(runtimeClasspath(System.getProperty("java.class.path"), new File(o.get("jar")).getParentFile().toPath().resolve("classes").toFile()), o.getOrDefault("jakarta.version", "11.0.0"), o.getOrDefault("central", "https://repo1.maven.org/maven2/")));
+		File[] jars = test.resolve("lib").toFile().listFiles((d, n) -> n.endsWith(".jar"));
+		if (jars != null) for (File jar: jars)
+			cp.add(jar.getPath());
+
+		List<String> cmd = new ArrayList<>();
+		String javaExec = o.getOrDefault("java", "").trim();
+		cmd.add(javaExec.isEmpty() ? System.getProperty("java.home") + File.separator + "bin" + File.separator + "java" : javaExec);
+		System.out.println("execute testcases with java " + cmd.get(0));
+		String[] names = { "testFilter", "testLabels", "testHideJavaStack", "testVerbose", "testAdditional", "testSkip", "testDebug", "testDebugAbort", "testRandomSort",
+				"testSuiteExtends", "testServices" };
+		cmd.add("-Dtest=" + test);
+		for (String name: names)
+			cmd.add("-D" + name + "=" + o.getOrDefault(name, ""));
+		cmd.add("-Dtemp=" + temp);
+		cmd.add("-Dbasedir=" + root);
+		cmd.add("-Dsrcall=" + root.toPath().resolve("core/src/main"));
+		cmd.add("-Dlucee.allow.reflection=true");
+		cmd.add("-DtestboxArchive=" + temp.resolve("archive/testbox.lar"));
+		cmd.add("-Dexecute=true");
+		cmd.add("-DindividualStorageKeys=false");
+		cmd.add("-Dlucee.base.dir=" + temp.resolve("archive/base"));
+		cmd.add("-Dlucee.web.dir=" + temp.resolve("archive/webroot"));
+		cmd.add("-Dlucee.cli.contextRoot=" + test);
+		cmd.add("-Dlucee-extensions=" + o.getOrDefault("test.extensions", ""));
+		cmd.add("-Dlucee.enable.dialect=true");
+		cmd.add("-Dlucee.extensions.install=true");
+		cmd.add("-Dlucee.full.null.support=false");
+		cmd.add("-Dlucee.cli.printExceptions=true");
+		cmd.add("-Dlucee.ssl.checkserveridentity=false");
+		cmd.add("-DLUCEE_BUILD_ENV=" + o.getOrDefault("LUCEE_BUILD_ENV", ""));
+		cmd.add("-Dlucee.enable.bundle.download=true");
+		// some test cases download jars, so that is okay, but we want to see them
+		cmd.add("-Dlucee.maven.download.policy.startup=warn");
+		cmd.add("-Dlucee.maven.download.policy.runtime=warn");
+		if (on(o.get("testVerbose"))) cmd.add("-Dlucee.maven.download.policy.log.level=info");
+		cmd.add("-Dlucee.vdirs.sharedkey=testsecret");
+		if (on(o.get("UseEpsilonGC"))) {
+			cmd.add("-XX:+UnlockExperimentalVMOptions");
+			cmd.add("-XX:+UseEpsilonGC");
+			cmd.add("-XX:+AlwaysPreTouch");
+		}
+		if (on(o.get("FlightRecording"))) {
+			cmd.add("-XX:StartFlightRecording=disk=true,dumponexit=true,filename=" + temp.resolve("../lucee-testcases.jfr") + ",maxsize=1024m,maxage=1d,settings=profile,path-to-gc-roots=true");
+			cmd.add("-XX:FlightRecorderOptions=stackdepth=128");
+		}
+		if (on(o.get("testDebugger"))) {
+			cmd.add("-Xdebug");
+			cmd.add("-Xrunjdwp:transport=dt_socket,server=y,suspend=y,address=5000");
+		}
+		cmd.add("-classpath");
+		cmd.add(String.join(File.pathSeparator, cp));
+		cmd.add(root.toPath().resolve("build/RunCfml.java").toString());
+		cmd.add(root.toPath().resolve("build/tests.cfs").toString());
+		int exit = run(cmd, root);
+		if (exit != 0) {
+			System.err.println("the test cases failed, exit code " + exit);
+			System.exit(exit);
+		}
+	}
+
+	/** key=value: root, temp, jar, java (optional); the classpath of this process (the project) is the classpath of the warmup test */
+	private static void warmup(String[] args) throws Exception {
+		java.util.Map<String, String> o = options(args);
+		File root = new File(o.get("root"));
+		Path temp = new File(o.get("temp")).toPath();
+		Path dir = temp.resolve("warmup");
+		Files.createDirectories(dir);
+		System.out.println("---------- Testing LUCEE_ENABLE_WARMUP ----------");
+		List<String> cp = new ArrayList<>();
+		cp.add(new File(o.get("jar")).getPath());
+		cp.addAll(runtimeClasspath(System.getProperty("java.class.path"), new File(o.get("jar")).getParentFile().toPath().resolve("classes").toFile()));
+		List<String> cmd = new ArrayList<>();
+		String javaExec = o.getOrDefault("java", "").trim();
+		cmd.add(javaExec.isEmpty() ? System.getProperty("java.home") + File.separator + "bin" + File.separator + "java" : javaExec);
+		cmd.add("-Dbasedir=" + root);
+		cmd.add("-Dlucee.base.dir=" + dir.resolve("base"));
+		cmd.add("-Dlucee.web.dir=" + dir.resolve("webroot"));
+		cmd.add("-Dlucee.enable.warmup=true");
+		cmd.add("-classpath");
+		cmd.add(String.join(File.pathSeparator, cp));
+		cmd.add(root.toPath().resolve("build/RunCfml.java").toString());
+		cmd.add(root.toPath().resolve("build/warmup.cfs").toString());
+		int exit = run(cmd, dir.toFile());
+		if (exit != 0) {
+			System.err.println("the warmup test failed, exit code " + exit);
+			System.exit(exit);
+		}
 	}
 
 	// MARK: Require-Extension

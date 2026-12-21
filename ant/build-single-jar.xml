@@ -3,12 +3,11 @@
   LDEV-6711: the part of the build of the single jar that is not done by Maven itself.
   The root pom.xml compiles loader and core into one folder and calls this file (the antrun plugin of the root pom) with the properties
   (rootDir, outputDir, target, version, dependencies, runtime_classpath ...) for what is left of the Ant build:
-  - tests: runs the CFML test cases against the jar that was built
   - variants: the light and zero jars
   - publish: uploads the build to maven.lucee-services.com
   The archives, the extensions and the context files are created by build/Build.java and build/RunCfml.java (LDEV-7140, exec-maven-plugin).
 -->
-<project default="tests" basedir="${rootDir}" name="luceeSingleJar">
+<project default="publish" basedir="${rootDir}" name="luceeSingleJar">
 
   <!-- the libraries that are shaded into the jar (ASM, commons-pool2) must not be in the classpath of the tests, the jar brings them with the relocated names -->
   <path id="runtime_classpath_all">
@@ -34,19 +33,6 @@
   <property name="buildLoaderJar" value="true"/>
 
   <import file="build-core.xml"/>
-
-  <!-- runs the CFML test cases with the jar that was built (${temp}/lucee.jar), the archives of the build are used, see __build_testbox in build-core.xml -->
-  <target name="tests" depends="init,check">
-    <!-- init cleans the temp folder, what the tests need from the build is put back: the archives (base folder, testbox.lar), the jar -->
-    <copy todir="${temp}/archive" includeemptydirs="true">
-      <fileset dir="${target}/archive" includes="**"/>
-    </copy>
-    <copy file="${target}/${jarName}.jar" tofile="${temp}/lucee.jar" overwrite="true"/>
-    <antcall target="__extract_testbox"/>
-    <antcall target="__build_testbox"/>
-    <!-- LDEV-7014 starts the jar with LUCEE_ENABLE_WARMUP, as the release build did -->
-    <antcall target="test_warmup"/>
-  </target>
 
   <!--
     LDEV-7014 the light and zero jars, built from the shaded jar (${target}/${jarName}.jar):
