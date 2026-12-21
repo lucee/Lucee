@@ -33,6 +33,11 @@ on:
         required: false
         type: boolean
         default: false
+      update_bundle_index:
+        description: 'After the upload, update bundles/index.json (the bundle lookup index of the Cloudflare update worker) with the uploaded jar(s)'
+        required: false
+        type: boolean
+        default: true
 
 # two runs would rewrite the same maven-metadata.xml
 concurrency:
@@ -81,3 +86,17 @@ jobs:
         R2_SNAPSHOT_PREFIX: ${{ vars.R2_SNAPSHOT_PREFIX }}
         R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+
+  # the bundle lookup of update.lucee.org moves to a Cloudflare worker that reads bundles/index.json from R2;
+  # every jar uploaded here is added to that index (lucee/lucee-data-provider, scripts/bundle-index-update.mjs).
+  # Runs even when the upload failed or skipped existing versions: the index update checks what is published and
+  # changes nothing that is already indexed. A dry run of the upload is a dry run of the index update.
+  bundle-index:
+    needs: upload
+    if: ${{ !cancelled() && inputs.update_bundle_index && (inputs.jar_url != '' || inputs.batch_url != '') }}
+    uses: lucee/lucee-data-provider/.github/workflows/bundle-index-update.yml@main
+    with:
+      jars: ${{ inputs.batch_url == '' && format('org.lucee:{0}:{1}', inputs.artifact_id, inputs.version) || '' }}
+      batch_url: ${{ inputs.batch_url }}
+      dry_run: ${{ inputs.dry_run }}
+    secrets: inherit

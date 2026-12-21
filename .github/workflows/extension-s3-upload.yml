@@ -48,6 +48,11 @@ on:
         required: false
         type: boolean
         default: false
+      update-bundle-index:
+        description: 'After the upload, update bundles/index.json (the bundle lookup index of the Cloudflare update worker) with the OSGi bundles in the published .lex'
+        required: false
+        type: boolean
+        default: true
     secrets:
       S3_ACCESS_ID_DOWNLOAD:
         required: false
@@ -62,6 +67,8 @@ jobs:
   upload:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      lex: ${{ steps.ext.outputs.lex }}
     # one upload at a time per extension repo, so the artifact maven-metadata.xml is never written by two runs at once.
     # GitHub concurrency groups are per repository; the cross-repo group metadata race is handled in the script (re-check + rebuild).
     concurrency:
@@ -129,3 +136,37 @@ jobs:
           npm test
           ls -la "$INPUT_DIR"
           node upload-extension-to-s3.js
+
+      # the Maven artifactId, to find the published .lex for the bundle index update
+      - name: Resolve the extension artifactId
+        id: ext
+        if: ${{ steps.creds.outputs.ok == 'true' && inputs.update-bundle-index }}
+        env:
+          INPUT_ARTIFACT_ID: ${{ inputs.artifact-id }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_DIR: ${{ github.workspace }}/ext
+        run: |
+          id="$(echo "$INPUT_ARTIFACT_ID" | xargs)"
+          if [ -z "$id" ]; then
+            pom="$(find "$INPUT_DIR" -name .flattened-pom.xml -not -path '*/node_modules/*' | head -1)"
+            [ -n "$pom" ] || pom="$(find "$INPUT_DIR" -name pom.xml -not -path '*/node_modules/*' | head -1)"
+            [ -n "$pom" ] && id="$(sed 's/<parent>/<!--/; s/<\/parent>/-->/' "$pom" | sed -n 's/.*<artifactId>\([^<]*\)<\/artifactId>.*/\1/p' | head -1 | xargs)"
+          fi
+          if [ -z "$id" ]; then
+            echo "::warning::could not resolve the extension artifactId, the bundle index is not updated"
+          else
+            echo "lex=org.lucee:${id}:$INPUT_VERSION" >> "$GITHUB_OUTPUT"
+          fi
+
+  # the bundle lookup of update.lucee.org moves to a Cloudflare worker that reads bundles/index.json from R2;
+  # the OSGi bundles inside every published extension .lex are added to that index (lucee/lucee-data-provider,
+  # scripts/bundle-index-update.mjs). A bundle jar that is only inside the .lex is published first as
+  # org.lucee:<Bundle-SymbolicName>:<Bundle-Version>.
+  bundle-index:
+    needs: upload
+    if: ${{ inputs.update-bundle-index && needs.upload.outputs.lex != '' }}
+    uses: lucee/lucee-data-provider/.github/workflows/bundle-index-update.yml@main
+    with:
+      lexes: ${{ needs.upload.outputs.lex }}
+      dry_run: ${{ inputs.dry-run }}
+    secrets: inherit
