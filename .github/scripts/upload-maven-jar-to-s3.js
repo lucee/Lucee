@@ -154,7 +154,7 @@ async function uploadOne({ artifactId, version, jarUrl, pomUrl, dryRun, bucket, 
   const r2 = r2Config(process.env);
   if (!dryRun && !process.env.INPUT_S3_ACCESS_KEY && !r2.enabled) throw new Error('neither S3 credentials nor R2 are configured, nothing to upload to');
 
-  // never overwrite: the public repositories (S3 and R2 are both behind them), the jar and the artifact metadata in S3
+  // never overwrite: the public repositories (S3 and R2 are both behind them), the jar in R2 and in S3
   const rel = `${base}${version}/${artifactId}-${version}.jar`;
   for (const host of ['https://maven.lucee-services.com/', 'https://cdn.lucee.org/']) {
     const res = await fetch(host + rel, { method: 'HEAD' });
@@ -168,8 +168,9 @@ async function uploadOne({ artifactId, version, jarUrl, pomUrl, dryRun, bucket, 
   let c = null;
   if (process.env.INPUT_S3_ACCESS_KEY) {
     c = await client(process.env.INPUT_S3_ACCESS_KEY, process.env.INPUT_S3_SECRET_KEY, bucket, region);
-    const meta = await getText(c, bucket, `${base}maven-metadata.xml`);
-    if (await getText(c, bucket, rel + '.sha1') !== null || (meta && meta.includes(`<version>${version}</version>`))) throw new AlreadyExists(`org.lucee:${artifactId}:${version} already exists, it is not overwritten`);
+    // the jar itself, not maven-metadata.xml: the metadata also lists a version that only has a .lex (for example
+    // org.lucee:kinesis-extension:1.0.0.82), and that must not stop the jar from being uploaded
+    if (await getText(c, bucket, rel) !== null || await getText(c, bucket, rel + '.sha1') !== null) throw new AlreadyExists(`org.lucee:${artifactId}:${version} already exists in S3, it is not overwritten`);
   }
   else log('no S3 credentials, S3 is neither checked nor written (R2 only)');
   if (dryRun) {
