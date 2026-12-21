@@ -17,6 +17,8 @@ import lucee.runtime.op.Caster;
 import lucee.runtime.thread.SerializableCookie;
 import lucee.runtime.thread.ThreadUtil;
 import lucee.runtime.type.Struct;
+import lucee.runtime.type.Collection;
+import lucee.runtime.op.Duplicator;
 import lucee.runtime.type.UDF;
 
 public final class CallableUDF implements Callable<Object> {
@@ -33,6 +35,8 @@ public final class CallableUDF implements Callable<Object> {
 	private ConfigWeb cw;
 	private Object arg;
 	private ApplicationContext ac;
+	private Struct urlScope;
+	private Struct formScope;
 	private java.util.concurrent.Future<Object> previous;
 	private long previousTimeout;
 	private boolean errorHandler;
@@ -59,9 +63,24 @@ public final class CallableUDF implements Callable<Object> {
 		// ApplicationContext
 		ac = parent.getApplicationContext();
 
+		// LDEV-3833: snapshot the url/form scopes of the caller, including values set by code
+		urlScope = (Struct) Duplicator.duplicate(parent.urlScope(), false);
+		formScope = (Struct) Duplicator.duplicate(parent.formScope(), false);
+
 		cw = parent.getConfig();
 		this.udf = udf;
 		this.arg = arg;
+	}
+
+	// LDEV-3833: the new page context builds url from the query string and form from the request
+	// parameters, so replace them with the caller's scopes
+	private static void copyScope(Struct src, Struct dst) {
+		if (src == null || dst == null) return;
+		dst.clear();
+		for (Collection.Key k: src.keys()) {
+			if (k.getString().equalsIgnoreCase("FIELDNAMES")) continue;
+			dst.setEL(k, src.get(k, null));
+		}
 	}
 
 	@Override
@@ -89,6 +108,8 @@ public final class CallableUDF implements Callable<Object> {
 		pc.setRequestTimeout(requestTimeout);
 
 		pc.setApplicationContext(ac);
+		copyScope(urlScope, pc.urlScope());
+		if (formScope != urlScope) copyScope(formScope, pc.formScope());
 
 		ThreadLocalPageContext.register(pc);
 
