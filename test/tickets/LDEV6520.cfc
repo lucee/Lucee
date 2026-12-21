@@ -3,18 +3,16 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="extensions" {
 	function run( testResults, testBox ) {
 		describe( "Test suite for LDEV-6520 (bundle markdown and smb extensions on 8.0)", function() {
 
-			it( title="markdown-extension Require-Extension entry declares since=8.0.0.0", body=function( currentSpec ) {
+			it( title="markdown-extension is in Minimal-Extension without since= (LDEV-6589, nothing is installed on a minor update)", body=function( currentSpec ) {
 				var ed = findRequired( "markdown-extension" );
-				expect( isNull( ed ) ).toBeFalse( "markdown-extension missing from Require-Extension" );
-				expect( isNull( ed.getSince() ) ).toBeFalse( "markdown-extension has no since= (7.1->8.0 minor update will not install it)" );
-				expect( ed.getSince().toString() ).toBe( "8.0.0.0" );
+				expect( isNull( ed ) ).toBeFalse( "markdown-extension missing from Minimal-Extension" );
+				expect( isNull( ed.getSince() ) ).toBeTrue( "markdown-extension has a since=" );
 			});
 
-			it( title="smb-extension Require-Extension entry declares since=8.0.0.0", body=function( currentSpec ) {
+			it( title="smb-extension is in Minimal-Extension without since= (LDEV-6589, nothing is installed on a minor update)", body=function( currentSpec ) {
 				var ed = findRequired( "smb-extension" );
-				expect( isNull( ed ) ).toBeFalse( "smb-extension missing from Require-Extension" );
-				expect( isNull( ed.getSince() ) ).toBeFalse( "smb-extension has no since=" );
-				expect( ed.getSince().toString() ).toBe( "8.0.0.0" );
+				expect( isNull( ed ) ).toBeFalse( "smb-extension missing from Minimal-Extension" );
+				expect( isNull( ed.getSince() ) ).toBeTrue( "smb-extension has a since=" );
 			});
 
 			it( title="MarkdownToHTML() is available when markdown extension is installed", body=function( currentSpec ) {
@@ -35,7 +33,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="extensions" {
 
 	private any function findRequired( required string artifactId ) {
 		var info = getPageContext().getConfig().getFactory().getEngine().getInfo();
-		var it = info.getRequiredExtension().iterator();
+		var it = info.getMinimalExtension().iterator();
 		while ( it.hasNext() ) {
 			var ed = it.next();
 			if ( ( ed.getArtifactId() ?: "" ) == arguments.artifactId ) return ed;

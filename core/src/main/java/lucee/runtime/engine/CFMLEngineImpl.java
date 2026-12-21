@@ -674,11 +674,10 @@ public final class CFMLEngineImpl implements CFMLEngine {
 	}
 
 	private static ExtensionDefintion getRequiredExtension(InfoImpl info, RHExtension rhe) {
-		List<ExtensionDefintion> reqExt = info.getRequiredExtension();
-		if (reqExt != null) {
-			for (ExtensionDefintion ed: reqExt) {
-				if (rhe.same(ed)) return ed;
-			}
+		List<ExtensionDefintion> reqExt = new ArrayList<ExtensionDefintion>(info.getRequiredExtension());
+		reqExt.addAll(info.getMinimalExtension());
+		for (ExtensionDefintion ed: reqExt) {
+			if (rhe.same(ed)) return ed;
 		}
 		return null;
 	}

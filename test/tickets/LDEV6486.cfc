@@ -10,18 +10,16 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="extensions" {
 				expect( ed.getSince().toString() ).toBe( "7.1.0.0" );
 			});
 
-			it( title="mail-extension Require-Extension entry declares since=7.1.0.0", body=function( currentSpec ) {
+			it( title="mail-extension is in Minimal-Extension without since= (LDEV-6589, nothing is installed on a minor update)", body=function( currentSpec ) {
 				var ed = findRequired( "mail-extension" );
-				expect( isNull( ed ) ).toBeFalse( "mail-extension missing from Require-Extension" );
-				expect( isNull( ed.getSince() ) ).toBeFalse( "mail-extension has no since= (7.0->7.1 minor update will not install it)" );
-				expect( ed.getSince().toString() ).toBe( "7.1.0.0" );
+				expect( isNull( ed ) ).toBeFalse( "mail-extension missing from Minimal-Extension" );
+				expect( isNull( ed.getSince() ) ).toBeTrue( "mail-extension has a since=" );
 			});
 
-			it( title="ftp-extension Require-Extension entry declares since=7.1.0.0", body=function( currentSpec ) {
+			it( title="ftp-extension is in Minimal-Extension without since= (LDEV-6589, nothing is installed on a minor update)", body=function( currentSpec ) {
 				var ed = findRequired( "ftp-extension" );
-				expect( isNull( ed ) ).toBeFalse( "ftp-extension missing from Require-Extension" );
-				expect( isNull( ed.getSince() ) ).toBeFalse( "ftp-extension has no since=" );
-				expect( ed.getSince().toString() ).toBe( "7.1.0.0" );
+				expect( isNull( ed ) ).toBeFalse( "ftp-extension missing from Minimal-Extension" );
+				expect( isNull( ed.getSince() ) ).toBeTrue( "ftp-extension has a since=" );
 			});
 
 		});
@@ -29,7 +27,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="extensions" {
 
 	private any function findRequired( required string artifactId ) {
 		var info = getPageContext().getConfig().getFactory().getEngine().getInfo();
-		var it = info.getRequiredExtension().iterator();
+		var it = info.getMinimalExtension().iterator();
 		while ( it.hasNext() ) {
 			var ed = it.next();
 			if ( ( ed.getArtifactId() ?: "" ) == arguments.artifactId ) return ed;

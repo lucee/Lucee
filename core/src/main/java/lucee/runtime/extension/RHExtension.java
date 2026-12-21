@@ -971,17 +971,16 @@ public final class RHExtension implements Serializable {
 
 	private ExtensionDefintion getRequiredExtension(Info info) {
 		if (!EXTENSIONS_CONFIG_ONLY && info instanceof InfoImpl) {
-			List<ExtensionDefintion> reqExts = ((InfoImpl) info).getRequiredExtension();
-			if (reqExts != null && !reqExts.isEmpty()) {
-				String thisId = getId();
-				if (thisId != null) {
-					for (ExtensionDefintion ed: reqExts) {
-						if (thisId.equalsIgnoreCase(ed.getId())) {
-							return ed;
-						}
-					}
+			InfoImpl ii = (InfoImpl) info;
+			List<ExtensionDefintion> reqExts = ii.getRequiredExtension();
+			String thisId = getId();
+			if (reqExts != null && thisId != null) {
+				for (ExtensionDefintion ed: reqExts) {
+					if (thisId.equalsIgnoreCase(ed.getId())) return ed;
 				}
 			}
+			// LDEV-6589 Minimal-Extension, matched by group and artifact
+			if (hasGAV()) return ii.getMinimalExtension(getGroupId(), getArtifactId());
 		}
 		return null;
 	}
