@@ -685,7 +685,7 @@ Built-Date: ${maven.build.timestamp}</echo>
                 <!-- the ASM jars do not contain their license (BSD 3-clause) -->
                 <transformer implementation="org.apache.maven.plugins.shade.resource.IncludeResourceTransformer">
                   <resource>META-INF/licenses/org.ow2.asm/LICENSE</resource>
-                  <file>${project.basedir}/ant/shade/licenses/asm/LICENSE</file>
+                  <file>${project.basedir}/build/licenses/asm-LICENSE</file>
                 </transformer>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.IncludeResourceTransformer">
                   <resource>META-INF/licenses/org.apache.commons.commons-pool2/LICENSE.txt</resource>

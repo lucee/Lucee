@@ -2,4 +2,4 @@
 ##  e.g. by running the mvn command or sourcing this file from the Project root directory:
 #   source ./dev/lib/.gitkeep
 
-mvn -f loader/pom.xml dependency:copy-dependencies -DoutputDirectory=../dev/lib
+mvn dependency:copy-dependencies -DoutputDirectory=dev/lib

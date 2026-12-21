@@ -13,19 +13,19 @@ echo "\$PROJECT_DIR: ${PROJECT_DIR}"
 
 cd $PROJECT_DIR
 
-LUCEE_JAR=$(ls loader/target/lucee-*.jar 2>/dev/null)
+LUCEE_JAR=$(ls target/lucee-[0-9]*.jar 2>/dev/null | grep -vE -- '-(sources|javadoc)\.jar$')
 
 if [[ -z "${LUCEE_JAR}" ]]; then
     echo "Building JAR"
 
-    ant -f loader/build.xml fast
+    mvn -B package -DskipTests
 
     if [[ $? -ne 0 ]]; then
         echo "Build failed"
         exit $?
     fi
 
-    LUCEE_JAR=$(ls loader/target/lucee-*.jar 2>/dev/null)
+    LUCEE_JAR=$(ls target/lucee-[0-9]*.jar 2>/dev/null | grep -vE -- '-(sources|javadoc)\.jar$')
 else
     echo "Found existing Lucee JAR"
 fi
