@@ -162,7 +162,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
 	} );
 
 
-		describe( "the admin ai page keeps broken connections visible with their error instead of vanishing", function() {
+		describe( title="the admin ai page keeps broken connections visible with their error instead of vanishing", skip=noAdmin(), body=function() {
 
 			it( "the admin ai page loads with a broken connection present", function() {
 				// seed the deadurl species: valid url, no model, nothing listening
@@ -208,11 +208,22 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
 	}
 
 	private function setup() {
-		if( !isEmpty( server.system.environment.LUCEE_TEST_ADMIN_PATH ?: "" ) ) {
-			variables.adminRoot = server.system.environment.LUCEE_TEST_ADMIN_PATH;
-		}
-		login();
+		variables.adminRoot = getAdminRoot();
+		if ( len( variables.adminRoot ) ) login();
 		cleanupConnections();
+	}
+
+	private string function getAdminRoot() {
+		var adminRoot = server.system.environment.LUCEE_TEST_ADMIN_PATH ?: "";
+		if ( len( adminRoot ) ) return adminRoot;
+		for ( adminRoot in [ "/admin/", "/lucee/admin/" ] ) {
+			if ( !isNull( getPageContext().getRelativePageSourceExisting( adminRoot & "index.cfm" ) ) ) return adminRoot;
+		}
+		return "";
+	}
+
+	private boolean function noAdmin() {
+		return !len( getAdminRoot() );
 	}
 
 	private function saveConnection( required struct cfg ) {
