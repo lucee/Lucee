@@ -30,6 +30,10 @@ import org.xml.sax.InputSource;
  * LDEV-7140 the steps of the build that Ant did before, started as a Java source file by the exec-maven-plugin
  * (java build/Build.java [mode] [arguments]). The modes:
  *
+ * manifest: the version file (lucee/version) and the manifest of the jar (the manifest of the loader plus the headers of the core, plus Lucee-Version and Built-Date) in the classes folder,
+ * it fails when the manifest of the core contains OSGi headers (LDEV-7013). What the antrun execution version-and-manifest did.
+ * manifest [root folder] [classes folder] [version] [build timestamp]
+ *
  * extensions: the extensions of the build (what the Ant targets check-*, addExtensions and copyExtensions did). The extensions are
  * defined in the header Require-Extension of the manifest of the core, the manifest is the only place for their versions.
  *
@@ -95,6 +99,9 @@ public class Build {
 		}
 		String[] args = java.util.Arrays.copyOfRange(all, 1, all.length);
 		switch (all[0]) {
+		case "manifest":
+			manifest(args);
+			break;
 		case "extensions":
 			extensions(args);
 			break;
@@ -120,6 +127,49 @@ public class Build {
 			System.err.println("unknown mode [" + all[0] + "]");
 			System.exit(2);
 		}
+	}
+
+	private static final String[] OSGI_HEADERS = new String[] { "Bundle-Version:", "Bundle-Name:", "Bundle-SymbolicName:", "Bundle-ManifestVersion:",
+			"Bundle-RequiredExecutionEnvironment:", "Bundle-ClassPath:", "Import-Package:", "Export-Package:" };
+
+	private static void manifest(String[] args) throws Exception {
+		if (args.length < 4) {
+			System.err.println("usage: Build manifest [root folder] [classes folder] [version] [build timestamp]");
+			System.exit(2);
+		}
+		Path root = new File(args[0]).toPath();
+		Path classes = new File(args[1]).toPath();
+		String version = args[2];
+		String timestamp = args[3];
+
+		Path loader = root.resolve("loader/src/main/java/META-INF/MANIFEST.MF");
+		Path core = root.resolve("core/src/main/java/META-INF/MANIFEST.MF");
+
+		// LDEV-7013 the manifest of the core has no OSGi headers anymore, the file is merged from 8.0: when the headers come back with a merge, keep the 9.0 version of the file
+		String coreText = new String(Files.readAllBytes(core), StandardCharsets.UTF_8);
+		for (String header: OSGI_HEADERS) {
+			if (coreText.contains("\n" + header)) {
+				System.err.println("core/src/main/java/META-INF/MANIFEST.MF contains OSGi headers, Lucee 9 is not an OSGi bundle (LDEV-7013). When merging 8.0 into 9.0 keep the 9.0 version of the file.");
+				System.exit(1);
+			}
+		}
+
+		Files.createDirectories(classes.resolve("lucee"));
+		Files.write(classes.resolve("lucee/version"), (version + ":" + timestamp).getBytes(StandardCharsets.UTF_8));
+
+		StringBuilder sb = new StringBuilder();
+		for (String line: Files.readAllLines(loader, StandardCharsets.UTF_8)) {
+			if (line.trim().isEmpty()) continue;
+			sb.append(line).append('\n');
+		}
+		for (String line: Files.readAllLines(core, StandardCharsets.UTF_8)) {
+			if (line.trim().isEmpty() || line.startsWith("Manifest-Version:")) continue;
+			sb.append(line).append('\n');
+		}
+		sb.append("Lucee-Version: ").append(version).append('\n');
+		sb.append("Built-Date: ").append(timestamp).append('\n');
+		Files.createDirectories(classes.resolve("META-INF"));
+		Files.write(classes.resolve("META-INF/MANIFEST.MF"), sb.toString().getBytes(StandardCharsets.UTF_8));
 	}
 
 	private static void extensions(String[] args) throws Exception {

@@ -282,62 +282,6 @@
         </configuration>
       </plugin>
 
-      <!-- the version file and the manifest, the manifest is the manifest of the loader plus the headers of the core, so both stay where they are. It is in the classes folder, so Lucee also finds it when it runs from there (build) -->
-      <plugin>
-        <artifactId>maven-antrun-plugin</artifactId>
-        <version>3.1.0</version>
-        <executions>
-          <execution>
-            <id>version-and-manifest</id>
-            <phase>process-resources</phase>
-            <goals>
-              <goal>run</goal>
-            </goals>
-            <configuration>
-              <target>
-                <!-- LDEV-7013 the manifest of the core has no OSGi headers anymore, the file is merged from 8.0: when the headers come back with a merge, keep the 9.0 version of the file -->
-                <fail message="core/src/main/java/META-INF/MANIFEST.MF contains OSGi headers, Lucee 9 is not an OSGi bundle (LDEV-7013). When merging 8.0 into 9.0 keep the 9.0 version of the file.">
-                  <condition>
-                    <or>
-                      <resourcecontains resource="${project.basedir}/core/src/main/java/META-INF/MANIFEST.MF" substring="&#10;Bundle-Version:"/>
-                      <resourcecontains resource="${project.basedir}/core/src/main/java/META-INF/MANIFEST.MF" substring="&#10;Bundle-Name:"/>
-                      <resourcecontains resource="${project.basedir}/core/src/main/java/META-INF/MANIFEST.MF" substring="&#10;Bundle-SymbolicName:"/>
-                      <resourcecontains resource="${project.basedir}/core/src/main/java/META-INF/MANIFEST.MF" substring="&#10;Bundle-ManifestVersion:"/>
-                      <resourcecontains resource="${project.basedir}/core/src/main/java/META-INF/MANIFEST.MF" substring="&#10;Bundle-RequiredExecutionEnvironment:"/>
-                      <resourcecontains resource="${project.basedir}/core/src/main/java/META-INF/MANIFEST.MF" substring="&#10;Bundle-ClassPath:"/>
-                      <resourcecontains resource="${project.basedir}/core/src/main/java/META-INF/MANIFEST.MF" substring="&#10;Import-Package:"/>
-                      <resourcecontains resource="${project.basedir}/core/src/main/java/META-INF/MANIFEST.MF" substring="&#10;Export-Package:"/>
-                    </or>
-                  </condition>
-                </fail>
-                <echo file="${project.build.outputDirectory}/lucee/version" message="${project.version}:${maven.build.timestamp}" encoding="UTF-8"/>
-                <concat destfile="${project.build.outputDirectory}/META-INF/MANIFEST.MF" fixlastline="yes" eol="lf">
-                  <fileset file="${project.basedir}/loader/src/main/java/META-INF/MANIFEST.MF"/>
-                  <filterchain>
-                    <linecontainsregexp negate="true">
-                      <regexp pattern="^\s*$"/>
-                    </linecontainsregexp>
-                  </filterchain>
-                </concat>
-                <concat destfile="${project.build.outputDirectory}/META-INF/MANIFEST.MF" fixlastline="yes" eol="lf" append="true">
-                  <fileset file="${project.basedir}/core/src/main/java/META-INF/MANIFEST.MF"/>
-                  <filterchain>
-                    <linecontainsregexp negate="true">
-                      <regexp pattern="^\s*$"/>
-                    </linecontainsregexp>
-                    <linecontainsregexp negate="true">
-                      <regexp pattern="^Manifest-Version:"/>
-                    </linecontainsregexp>
-                  </filterchain>
-                </concat>
-                <echo file="${project.build.outputDirectory}/META-INF/MANIFEST.MF" append="true" encoding="UTF-8">Lucee-Version: ${project.version}
-Built-Date: ${maven.build.timestamp}</echo>
-                <echo file="${project.build.outputDirectory}/META-INF/MANIFEST.MF" append="true" message=""/>
-              </target>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
       <!--
         LDEV-7140 creates the archives (lucee-context.lar, lucee-admin.lar, lucee-doc.lar, testbox.lar) and the files config-schema.json and env-vars.json.
         It needs a running Lucee: the freshly built classes (target/classes, with the runtime dependencies) are started by build/RunCfml.java,
@@ -348,6 +292,26 @@ Built-Date: ${maven.build.timestamp}</echo>
         <artifactId>exec-maven-plugin</artifactId>
         <version>3.5.0</version>
         <executions>
+          <!-- LDEV-7140 the version file (lucee/version) and the manifest of the jar (the manifest of the loader plus the headers of the core), both in the classes folder, so Lucee also finds them when it runs from there (build). It fails when the manifest of the core has OSGi headers (LDEV-7013). Not skipped by lucee.skip.archives -->
+          <execution>
+            <id>manifest</id>
+            <phase>process-resources</phase>
+            <goals>
+              <goal>exec</goal>
+            </goals>
+            <configuration>
+              <executable>${java.home}/bin/java</executable>
+              <workingDirectory>${basedir}</workingDirectory>
+              <arguments>
+                <argument>build/Build.java</argument>
+                <argument>manifest</argument>
+                <argument>${basedir}</argument>
+                <argument>${project.build.outputDirectory}</argument>
+                <argument>${project.version}</argument>
+                <argument>${maven.build.timestamp}</argument>
+              </arguments>
+            </configuration>
+          </execution>
           <!-- LDEV-7140 the extensions of Require-Extension (manifest of the core): cleans the temp folder, downloads what is not in the cache, puts them in target/classes/extensions and in the base folder of the Lucee that creates the archives -->
           <execution>
             <id>extensions</id>
@@ -782,12 +746,6 @@ Built-Date: ${maven.build.timestamp}</echo>
     <groupId>javax.el</groupId>
     <artifactId>javax.el-api</artifactId>
     <version>3.0.0</version>
-    <scope>compile</scope>
-  </dependency>
-  <dependency>
-    <groupId>org.apache.ant</groupId>
-    <artifactId>ant</artifactId>
-    <version>1.10.13</version>
     <scope>compile</scope>
   </dependency>
   <dependency>

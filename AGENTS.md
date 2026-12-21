@@ -10,7 +10,7 @@ Open source CFML Server deployed as a Java Servlet.
 
 ## Build & Commands
 
-LDEV-6711: Lucee is built as a single jar by the `pom.xml` in the repository root (`loader/src` and `core/src` are compiled together). Everything is Java run by `build/Build.java` and `build/RunCfml.java` (exec-maven-plugin), the antrun plugin only writes the manifest of the jar.
+LDEV-6711: Lucee is built as a single jar by the `pom.xml` in the repository root (`loader/src` and `core/src` are compiled together). Everything is Java run by `build/Build.java` and `build/RunCfml.java` (exec-maven-plugin).
 
 Always run from the repository root and pipe the output to a file.
 
