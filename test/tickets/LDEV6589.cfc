@@ -27,6 +27,35 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="extensions" {
 				expect( isNull( getInfo().getMinimalExtension( "org.lucee", "unknown-extension" ) ) ).toBeTrue();
 			});
 
+			it( title="the definition an installed extension below its minimum is replaced with can be deployed (a coordinate is enough, the id of an extension is a legacy thing)", body=function( currentSpec ) {
+				var engine = getPageContext().getConfig().getFactory().getEngine();
+				var CFMLEngineImpl = createObject( "java", "lucee.runtime.engine.CFMLEngineImpl" );
+				var found = false;
+				loop array="#getPageContext().getConfig().getRHExtensions()#" item="local.rhe" {
+					if ( !rhe.hasGAV() ) continue;
+					var min = getInfo().getMinimalExtension( rhe.getGroupId(), rhe.getArtifactId() );
+					if ( isNull( min ) ) continue;
+					var ed = CFMLEngineImpl.getRequiredExtension( getInfo(), rhe );
+					expect( isNull( ed ) ).toBeFalse( rhe.getArtifactId() );
+					expect( createObject( "java", "lucee.runtime.config.DeployHandler" ).isDeployable( ed ) ).toBeTrue( rhe.getArtifactId() );
+					expect( ed.getArtifactId() ).toBe( rhe.getArtifactId() );
+					expect( ed.getVersion() ).toBe( min.getVersion() );
+					found = true;
+				}
+				expect( found ).toBeTrue( "no installed extension is in Minimal-Extension" );
+			});
+
+			it( title="a definition of Minimal-Extension without id is deployed (not skipped as failed)", body=function( currentSpec ) {
+				var ed = getInfo().getMinimalExtension( "org.lucee", "esapi-extension" );
+				expect( isNull( ed ) ).toBeFalse();
+				expect( ed.getId() ?: "" ).toBeEmpty( "the entry has an id, this test is about entries without one" );
+				var DeployHandler = createObject( "java", "lucee.runtime.config.DeployHandler" );
+				var eds = [ ed ];
+				// the version of the list is installed, nothing is changed, but the definition must not fail
+				var result = DeployHandler.deployExtensions( getPageContext().getConfig(), javaCast( "lucee.runtime.extension.ExtensionDefintion[]", eds ), getPageContext().getConfig().getLog( "deploy" ), false, false );
+				expect( result.get( ed ) ).toBeTrue( "the definition without id was skipped" );
+			});
+
 			it( title="the manifest of the core no longer lists the former extensions in Require-Extension", body=function( currentSpec ) {
 				var it = getInfo().getRequiredExtension().iterator();
 				while ( it.hasNext() ) {

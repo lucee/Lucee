@@ -237,6 +237,13 @@ public final class DeployHandler {
 		}
 	}
 
+	/**
+	 * LDEV-6589 a definition needs an id (legacy) or a Maven coordinate
+	 */
+	public static boolean isDeployable(ExtensionDefintion ed) {
+		return !StringUtil.isEmpty(ed.getId(), true) || ed.hasCoordinate();
+	}
+
 	private static Map<ExtensionDefintion, Boolean> _deployExtensions(Config config, ExtensionDefintion[] eds, final Log log, boolean force, boolean throwOnError)
 			throws PageException {
 		Map<ExtensionDefintion, Boolean> results = throwOnError ? null : new HashMap<>();
@@ -248,7 +255,7 @@ public final class DeployHandler {
 			try {
 				for (int i = 0; i < eds.length; i++) {
 					ed = eds[i];
-					if (StringUtil.isEmpty(ed.getId(), true)) {
+					if (!isDeployable(ed)) {
 						if (!throwOnError) results.put(ed, Boolean.FALSE);
 						continue;
 					}
@@ -295,7 +302,7 @@ public final class DeployHandler {
 				while (it.hasNext()) {
 					count++;
 					ed = it.next();
-					if (StringUtil.isEmpty(ed.getId(), true)) continue;
+					if (!isDeployable(ed)) continue;
 					try {
 						deployExtension(config, ed, filter, log, count == eds.size(), force, throwOnError, sucess);
 					}

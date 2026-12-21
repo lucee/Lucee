@@ -673,7 +673,12 @@ public final class CFMLEngineImpl implements CFMLEngine {
 		}
 	}
 
-	private static ExtensionDefintion getRequiredExtension(InfoImpl info, RHExtension rhe) {
+	/**
+	 * the definition the extension has to be replaced with: the entry of Require-Extension or Minimal-Extension
+	 * with the same group and artifact. The entries of Minimal-Extension are only Maven coordinates (the id of an
+	 * extension is a legacy thing, extensions without a mapping have none).
+	 */
+	public static ExtensionDefintion getRequiredExtension(InfoImpl info, RHExtension rhe) {
 		List<ExtensionDefintion> reqExt = new ArrayList<ExtensionDefintion>(info.getRequiredExtension());
 		reqExt.addAll(info.getMinimalExtension());
 		for (ExtensionDefintion ed: reqExt) {

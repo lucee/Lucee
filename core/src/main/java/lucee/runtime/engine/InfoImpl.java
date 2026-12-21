@@ -177,8 +177,8 @@ public final class InfoImpl implements Info {
 	}
 
 	/**
-	 * the definition of the extension with this group and artifact in Require-Extension or
-	 * Minimal-Extension, the version of it is the minimal version
+	 * the definition of the extension with this group and artifact in Minimal-Extension, the version of
+	 * it is the minimal version
 	 */
 	public ExtensionDefintion getMinimalExtension(String groupId, String artifactId) {
 		if (groupId == null || artifactId == null) return null;
