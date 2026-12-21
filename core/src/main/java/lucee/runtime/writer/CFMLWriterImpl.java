@@ -348,6 +348,8 @@ public class CFMLWriterImpl extends CFMLWriter {
 			if (acceptsGzip(ReqRspUtil.getHeader(request, "Accept-Encoding", null))) {
 				ServletOutputStream os = response.getOutputStream();
 				response.setHeader("Content-Encoding", "gzip");
+				// a Content-Length set by the page (cfheader) is the uncompressed size and would not match the gzip body
+				response.setContentLength(-1);
 				return new GZIPOutputStream(os);
 			}
 		}
