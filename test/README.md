@@ -8,20 +8,20 @@ Lucee tests must extend `"org.lucee.cfml.test.LuceeTestCase"` unless overriding 
 
 ## Running Tests
 
-Lucee tests are run using Ant and Maven. You can execute all tests or filter to specific suites.
+Lucee tests are run using Maven. You can execute all tests or filter to specific suites.
 
 ### Basic Usage
 
-From the `/loader` directory:
+From the repository root (the tests run against the packaged jar, so use `verify`):
 
 ```bash
-ant test
+mvn verify
 ```
 
 Or, to run a specific test suite:
 
 ```bash
-mvn test -DtestFilter="{testFilename}"
+mvn verify -DtestFilter="{testFilename}"
 ```
 
 Pipe the build output to a file, which you can then grep afterwards, rather than re-running the build just to grep again.
@@ -34,7 +34,6 @@ You can use the following options to control which tests are run and how they ar
 - `-Dmaven.javadoc.skip=true` — Skip Javadoc generation
 - `-Dmaven.source.skip=true` — Skip source JAR generation
 - `-DskipNpm=true` — Skip npm install and build steps
-- `-DskipAntTests=true` — Skip Ant-based tests
 - `-DskipIntegrationTests=true` — Skip integration tests
 - `-DskipDeploy=true` — Skip deployment steps
 

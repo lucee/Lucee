@@ -18,7 +18,7 @@ import { join, basename, relative } from 'node:path';
 import { r2Config, r2Key, uploadToR2 } from './r2.js';
 import { DEFAULT_ORG_LUCEE_PREFIX, GROUP_METADATA_KEY, mavenTimestamp, sortVersions, findLatestRelease, xmlEscape, rebuildCdnGroupIndex } from './maven-group-metadata.js';
 
-// The one place the extension cut-off is defined (same date as core S3_CUTOFF in ant/upload_to_s3.cfm, LDEV-6537):
+// The one place the extension cut-off is defined (same date as core S3_CUTOFF in the former ant/upload_to_s3.cfm, LDEV-6537):
 // from then on SNAPSHOTs are only on Sonatype, RC/BETA/ALPHA/final only go into the Maven layout.
 export const S3_CUTOFF = new Date('2027-03-01T00:00:00Z');
 

@@ -4,7 +4,6 @@ Open source CFML Server deployed as a Java Servlet.
 
 ## Folder Structure
 
-- `/ant`: Ant build scripts
 - `/loader`: The Loader Interface API for Lucee Core and its extensions, do not modify any interfaces
 - `/core`: The main source code for Lucee Server
 - `/test`: CFML test suites
@@ -26,7 +25,7 @@ LDEV-7014: the release is built from the same `pom.xml`, it is the only pom (the
 
 ### Development Environment
 
-- Build requires Java, Maven and Ant
+- Build requires Java and Maven
 - Build usually is run with Java 21
 - All artifacts are compiled to bytecode targeting Java 21
 

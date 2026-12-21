@@ -40,7 +40,6 @@ loader/env.json
 buildVersionNumber.txt
 /test/reports
 
-!ant/res/**
 
 /test-output
 /.claude
