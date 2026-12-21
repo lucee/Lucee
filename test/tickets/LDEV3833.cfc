@@ -8,10 +8,15 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="runAsync" {
 				expect( r[ 1 ] ).toBe( "u", "url inside runAsync" );
 				expect( r[ 2 ] ).toBe( "f", "form inside runAsync" );
 			});
-			it( title="query string values are still visible inside runAsync", body=function() {
-				var qs = cgi.query_string;
+			it( title="url values already present in the caller's url scope are still visible inside runAsync", body=function() {
+				// the CLI test runner has no query string (no TSTAMP), so set a url value and check every caller url key is kept
+				url.ldev3833qs = "qs";
+				var callerKeys = url.keyArray();
 				var r = runAsync( () => url.keyList() ).get();
-				expect( listFindNoCase( r, "TSTAMP" ) ).toBeGT( 0, r );
+				expect( listFindNoCase( r, "LDEV3833QS" ) ).toBeGT( 0, r );
+				for ( var k in callerKeys ) {
+					expect( listFindNoCase( r, k ) ).toBeGT( 0, "url key [#k#] missing inside runAsync: #r#" );
+				}
 			});
 			it( title="then() also sees the url/form scopes", body=function() {
 				url.ldev3833u = "u2";
