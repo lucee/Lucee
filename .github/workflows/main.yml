@@ -24,7 +24,7 @@ on:
         type: boolean
         default: false
       qualifier:
-        description: 'What to publish when deploy is ticked: SNAPSHOT, BETA, RC or release (final, no qualifier). Only a release goes to Maven Central.'
+        description: 'What to publish when deploy is ticked: SNAPSHOT, BETA, RC or release (final, no qualifier). A release, RC or BETA goes to Maven Central, SNAPSHOT goes to the snapshot repository.'
         required: false
         type: choice
         default: SNAPSHOT
@@ -211,14 +211,17 @@ jobs:
         fi
         # LDEV-6707: one place decides where the build goes
         #   snapshot    -> Maven snapshots (unchanged)
-        #   prerelease  -> signed "mvn install" only (RC, BETA, ALPHA etc.), never Maven Central
-        #   central     -> "mvn deploy" to Maven Central, only a plain a.b.c.d final from a manual run
+        #   prerelease  -> signed "mvn install" only (ALPHA and any other qualifier), never Maven Central
+        #   central     -> "mvn deploy" to Maven Central, a plain a.b.c.d final or an RC/BETA from a manual run
+        #                  (6.2 does not look on maven.lucee-services.com for pre-releases, so RC and BETA go to Central again)
         #   none        -> build and test only
         if [[ "$VERSION" == *-SNAPSHOT ]]; then
           ROUTE=snapshot
         elif [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] || [ "$DO_DEPLOY" != "true" ]; then
           ROUTE=none
           echo "::notice::[$VERSION] is not a snapshot: nothing is published. RC, BETA and final builds are only published by running this workflow manually with deploy ticked."
+        elif [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+-(RC|BETA)$ ]]; then
+          ROUTE=central
         elif [[ "$VERSION" == *-* ]]; then
           ROUTE=prerelease
         elif [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -234,14 +237,14 @@ jobs:
         echo "### Lucee $VERSION: $ROUTE" >> "$GITHUB_STEP_SUMMARY"
         echo "VERSION=$VERSION" >> "$GITHUB_ENV"
         echo "ROUTE=$ROUTE" >> "$GITHUB_ENV"
-    - name: Guard, no pre-release on Maven Central
+    - name: Guard, only final, RC and BETA on Maven Central
       run: |
         set -euo pipefail
-        # LDEV-6707: RC, BETA, ALPHA and every other qualifier stay off Maven Central. Fail the build before anything is built or published.
-        if [ "$ROUTE" == "central" ] && ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-          echo "::error::refusing to publish [$VERSION] on Maven Central, only final versions go there"; exit 1
+        # Only a final, RC or BETA may go to Maven Central; SNAPSHOT, ALPHA and every other qualifier stay off it. Fail the build before anything is built or published.
+        if [ "$ROUTE" == "central" ] && ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(-(RC|BETA))?$ ]]; then
+          echo "::error::refusing to publish [$VERSION] on Maven Central, only final, RC and BETA versions go there"; exit 1
         fi
-        if [[ "$VERSION" == *-* ]] && [ "$ROUTE" != "snapshot" ] && [ "$ROUTE" != "prerelease" ] && [ "$ROUTE" != "none" ]; then
+        if [[ "$VERSION" == *-* ]] && ! [[ "$VERSION" =~ -(RC|BETA)$ ]] && [ "$ROUTE" != "snapshot" ] && [ "$ROUTE" != "prerelease" ] && [ "$ROUTE" != "none" ]; then
           echo "::error::unexpected route [$ROUTE] for [$VERSION]"; exit 1
         fi
         echo "ok: [$VERSION] goes to [$ROUTE]"
@@ -321,12 +324,12 @@ jobs:
           echo "------- Maven Deploy SNAPSHOT on ${{ github.event_name }} ---------";
           mvn -B -e -f loader/pom.xml clean deploy --settings maven-settings.xml -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
         elif [ "$ROUTE" == "prerelease" ] && [[ "$VERSION" == *-* ]]; then
-          # LDEV-6707: RC, BETA and other pre-releases are never deployed to Maven Central, only built and signed here,
+          # ALPHA and other pre-releases (not RC, BETA) are never deployed to Maven Central, only built and signed here,
           # they are published to maven.lucee-services.com (S3 upload during the build) and the GitHub release
           echo "------- Maven Install PRE-RELEASE (not on Maven Central) on ${{ github.event_name }} -------";
           mvn -B -e -f loader/pom.xml clean install --settings maven-settings.xml -DperformRelease=true -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}"
           echo "DID_DEPLOY=true" >> "$GITHUB_ENV"
-        elif [ "$ROUTE" == "central" ] && [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        elif [ "$ROUTE" == "central" ] && [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(-(RC|BETA))?$ ]]; then
           echo "------- Maven Deploy RELEASE on ${{ github.event_name }} -------";
           mvn -B -e -f loader/pom.xml clean deploy --settings maven-settings.xml -DperformRelease=true -DtestJavaVersionExec="${{ env.LUCEE_TEST_JAVA_EXEC }}";
           echo "DID_DEPLOY=true" >> "$GITHUB_ENV"
