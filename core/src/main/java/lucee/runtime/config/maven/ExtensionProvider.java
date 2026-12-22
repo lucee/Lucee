@@ -285,6 +285,14 @@ public class ExtensionProvider {
 	}
 
 	public ExtensionDefintion toExtensionDefintion(Config config, MavenCoordinate coordinate, boolean investigate) {
+		return toExtensionDefintion(config, coordinate, investigate, (LocalLEXIndex) null);
+	}
+
+	/**
+	 * same as toExtensionDefintion(Config, MavenCoordinate, boolean), with an index of the local extension
+	 * directory that is shared by several calls (LDEV-7211), it can be null.
+	 */
+	public ExtensionDefintion toExtensionDefintion(Config config, MavenCoordinate coordinate, boolean investigate, LocalLEXIndex localIndex) {
 		String uuid = null;
 		for (Entry<String, MavenCoordinate> e: uuidMapping.entrySet()) {
 			MavenCoordinate val = e.getValue();
@@ -310,7 +318,11 @@ public class ExtensionProvider {
 					version = VersionImpl.parseVersion(coordinate.version);
 				}
 
-				Resource res = getLEXResource((ConfigPro) config, coordinate.artifactId, version);
+				// LDEV-7211 an extension file in the local extension directory (extensions/available) with the same
+				// group, artifact and version is used before the Maven repositories are asked, so a required
+				// extension resolves without network access
+				Resource res = coordinate.version == null ? null : getLocalLEXResource(config, coordinate.groupId, coordinate.artifactId, coordinate.version, localIndex);
+				if (res == null) res = getLEXResource((ConfigPro) config, coordinate.artifactId, version);
 				return RHExtension.getInstance(config, res, null).toExtensionDefinition();
 			}
 			catch (Exception e) {
@@ -319,6 +331,107 @@ public class ExtensionProvider {
 
 		}
 		return null;
+	}
+
+	/**
+	 * LDEV-7211 looks in the local extension directory (extensions/available) for the extension file of a
+	 * Maven coordinate. The version has to match exactly (after trimming), there is no version range and
+	 * no "latest", a file with another version is never used.
+	 * <ol>
+	 * <li>the file names Lucee or a build gives such a file (mvn_group_artifact_version.lex,
+	 * artifact-version.lex, artifact-version.lite.lex), only the manifest of that file is read</li>
+	 * <li>the given index of the directory (built at most once, shared by the calls of one list of
+	 * definitions)</li>
+	 * <li>without an index, a scan of all extension files of the directory</li>
+	 * </ol>
+	 * 
+	 * @param localIndex index shared by several calls, can be null
+	 * @return the matching extension file, or null when there is none
+	 */
+	public static Resource getLocalLEXResource(Config config, String groupId, String artifactId, String version, LocalLEXIndex localIndex) {
+		if (groupId == null || artifactId == null || version == null) return null;
+		groupId = groupId.trim();
+		artifactId = artifactId.trim();
+		version = version.trim();
+		if (groupId.isEmpty() || artifactId.isEmpty() || version.isEmpty()) return null;
+
+		Resource dir = getLocalExtensionDirectory(config);
+		if (dir == null) return null;
+
+		// 1. by file name
+		String[] names = new String[] { "mvn_" + groupId + "_" + artifactId + "_" + version + ".lex", artifactId + "-" + version + ".lex", artifactId + "-" + version + ".lite.lex" };
+		for (String name: names) {
+			Resource res = dir.getRealResource(name);
+			if (res.isFile() && LocalLEXIndex.key(groupId, artifactId, version).equals(LocalLEXIndex.readKey(res))) return res;
+		}
+
+		// 2. by the shared index, 3. by a scan of the directory
+		LocalLEXIndex index = localIndex != null ? localIndex : new LocalLEXIndex();
+		return index.get(dir, groupId, artifactId, version);
+	}
+
+	private static Resource getLocalExtensionDirectory(Config config) {
+		try {
+			config = ThreadLocalPageContext.getConfig(config);
+			Resource dir = config == null ? null : ((ConfigPro) config).getLocalExtensionProviderDirectory();
+			return dir != null && dir.isDirectory() ? dir : null;
+		}
+		catch (Exception e) {
+			return null;
+		}
+	}
+
+	/**
+	 * LDEV-7211 group:artifact:version -> extension file of the local extension directory, the manifests are
+	 * read once, when the index is used the first time. Not thread safe, it is meant for one list of
+	 * definitions.
+	 */
+	public static class LocalLEXIndex {
+		private Map<String, Resource> index;
+
+		Resource get(Resource dir, String groupId, String artifactId, String version) {
+			if (index == null) {
+				index = new HashMap<>();
+				Resource[] children = dir.listResources();
+				if (children != null) {
+					for (Resource child: children) {
+						if (!child.isFile() || !child.getName().toLowerCase().endsWith(".lex")) continue;
+						String key = readKey(child);
+						if (key != null && !index.containsKey(key)) index.put(key, child);
+					}
+				}
+			}
+			return index.get(key(groupId, artifactId, version));
+		}
+
+		static String key(String groupId, String artifactId, String version) {
+			return groupId.trim() + ":" + artifactId.trim() + ":" + version.trim();
+		}
+
+		/**
+		 * group:artifact:version from the manifest of an extension file, null when the file has none or cannot
+		 * be read
+		 */
+		static String readKey(Resource lex) {
+			try (ZipInputStream zis = new ZipInputStream(IOUtil.toBufferedInputStream(lex.getInputStream()))) {
+				ZipEntry e = zis.getNextEntry();
+				while (e != null && !"META-INF/MANIFEST.MF".equalsIgnoreCase(e.getName())) {
+					e = zis.getNextEntry();
+				}
+				if (e == null) return null;
+				Attributes attr = new Manifest(zis).getMainAttributes();
+				String g = StringUtil.unwrap(attr.getValue("groupId"));
+				String a = StringUtil.unwrap(attr.getValue("artifactId"));
+				String v = StringUtil.unwrap(attr.getValue("version"));
+				if (StringUtil.isEmpty(g, true) || StringUtil.isEmpty(a, true) || StringUtil.isEmpty(v, true)) return null;
+				return key(g, a, v);
+			}
+			catch (Exception ex) {
+				// a broken or foreign file in the directory is not an error of the definition we resolve
+				LogUtil.log(Log.LEVEL_DEBUG, "deploy", "extension", "cannot read the manifest of [" + lex + "]: " + ex.getMessage());
+				return null;
+			}
+		}
 	}
 
 	public ExtensionDefintion toExtensionDefintion(Config config, MavenCoordinate coordinate, boolean investigate, ExtensionDefintion defaultValue) {

@@ -1904,9 +1904,14 @@ public final class RHExtension implements Serializable {
 
 	public static List<ExtensionDefintion> toExtensionDefinitions(String str) {
 		List<String> malformed = new ArrayList<String>();
-		List<ExtensionDefintion> rtn = toExtensionDefinitions(str, malformed);
+		List<String> unresolved = new ArrayList<String>();
+		List<ExtensionDefintion> rtn = toExtensionDefinitions(str, malformed, unresolved);
 		for (String m: malformed) {
 			LogUtil.log(Log.LEVEL_ERROR, "deploy", "extension", "Ignoring the malformed extension definition " + m);
+		}
+		// LDEV-7211 a valid definition that only could not be resolved is not malformed
+		for (String u: unresolved) {
+			LogUtil.log(Log.LEVEL_WARN, "deploy", "extension", "Could not resolve the required extension [" + u + "] (no network access or no Maven endpoint for it?)");
 		}
 		return rtn;
 	}
@@ -1920,6 +1925,15 @@ public final class RHExtension implements Serializable {
 	 * @param malformed receives a description of every entry that could not be parsed
 	 */
 	public static List<ExtensionDefintion> toExtensionDefinitions(String str, List<String> malformed) {
+		return toExtensionDefinitions(str, malformed, null);
+	}
+
+	/**
+	 * LDEV-7211 same as toExtensionDefinitions(String, List), valid Maven coordinates that could not be
+	 * resolved (for example without network access) are added to unresolved instead of malformed. When
+	 * unresolved is null, they are added to malformed with that reason.
+	 */
+	public static List<ExtensionDefintion> toExtensionDefinitions(String str, List<String> malformed, List<String> unresolved) {
 		// first we split the list
 		List<ExtensionDefintion> rtn = new ArrayList<ExtensionDefintion>();
 		if (StringUtil.isEmpty(str)) return rtn;
@@ -1927,11 +1941,18 @@ public final class RHExtension implements Serializable {
 		String[] arr = ListUtil.trimItems(ListUtil.listToStringArray(str, ','));
 		if (ArrayUtil.isEmpty(arr)) return rtn;
 		ExtensionDefintion ed;
+		ExtensionProvider.LocalLEXIndex localIndex = new ExtensionProvider.LocalLEXIndex(); // LDEV-7211 read the local extension files once
+		boolean[] isUnresolved = new boolean[1];
 		for (int i = 0; i < arr.length; i++) {
 			if (StringUtil.isEmpty(arr[i], true)) continue; // an empty entry (for example a trailing comma) is not an extension
 			int reported = malformed == null ? 0 : malformed.size();
-			ed = toExtensionDefinition(arr[i], malformed);
+			isUnresolved[0] = false;
+			ed = toExtensionDefinition(arr[i], malformed, localIndex, isUnresolved);
 			if (ed != null) rtn.add(ed);
+			else if (isUnresolved[0] && (malformed == null || malformed.size() == reported)) {
+				if (unresolved != null) unresolved.add(arr[i]);
+				else if (malformed != null) malformed.add(describeMalformed(arr[i], "the extension could not be resolved (no network access or no Maven endpoint for it?)"));
+			}
 			else if (malformed != null && malformed.size() == reported) {
 				malformed.add(describeMalformed(arr[i], "it is not a valid extension id, maven coordinate or extension file, or the extension could not be resolved"));
 			}
@@ -1943,13 +1964,23 @@ public final class RHExtension implements Serializable {
 		return "[" + entry + "]: " + reason;
 	}
 
+	/**
+	 * Parses a single extension definition. For a Maven coordinate that is not matched by filename, this may
+	 * scan {@code extensions/available}; callers in a loop should use {@link #toExtensionDefinitions(String)}
+	 * or its overloads so the directory is indexed once.
+	 */
 	// TODO call public static ExtensionDefintion toExtensionDefinition(String id, Map<String, String>
 	// data)
 	public static ExtensionDefintion toExtensionDefinition(String s) {
-		return toExtensionDefinition(s, null);
+		return toExtensionDefinition(s, null, null, null);
 	}
 
-	private static ExtensionDefintion toExtensionDefinition(String s, List<String> malformed) {
+	/**
+	 * @param localIndex index of the local extension directory shared by the entries of a list, can be null
+	 * @param isUnresolved when not null, [0] is set to true when the entry is a valid Maven coordinate that
+	 *            could not be resolved
+	 */
+	private static ExtensionDefintion toExtensionDefinition(String s, List<String> malformed, ExtensionProvider.LocalLEXIndex localIndex, boolean[] isUnresolved) {
 		if (StringUtil.isEmpty(s, true)) return null;
 		s = s.trim();
 		String entry = s;
@@ -1977,8 +2008,15 @@ public final class RHExtension implements Serializable {
 			}
 			// gradle style maven
 			else if (ed.getId() == null && (coordinate = MavenUtil.toCoordinate(ss, null)) != null) {
-				ExtensionDefintion tmp = ExtensionProvider.getInstance(c, coordinate.groupId).toExtensionDefintion(c, coordinate, true, null);
+				ExtensionDefintion tmp = null;
+				try {
+					tmp = ExtensionProvider.getInstance(c, coordinate.groupId).toExtensionDefintion(c, coordinate, true, localIndex);
+				}
+				catch (Exception e) {
+					LogUtil.log("deploy", "extension", e, Log.LEVEL_DEBUG);
+				}
 				if (tmp != null) ed = tmp;
+				else if (isUnresolved != null) isUnresolved[0] = true;
 			}
 			else if (ed.getId() == null || Decision.isUUId(ed.getId())) {
 				if (c == null || Decision.isUUId(ss) || (res = ResourceUtil.toResourceExisting(c, ss.trim(), null)) == null) ed.setId(ss);
