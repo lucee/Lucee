@@ -5,7 +5,8 @@
 #   - WEB-INF/lib/lucee.jar
 #   - License.txt (build/common) and the welcome page (build/website) at the root
 #   - the WEB-INF/web.xml of the matching war template (build/war-7.0, build/war-6.2 or build/war)
-#   - an empty WEB-INF/lucee-server/context/deploy/ (no bundled extensions)
+#   - an empty WEB-INF/lucee-server/context/deploy/
+#   - LDEV-6589 the extensions of the manifest header Minimal-Extension in WEB-INF/lucee-server/, see bundle-extensions.sh
 #
 # usage: build-war.sh <version> <lucee jar> <target war>
 set -euo pipefail
@@ -19,6 +20,7 @@ JAR="$2"
 TRG="$3"
 DATA_PROVIDER_REPO="${DATA_PROVIDER_REPO:-https://github.com/lucee/lucee-data-provider.git}"
 DP_BUILD=apps/updateserver/services/legacy/build
+SCRIPTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [ ! -s "$JAR" ]; then
 	echo "::error::Lucee jar [$JAR] does not exist"
@@ -50,6 +52,7 @@ cp "$JAR" "$WAR/WEB-INF/lib/lucee.jar"
 cp -a "$WORK/data-provider/$DP_BUILD/common/." "$WAR/"
 cp -a "$WORK/data-provider/$DP_BUILD/website/." "$WAR/"
 cp -a "$WORK/data-provider/$DP_BUILD/$TEMPLATE/." "$WAR/"
+"$SCRIPTS/bundle-extensions.sh" "$JAR" "$WAR/WEB-INF/lucee-server"
 
 rm -f "$TRG_ABS"
 (cd "$WAR" && zip -qrX "$TRG_ABS" .)
