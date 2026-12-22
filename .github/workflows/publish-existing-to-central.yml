@@ -1,0 +1,115 @@
+name: Publish existing 6.2 build to Maven Central
+
+# Publishes an already built Lucee 6.2 version (final, RC or BETA), for example 6.2.10.1-RC, to Maven Central
+# without rebuilding it. Lucee 6.2 only looks on Maven Central for pre-releases, so a 6.2 RC or BETA that was
+# only published to maven.lucee-services.com cannot be installed from the Administrator.
+#
+# - lucee-<version>.jar, lucee-<version>-light.jar, lucee-<version>-zero.jar and lucee-<version>.lco are downloaded
+#   from maven.lucee-services.com and checked against the checksums published there (nothing is rebuilt)
+# - the pom is loader/pom.xml from the source ref, the sources and javadoc jars are built from that ref
+#   (maven-source-plugin and maven-javadoc-plugin, as in the 6.2 build)
+# - all files are signed with the Lucee GPG key and uploaded as a bundle to the Maven Central Portal
+#   (publishingType AUTOMATIC), with the same files as 6.2.9.4 on Maven Central
+# - refuses SNAPSHOT, versions that are not 6.2 final/RC/BETA, and versions already on Maven Central
+# - dry_run (default) builds, signs and stores the bundle as a workflow artifact, and uploads nothing
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Lucee 6.2 version, for example 6.2.10.1-RC'
+        required: true
+        type: string
+      ref:
+        description: 'Commit SHA, tag or branch the version was built from (loader/pom.xml, sources, javadoc), for example dea2a6b5 for 6.2.10.1-RC'
+        required: true
+        type: string
+      dry_run:
+        description: 'Dry run: build, sign and store the bundle as an artifact, upload nothing to Maven Central'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: publish-existing-to-central
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      SOURCE_REF: ${{ inputs.ref }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+    - name: Check out the workflow
+      uses: actions/checkout@v4
+      with:
+        path: workflow
+
+    # a short commit SHA (dea2a6b5) cannot be checked out directly, so fetch it and check out FETCH_HEAD
+    - name: Check out the source ref
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        if ! [[ "$SOURCE_REF" =~ ^[A-Za-z0-9._/-]+$ ]]; then echo "::error::invalid ref [$SOURCE_REF]"; exit 1; fi
+        git init -q source
+        git -C source remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+        if [[ "$SOURCE_REF" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+          # commit SHA, possibly abbreviated: fetch the history and resolve it
+          git -C source fetch -q origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
+          FULL=$(git -C source rev-parse --verify "$SOURCE_REF^{commit}") || { echo "::error::cannot resolve commit [$SOURCE_REF]"; exit 1; }
+        else
+          git -C source fetch -q --depth 1 origin "$SOURCE_REF"
+          FULL=$(git -C source rev-parse --verify 'FETCH_HEAD^{commit}')
+        fi
+        git -C source checkout -q --detach "$FULL"
+        git -C source remote set-url origin "https://github.com/${GITHUB_REPOSITORY}.git"
+
+    - name: Source ref
+      run: git -C source log -1 --format='source ref %H %cI %s'
+
+    - name: Set up Maven 3.9.16
+      run: |
+        MVN_VERSION=3.9.16
+        MVN_SHA512=831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
+        curl -fsSL -o "$RUNNER_TEMP/maven.tar.gz" "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/$MVN_VERSION/apache-maven-$MVN_VERSION-bin.tar.gz"
+        echo "$MVN_SHA512  $RUNNER_TEMP/maven.tar.gz" | sha512sum -c -
+        tar xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
+        echo "$RUNNER_TEMP/apache-maven-$MVN_VERSION/bin" >> $GITHUB_PATH
+
+    # same build Java as the 6.2 build
+    - name: Set up Java 11
+      uses: actions/setup-java@v4
+      with:
+        java-version: '11'
+        distribution: 'temurin'
+
+    - name: Import GPG key
+      env:
+        GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      run: |
+        if [[ ! -z "$GPG_PRIVATE_KEY" ]]; then
+          echo "$GPG_PRIVATE_KEY" | base64 --decode | gpg --batch --import
+        fi
+
+    - name: Build the Maven Central bundle
+      env:
+        SOURCE_DIR: ${{ github.workspace }}/source
+        WORK_DIR: ${{ github.workspace }}/central-publish
+        GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+        MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
+      run: bash workflow/.github/scripts/publish-existing-to-central.sh
+
+    - name: Store the bundle
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: central-bundle-${{ inputs.version }}
+        path: central-publish/central-bundle-*.zip
+        if-no-files-found: ignore
