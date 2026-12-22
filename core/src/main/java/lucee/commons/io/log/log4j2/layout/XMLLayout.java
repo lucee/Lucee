@@ -33,6 +33,7 @@ public final class XMLLayout extends AbstractStringLayout { // TODO <Serializabl
 	private static final String LINE_SEPARATOR = System.getProperty("line.separator");
 	private static final String ROOT_TAG = "Events";
 	private static final String XML_NAMESPACE = "http://logging.apache.org/log4j/2.0/events";
+	private static final String LOG4J_NAMESPACE = "http://jakarta.apache.org/log4j/";
 	private boolean doLocationInfo;
 
 	// private static final DateFormat dateFormat = new DateFormat(Locale.US);
@@ -56,7 +57,7 @@ public final class XMLLayout extends AbstractStringLayout { // TODO <Serializabl
 
 		buf.append('<');
 		buf.append(ROOT_TAG);
-		buf.append(" xmlns=\"" + XML_NAMESPACE + "\">");
+		buf.append(" xmlns=\"" + XML_NAMESPACE + "\" xmlns:log4j=\"" + LOG4J_NAMESPACE + "\">");
 		buf.append(LINE_SEPARATOR);
 		return buf.toString().getBytes(cs);
 	}

@@ -14,7 +14,7 @@
     	<cfreturn "XML">
     </cffunction>
 	<cffunction name="getDescription" returntype="string" output="no">
-    	<cfreturn "The output of the XML Layout consists of a series of log4j:event elements as defined in the log4j.dtd. It does not output a complete well-formed XML file. The output is designed to be included as an external entity in a separate file to form a correct XML file.">
+    	<cfreturn "The output of the XML Layout is an XML file with an Events root element containing a series of log4j:event elements as defined in the log4j.dtd. The closing Events tag is only written when the log file is rolled over, so add it before parsing the current log file.">
     </cffunction>
     
 </cfcomponent>
