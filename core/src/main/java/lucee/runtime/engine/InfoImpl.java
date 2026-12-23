@@ -90,7 +90,7 @@ public final class InfoImpl implements Info {
 			this.requiredExtensionsRaw = str;
 		}
 
-		// LDEV-6589 minimal versions: never installs an extension, an installed extension below the version is updated
+		// LDEV-6589 minimal versions: never installs an extension, with lucee.extensions.config.only=false an installed extension below the version is updated
 		str = headers.get("Minimal-Extension");
 		if (StringUtil.isEmpty(str, true)) {
 			this.minimalExtensions = new ArrayList<ExtensionDefintion>();
@@ -155,8 +155,8 @@ public final class InfoImpl implements Info {
 
 	/**
 	 * LDEV-6589 the header Minimal-Extension, same syntax as Require-Extension. An extension in this list is
-	 * not installed by Lucee, but an installed one in a lower version is replaced by the version of the
-	 * list.
+	 * not installed by Lucee. With lucee.extensions.config.only=false an installed one in a lower version is
+	 * replaced by the version of the list.
 	 */
 	public List<ExtensionDefintion> getMinimalExtension() {
 		if (minimalExtensions == null) {

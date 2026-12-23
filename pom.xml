@@ -280,7 +280,7 @@
               </arguments>
             </configuration>
           </execution>
-          <!-- LDEV-7140 the extensions of Require-Extension (manifest of the core): cleans the temp folder, downloads what is not in the cache, puts them in target/classes/extensions and in the base folder of the Lucee that creates the archives -->
+          <!-- LDEV-7140 the extensions of Require-Extension and Minimal-Extension (manifest of the core): cleans the temp folder, downloads what is not in the cache, puts them in target/classes/extensions and in the base folder of the Lucee that creates the archives -->
           <execution>
             <id>extensions</id>
             <phase>process-resources</phase>

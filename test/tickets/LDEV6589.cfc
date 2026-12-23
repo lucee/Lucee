@@ -56,11 +56,9 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="extensions" {
 				expect( result.get( ed ) ).toBeTrue( "the definition without id was skipped" );
 			});
 
-			it( title="the manifest of the core no longer lists the former extensions in Require-Extension", body=function( currentSpec ) {
-				var it = getInfo().getRequiredExtension().iterator();
-				while ( it.hasNext() ) {
-					expect( it.next().getArtifactId() ).toBe( "osgi-extension" );
-				}
+			it( title="the manifest of the core lists no extension in Require-Extension, OSGi is in Minimal-Extension", body=function( currentSpec ) {
+				expect( getInfo().getRequiredExtension().size() ).toBe( 0 );
+				expect( isNull( getInfo().getMinimalExtension( "org.lucee", "osgi-extension" ) ) ).toBeFalse();
 			});
 
 		});

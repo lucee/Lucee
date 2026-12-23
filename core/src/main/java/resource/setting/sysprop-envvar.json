@@ -471,7 +471,7 @@
 	{
 		"sysprop": "lucee.osgi.autoinstall",
 		"envvar": "LUCEE_OSGI_AUTOINSTALL",
-		"desc": "A boolean value that controls whether Lucee installs the OSGi extension (org.lucee:osgi-extension) automatically when something needs OSGi (an extension with bundles, a class definition with a bundle name, a mapping archive or a call to the OSGiService) and no OSGi implementation is available. The extension is resolved offline first (installed, bundled .lex or the extension folder), then the version the core requires (header Require-Extension) is taken from Maven, a newer local copy wins, and it is installed in server scope. The Maven download policy (lucee.maven.download.policy.runtime) applies. The installation is logged. When false, or when the extension cannot be installed, nothing is installed and an error telling you to install the OSGi extension is thrown instead. Default true",
+		"desc": "A boolean value that controls whether Lucee installs the OSGi extension (org.lucee:osgi-extension) automatically when something needs OSGi (an extension with bundles, a class definition with a bundle name, a mapping archive or a call to the OSGiService) and no OSGi implementation is available. The extension is resolved offline first (installed, .lex in the extension folders), then the version the core lists (header Minimal-Extension) is downloaded from Maven, a newer local copy wins, and it is installed in server scope. The Maven download policy (lucee.maven.download.policy.runtime) applies to the Maven libraries, not to the download of the extension itself. The installation is logged. When false, or when the extension cannot be installed, nothing is installed and an error telling you to install the OSGi extension is thrown instead. Default true",
 		"category": "extensions",
 		"type": "boolean",
 		"default": true
@@ -487,11 +487,11 @@
 	{
 		"sysprop": "lucee.extensions.config.only",
 		"envvar": "LUCEE_EXTENSIONS_CONFIG_ONLY",
-		"desc": "Controls whether the manifest's Require-Extension and Minimal-Extension entries are honoured on startup. When true, they are ignored, and the full lucee jar behaves like lucee-light at the extension-install layer (only the config file and the lucee.extensions env var drive installs). Bundled .lex files in the jar still copy to disk on boot but only install if referenced. Default false; Lucee 8 will default to true.",
+		"desc": "Controls whether the manifest's Require-Extension and Minimal-Extension entries are honoured on startup. When true (the default since Lucee 9), they are ignored: only the config file and the lucee.extensions env var drive installs, Lucee installs and changes nothing on its own. An installed extension that cannot be loaded at all (core or loader version) is still replaced by the version of these headers. Set to false to install Require-Extension and to reject and update extensions older than Require-Extension or Minimal-Extension",
 		"category": "extensions",
 		"type": "boolean",
 		"introduced": "7.0.5.7",
-		"default": false
+		"default": true
 	},
 	{
 		"sysprop": "lucee.fileupload.allow.mimetype.detection",
