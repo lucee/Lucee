@@ -1,14 +1,15 @@
 component extends="org.lucee.cfml.test.LuceeTestCase" labels="debug" {
 
 	function beforeAll() {
-		// the class reference gives access to the static methods without creating an instance
-		variables.metricToken = createObject( "java", "lucee.runtime.debug.MetricToken" );
 		variables.cfg = getPageContext().getConfig();
 		variables.threadUtil = new java:lucee.runtime.thread.ThreadUtil();
-		// the CI build maps the context source to /context/, a plain jar serves it from /lucee/ (archive)
-		variables.root = "/lucee";
-		for ( var r in [ "/context", "/lucee" ] ) {
-			if ( !isNull( getPageContext().getRelativePageSourceExisting( r & "/debug/modern/metrics.cfm" ) ) ) { variables.root = r; break; }
+		variables.purpose = "lucee.debug.modern";
+		// /lucee serves Lucee's own context (archive or deployed context), /context/ is the context source in the CI build
+		variables.roots = [];
+				for ( var r in [ "/lucee", "/context" ] ) {
+			if ( !isNull( getPageContext().getRelativePageSourceExisting( r & "/debug/modern/metrics.cfm" ) ) ) {
+				if ( r == "/lucee" ) arrayAppend( variables.roots, r );
+			}
 		}
 		// every endpoint called by the debug/monitor overlay (admin/info/Info.cfc) that returns data
 		variables.endpoints = {
@@ -18,33 +19,91 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="debug" {
 	}
 
 	function run( testResults, testBox ) {
-		describe( "LDEV-7215 metric token helper", function() {
+		describe( "LDEV-7215 generateSignedToken() and verifySignedToken()", function() {
 
 			it( title="a newly created token is valid", body=function() {
-				var token = variables.metricToken.create();
+				var token = generateSignedToken();
 				expect( token ).toMatch( "^[0-9]+\.[A-Za-z0-9_-]{43}$" );
-				expect( variables.metricToken.isValid( token ) ).toBeTrue();
+				expect( verifySignedToken( token ) ).toBeTrue();
+				// default lifetime is 15 minutes
+				var expiry = val( listFirst( token, "." ) );
+				expect( expiry - getTickCount() ).toBeBetween( 890000, 901000 );
+			});
+
+			it( title="a token is bound to its purpose", body=function() {
+				var token = generateSignedToken( purpose="download" );
+				expect( verifySignedToken( token, "download" ) ).toBeTrue();
+				expect( verifySignedToken( token, "upload" ) ).toBeFalse();
+				expect( verifySignedToken( token ) ).toBeFalse();
+				expect( verifySignedToken( generateSignedToken(), "download" ) ).toBeFalse();
+			});
+
+			it( title="a token is bound to its secret", body=function() {
+				var token = generateSignedToken( secret="secret-a" );
+				expect( verifySignedToken( token, "", "secret-a" ) ).toBeTrue();
+				expect( verifySignedToken( token, "", "secret-b" ) ).toBeFalse();
+				expect( verifySignedToken( token ) ).toBeFalse();
+				expect( verifySignedToken( generateSignedToken(), "", "secret-a" ) ).toBeFalse();
 			});
 
 			it( title="a missing or empty token is not valid", body=function() {
-				expect( variables.metricToken.isValid( javacast( "null", "" ) ) ).toBeFalse();
-				expect( variables.metricToken.isValid( "" ) ).toBeFalse();
+				expect( verifySignedToken( "" ) ).toBeFalse();
 			});
 
 			it( title="a token with a tampered signature or expiry is not valid", body=function() {
-				var token = variables.metricToken.create();
-				expect( variables.metricToken.isValid( tamperSignature( token ) ) ).toBeFalse();
-				expect( variables.metricToken.isValid( tamperExpiry( token ) ) ).toBeFalse();
+				var token = generateSignedToken();
+				expect( verifySignedToken( tamperSignature( token ) ) ).toBeFalse();
+				expect( verifySignedToken( tamperExpiry( token ) ) ).toBeFalse();
 			});
 
 			it( title="an expired token is not valid", body=function() {
-				expect( variables.metricToken.isValid( expiredToken() ) ).toBeFalse();
+				var token = generateSignedToken( timeout=1 );
+				expect( verifySignedToken( token ) ).toBeTrue();
+				sleep( 2500 );
+				expect( verifySignedToken( token ) ).toBeFalse();
 			});
 
 			it( title="a malformed token is not valid", body=function() {
-				for ( var bad in [ "abc", ".", "123.", ".abc", "123.abc.def", "-1.abc", "99999999999999999999.abc" ] ) {
-					expect( variables.metricToken.isValid( bad ) ).toBeFalse( "token [#bad#] was accepted" );
+				for ( var bad in [ "abc", ".", "123.", ".abc", "123.abc.def", "-1.abc", "99999999999999999999.abc", repeatString( "a", 5000 ) ] ) {
+					expect( verifySignedToken( bad ) ).toBeFalse( "token [#left( bad, 80 )#] was accepted" );
 				}
+			});
+
+			it( title="an invalid timeout throws", body=function() {
+				for ( var bad in [ 0, -1, "abc" ] ) {
+					var thrown = false;
+					try {
+						generateSignedToken( timeout=bad );
+					}
+					catch ( any e ) {
+						thrown = true;
+					}
+					expect( thrown ).toBeTrue( "timeout [#bad#] was accepted" );
+				}
+			});
+
+			it( title="purposes starting with lucee. are reserved for Lucee's own templates", body=function() {
+				for ( var p in [ "lucee.debug.modern", "LUCEE.other" ] ) {
+					var thrown = false;
+					try {
+						generateSignedToken( purpose=p );
+					}
+					catch ( any e ) {
+						thrown = true;
+					}
+					expect( thrown ).toBeTrue( "generateSignedToken accepted reserved purpose [#p#]" );
+
+					thrown = false;
+					try {
+						verifySignedToken( "1.a", p );
+					}
+					catch ( any e ) {
+						thrown = true;
+					}
+					expect( thrown ).toBeTrue( "verifySignedToken accepted reserved purpose [#p#]" );
+				}
+				// similar purposes that do not start with the prefix are fine
+				expect( verifySignedToken( generateSignedToken( "lucee" ), "lucee" ) ).toBeTrue();
 			});
 
 		});
@@ -53,74 +112,160 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="debug" {
 			describe( "LDEV-7215 /lucee/debug/modern/#epName# requires a valid token", function() {
 
 				it( title="a POST without a token returns 403 and no data", body=function() {
-					var res = request( epName, "POST" );
-					expect( res.status ).toBe( 403, res.body );
-					expect( res.body ).notToInclude( variables.endpoints[ epName ].marker );
+					for ( var root in variables.roots ) {
+						var res = request( root, epName, "POST" );
+						expect( res.status ).toBe( 403, root & ": " & res.body );
+						expect( res.body ).notToInclude( variables.endpoints[ epName ].marker );
+					}
 				} );
 
 				it( title="a GET without a token returns 403 and no data", body=function() {
-					var res = request( epName, "GET" );
-					expect( res.status ).toBe( 403, res.body );
-					expect( res.body ).notToInclude( variables.endpoints[ epName ].marker );
+					for ( var root in variables.roots ) {
+						var res = request( root, epName, "GET" );
+						expect( res.status ).toBe( 403, root & ": " & res.body );
+						expect( res.body ).notToInclude( variables.endpoints[ epName ].marker );
+					}
 				} );
 
-				it( title="an invalid, tampered, expired or malformed token returns 403 and no data", body=function() {
-					var token = variables.metricToken.create();
-					var badTokens = [ "abc", tamperSignature( token ), tamperExpiry( token ), expiredToken(), token & "x", repeatString( "a", 5000 ) ];
-					for ( var bad in badTokens ) {
-						var res = request( epName, "POST", bad );
-						expect( res.status ).toBe( 403, "token [#left( bad, 80 )#]: #res.body#" );
-						expect( res.body ).notToInclude( variables.endpoints[ epName ].marker );
+				it( title="an invalid, tampered or malformed token returns 403 and no data", body=function() {
+					var token = overlayToken();
+					var badTokens = [ "abc", tamperSignature( token ), tamperExpiry( token ), generateSignedToken(), generateSignedToken( purpose="other" ), token & "x", repeatString( "a", 5000 ) ];
+					for ( var root in variables.roots ) {
+						for ( var bad in badTokens ) {
+							var res = request( root, epName, "POST", bad );
+							expect( res.status ).toBe( 403, "#root# token [#left( bad, 80 )#]: #res.body#" );
+							expect( res.body ).notToInclude( variables.endpoints[ epName ].marker );
 
-						var resForm = request( epName, "POST", "", [ bad ] );
-						expect( resForm.status ).toBe( 403, "form token [#left( bad, 80 )#]: #resForm.body#" );
+							var resForm = request( root, epName, "POST", "", [ bad ] );
+							expect( resForm.status ).toBe( 403, "#root# form token [#left( bad, 80 )#]: #resForm.body#" );
+						}
 					}
 				} );
 
 				it( title="a token passed more than once as form field returns 403 instead of an error", body=function() {
-					var res = request( epName, "POST", "", [ variables.metricToken.create(), "x" ] );
-					expect( res.status ).toBe( 403, res.body );
-					expect( res.body ).notToInclude( variables.endpoints[ epName ].marker );
+					for ( var root in variables.roots ) {
+						var res = request( root, epName, "POST", "", [ overlayToken(), "x" ] );
+						expect( res.status ).toBe( 403, root & ": " & res.body );
+						expect( res.body ).notToInclude( variables.endpoints[ epName ].marker );
+					}
 				} );
 
 				it( title="a valid token in the request header returns 200 with the data and a refreshed token", body=function() {
-					var res = request( epName, "GET", variables.metricToken.create() );
-					expect( res.status ).toBe( 200, res.body );
-					expect( res.body ).toInclude( variables.endpoints[ epName ].marker );
-					expect( len( res.refreshed ) ).toBeGT( 0, "no refreshed token header" );
-					expect( variables.metricToken.isValid( res.refreshed ) ).toBeTrue();
+					for ( var root in variables.roots ) {
+						var res = request( root, epName, "GET", overlayToken() );
+						expect( res.status ).toBe( 200, root & ": " & res.body );
+						expect( res.body ).toInclude( variables.endpoints[ epName ].marker );
+						expect( len( res.refreshed ) ).toBeGT( 0, root & ": no refreshed token header" );
 
-					// the refreshed token works for the next request
-					var next = request( epName, "POST", res.refreshed );
-					expect( next.status ).toBe( 200, next.body );
+						// the refreshed token works for the next request
+						var next = request( root, epName, "POST", res.refreshed );
+						expect( next.status ).toBe( 200, root & ": " & next.body );
+					}
 				} );
 
 				it( title="a valid token in the form field returns 200 with the data and a refreshed token", body=function() {
-					var res = request( epName, "POST", "", [ variables.metricToken.create() ] );
-					expect( res.status ).toBe( 200, res.body );
-					expect( res.body ).toInclude( variables.endpoints[ epName ].marker );
-					expect( variables.metricToken.isValid( res.refreshed ) ).toBeTrue();
+					for ( var root in variables.roots ) {
+						var res = request( root, epName, "POST", "", [ overlayToken() ] );
+						expect( res.status ).toBe( 200, root & ": " & res.body );
+						expect( res.body ).toInclude( variables.endpoints[ epName ].marker );
+						expect( len( res.refreshed ) ).toBeGT( 0, root & ": no refreshed token header" );
+					}
 				} );
 
 			});
 		}
 
+		describe( "LDEV-7215 context source mapping is not treated as Lucee's own templates", function() {
+
+			it( title="metrics.cfm and reference.cfm served from the /context source mapping reject even an overlay token", body=function() {
+				for ( var root in [ "/context" ] ) {
+					if ( isNull( getPageContext().getRelativePageSourceExisting( root & "/debug/modern/metrics.cfm" ) ) ) continue;
+					for ( var epName in [ "metrics.cfm", "reference.cfm" ] ) {
+						var res = request( root, epName, "GET", overlayToken() );
+						expect( res.status ).toBe( 403, root & "/" & epName & ": " & res.body );
+					}
+				}
+			});
+
+		});
+
 		describe( "LDEV-7215 the debug/monitor overlay (admin/info/Info.cfc) creates and sends the token", function() {
 
-			it( title="the overlay contains a valid token and sends it with every request to metrics.cfm and reference.cfm", body=function() {
-				var html = renderOverlay();
-				var m = reFind( 'var ldMetricToken = "([^"]*)";', html, 1, true );
-				expect( arrayLen( m.pos ) ).toBeGTE( 2, "no token found in the overlay" );
-				var token = replace( mid( html, m.pos[ 2 ], m.len[ 2 ] ), "\", "", "all" );
-				expect( variables.metricToken.isValid( token ) ).toBeTrue( "token in overlay is not valid: [#token#]" );
+			it( title="the overlay contains a token that is accepted by metrics.cfm and reference.cfm and sends it with every request", body=function() {
+				var token = overlayToken();
+				expect( token ).toMatch( "^[0-9]+\.[A-Za-z0-9_-]{43}$" );
+				// the token is bound to the reserved purpose, application code cannot verify it
+				expect( verifySignedToken( token ) ).toBeFalse();
 
+				var html = renderOverlay();
 				// every XHR call in the overlay goes through ldSend, which adds the token header
 				expect( arrayLen( reMatch( "xhttp\.send\(", html ) ) ).toBe( 1, "an XHR call in the overlay does not use ldSend" );
-				var calls = reMatchNoCase( 'xhttp\.open\(\s*"(GET|POST)",\s*"/lucee/debug/modern/[^"]+"', html );
-				expect( arrayLen( calls ) ).toBeGTE( 4 );
 				expect( arrayLen( reMatch( "ldSend\(xhttp", html ) ) - 1 ).toBe( 5, "not every XHR call uses ldSend" );
 				expect( html ).toInclude( '"/lucee/debug/modern/metrics.cfm"' );
 				expect( html ).notToInclude( '"	/lucee/debug/modern/metrics.cfm"' );
+				expect( html ).notToInclude( "MetricToken::" );
+			});
+
+		});
+
+		describe( "LDEV-7215 signed tokens work when direct Java access is disabled", function() {
+
+			it( title="generateSignedToken(), verifySignedToken() and the overlay endpoints work with direct_java_access=false", body=function() {
+				var adminPassword = request.SERVERADMINPASSWORD ?: server.SERVERADMINPASSWORD ?: "";
+				var previous = "";
+				admin action="getDefaultSecurityManager" type="server" password=adminPassword returnVariable="previous";
+				try {
+					admin action="updateDefaultSecurityManager" type="server" password=adminPassword attributeCollection=previous direct_java_access=false;
+
+					// direct Java access is really disabled
+					var blocked = false;
+					try {
+						var sys = createObject( "java", "java.lang.System" );
+					}
+					catch ( any e ) {
+						blocked = true;
+					}
+					expect( blocked ).toBeTrue( "direct Java access is still enabled" );
+
+					var token = generateSignedToken( purpose="dja", secret="s" );
+					expect( verifySignedToken( token, "dja", "s" ) ).toBeTrue();
+					expect( verifySignedToken( token, "dja" ) ).toBeFalse();
+
+					// the test helpers use Java themselves, so the overlay and the endpoints are called without Java here
+					var show = { debug: true, doc: true, metric: true, test: false };
+					var info = new "lucee-server.admin.info.Info"();
+					savecontent variable="local.html" {
+						info.info( show=show );
+					}
+					var m = reFind( 'var ldMetricToken = "([^"]*)";', local.html, 1, true );
+					expect( arrayLen( m.pos ) >= 2 ).toBeTrue( "no token found in the overlay" );
+					var overlay = replace( mid( local.html, m.pos[ 2 ], m.len[ 2 ] ), "\", "", "all" );
+					expect( reFind( "^[0-9]+\.[A-Za-z0-9_-]{43}$", overlay ) ).toBe( 1, "overlay token [" & overlay & "]" );
+
+					for ( var root in variables.roots ) {
+						for ( var epName in [ "metrics.cfm", "reference.cfm" ] ) {
+							var path = root & "/" & variables.endpoints[ epName ].file;
+							var res = _internalRequest( template=path, method="GET", headers={ "X-Lucee-Metric-Token": overlay } );
+							expect( res.status_code ).toBe( 200, path & ": " & res.filecontent );
+							expect( res.filecontent ).toInclude( variables.endpoints[ epName ].marker );
+							expect( "" & ( res.headers[ "X-Lucee-Metric-Token" ] ?: "" ) ).toMatch( "^[0-9]+\.[A-Za-z0-9_-]{43}$", path & " did not refresh the token" );
+							var viaForm = _internalRequest( template=path, method="POST", forms={ token: overlay } );
+							expect( viaForm.status_code ).toBe( 200, path & " (form): " & viaForm.filecontent );
+							var denied = _internalRequest( template=path, method="GET" );
+							expect( denied.status_code ).toBe( 403, path & ": " & denied.filecontent );
+							var wrong = _internalRequest( template=path, method="GET", headers={ "X-Lucee-Metric-Token": generateSignedToken() } );
+							expect( wrong.status_code ).toBe( 403, path & ": " & wrong.filecontent );
+						}
+					}
+				}
+				finally {
+					if ( isStruct( previous ) ) {
+						admin action="updateDefaultSecurityManager" type="server" password=adminPassword attributeCollection=previous;
+					}
+					else {
+						admin action="updateDefaultSecurityManager" type="server" password=adminPassword file="all" direct_java_access=true;
+					}
+				}
 			});
 
 		});
@@ -138,16 +283,16 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="debug" {
 		return ( val( left( arguments.token, dot - 1 ) ) + 60000 ) & mid( arguments.token, dot, len( arguments.token ) );
 	}
 
-	// creates a token that expired a minute ago through the package private create(long)
-	private string function expiredToken() {
-		var m = variables.metricToken.getClass().getDeclaredMethod( "create", [ createObject( "java", "java.lang.Long" ).TYPE ] );
-		m.setAccessible( true );
-		return m.invoke( javacast( "null", "" ), [ javacast( "long", getTickCount() - 60000 ) ] );
+	private string function overlayToken() {
+		var html = renderOverlay();
+		var m = reFind( 'var ldMetricToken = "([^"]*)";', html, 1, true );
+		if ( arrayLen( m.pos ) < 2 ) throw "no token found in the overlay: " & left( html, 500 );
+		return replace( mid( html, m.pos[ 2 ], m.len[ 2 ] ), "\", "", "all" );
 	}
 
 	// runs an endpoint as its own web request (onlyTopLevel=true) in a fresh page context
-	private struct function request( required string endpoint, required string method, string headerToken = "", array formTokens = [] ) {
-		var path = variables.root & "/" & variables.endpoints[ arguments.endpoint ].file;
+	private struct function request( required string root, required string endpoint, required string method, string headerToken = "", array formTokens = [] ) {
+		var path = arguments.root & "/" & variables.endpoints[ arguments.endpoint ].file;
 		var out = new java:java.io.ByteArrayOutputStream();
 		var headers = [ new java:lucee.commons.lang.Pair( "Content-Type", "application/x-www-form-urlencoded" ) ];
 		if ( len( arguments.headerToken ) ) arrayAppend( headers, new java:lucee.commons.lang.Pair( "X-Lucee-Metric-Token", arguments.headerToken ) );

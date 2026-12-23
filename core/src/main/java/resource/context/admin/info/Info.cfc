@@ -150,7 +150,7 @@ textarea.ld {
 ldActiveTab='-lucee-debug';
 // LDEV-7215: token for the endpoints called by this overlay (/lucee/debug/modern/metrics.cfm and reference.cfm).
 // The overlay is only rendered when debugging, documentation or metrics are shown for this request.
-<cfscript>ldMetricToken = lucee.runtime.debug.MetricToken::create();</cfscript>
+<cfscript>ldMetricToken = generateSignedToken( "lucee.debug.modern", 900 );</cfscript>
 <cfoutput>var ldMetricToken = "#encodeForJavaScript( ldMetricToken )#";</cfoutput>
 
 // sends the current token with a request and keeps the refreshed token returned by the endpoint

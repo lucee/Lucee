@@ -14,7 +14,7 @@ catch ( any e ) {
 }
 metricTokenValid = false;
 try {
-	metricTokenValid = lucee.runtime.debug.MetricToken::isValid( metricToken );
+	metricTokenValid = verifySignedToken( metricToken, "lucee.debug.modern" );
 }
 catch ( any e ) {
 	metricTokenValid = false;
@@ -24,7 +24,7 @@ if ( !metricTokenValid ) {
 	cfcontent( reset="true" );
 	abort;
 }
-cfheader( name="X-Lucee-Metric-Token", value=lucee.runtime.debug.MetricToken::create() );
+cfheader( name="X-Lucee-Metric-Token", value=generateSignedToken( "lucee.debug.modern", 900 ) );
 </cfscript>
 <cftry>
 	<cfscript>
