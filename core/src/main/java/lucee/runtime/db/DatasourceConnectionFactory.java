@@ -25,6 +25,7 @@ public final class DatasourceConnectionFactory extends BasePooledObjectFactory<D
 	private DatasourceConnPool pool;
 	private final Config config;
 	private final DataSource datasource;
+	private final boolean useDatasourceCredentials;
 	private final String username;
 	private final String password;
 	private final String logName;
@@ -35,10 +36,12 @@ public final class DatasourceConnectionFactory extends BasePooledObjectFactory<D
 		this.datasource = datasource;
 
 		if (StringUtil.isEmpty(username)) {
+			this.useDatasourceCredentials = true;
 			this.username = datasource.getUsername();
 			this.password = datasource.getPassword();
 		}
 		else {
+			this.useDatasourceCredentials = false;
 			this.username = username;
 			this.password = (password == null) ? "" : password;
 		}
@@ -56,9 +59,11 @@ public final class DatasourceConnectionFactory extends BasePooledObjectFactory<D
 	public DatasourceConnection create() throws IOException, PageException {
 		if (LogUtil.doesDebug(log)) log.log(Log.LEVEL_DEBUG, "connection", "create datasource connection: " + datasource.getName());
 
+		String u = useDatasourceCredentials ? null : username;
+		String p = useDatasourceCredentials ? null : password;
 		Connection conn = null;
 		try {
-			conn = (datasource).getConnection(config, username, password);
+			conn = (datasource).getConnection(config, u, p);
 		}
 		catch (SQLException e) {
 			throw new IOException(e);
@@ -68,7 +73,7 @@ public final class DatasourceConnectionFactory extends BasePooledObjectFactory<D
 		}
 		// LDEV-1422 per JDBC spec a driver returns null for a connection string it does not accept
 		if (conn == null) throw invalidConnectionString();
-		return new DatasourceConnectionImpl(pool, conn, (DataSourcePro) datasource, username, password);
+		return new DatasourceConnectionImpl(pool, conn, (DataSourcePro) datasource, u, p);
 	}
 
 	private DatabaseException invalidConnectionString() {

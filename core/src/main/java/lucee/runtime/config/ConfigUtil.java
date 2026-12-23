@@ -860,6 +860,20 @@ public final class ConfigUtil {
 		return replaceConfigPlaceHolder(config, v, false, true);
 	}
 
+	public final static boolean hasSecretPlaceHolder(String v) {
+		return v != null && v.indexOf("{secret:") != -1;
+	}
+
+	public final static String replaceNonSecretPlaceHolders(Config config, String v) {
+		if (StringUtil.isEmpty(v) || v.indexOf('{') == -1) return v;
+		return replaceConfigPlaceHolder(config, v, true, false);
+	}
+
+	public final static String replaceSecretPlaceHolders(Config config, String v) {
+		if (StringUtil.isEmpty(v) || v.indexOf("{secret:") == -1) return v;
+		return replaceConfigPlaceHolder(config, v, false, true);
+	}
+
 	private final static String replaceConfigPlaceHolder(Config config, String v, boolean skipSecret, boolean onlySecret) {
 
 		int s = -1, e = -1, d = -1, sec = -1;
