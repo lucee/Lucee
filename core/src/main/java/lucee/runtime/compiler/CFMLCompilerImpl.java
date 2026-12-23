@@ -25,6 +25,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Stack;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.objectweb.asm.MethodTooLargeException;
 
@@ -34,6 +35,7 @@ import lucee.commons.io.SystemUtil;
 import lucee.commons.io.res.Resource;
 import lucee.commons.io.res.filter.ResourceNameFilter;
 import lucee.commons.io.res.util.ResourceUtil;
+import lucee.commons.lang.SystemOut;
 import lucee.commons.lang.compiler.JavaFunction;
 import lucee.runtime.PageContext;
 import lucee.runtime.PageSource;
@@ -72,6 +74,8 @@ import lucee.transformer.util.SourceCode;
 public final class CFMLCompilerImpl implements CFMLCompiler {
 
 	private static final boolean IS_WINDOWS = SystemUtil.isWindows();
+	private static final String DISABLE_PROP = "lucee.compiler.disable";
+	private static final AtomicBoolean DISABLED_LOGGED = new AtomicBoolean(false);
 
 	private CFMLTransformer cfmlTagTransformer;
 	private CFMLScriptTransformer cfmlScriptTransformer;
@@ -83,6 +87,36 @@ public final class CFMLCompilerImpl implements CFMLCompiler {
 	public CFMLCompilerImpl() {
 		cfmlTagTransformer = new CFMLTransformer();
 		cfmlScriptTransformer = new CFMLScriptTransformer();
+		if (isDisabled() && DISABLED_LOGGED.compareAndSet(false, true)) {
+			SystemOut.printDate("the CFML compiler is disabled (" + DISABLE_PROP + "=true), Lucee runs in precompiled-only mode: precompiled templates, classes and archives are executed, CFML source is not compiled");
+		}
+	}
+
+	/**
+	 * LDEV-7208 true when the compilation of CFML source is disabled with the system property
+	 * lucee.compiler.disable or the environment variable LUCEE_COMPILER_DISABLE. It is read on every
+	 * compilation (like lucee.compiler.block.bytecode), so a change is applied without a restart.
+	 */
+	public static boolean isDisabled() {
+		return Caster.toBooleanValue(SystemUtil.getSystemPropOrEnvVar(DISABLE_PROP, null), false);
+	}
+
+	/**
+	 * LDEV-7208 throws an exception when the compilation of CFML source is disabled
+	 */
+	public static void checkEnabled(SourceCode sc) throws TemplateException {
+		if (!isDisabled()) return;
+		String source = "";
+		if (sc instanceof PageSourceCode) {
+			PageSource ps = ((PageSourceCode) sc).getPageSource();
+			// the functions and tags that Lucee ships as CFML (writeDump, location, threadJoin, cfdump, ...) are compiled on their first use, they are part of Lucee and not of the application
+			String virtual = ps.getMapping() == null ? null : ps.getMapping().getVirtual();
+			if (virtual != null && (virtual.startsWith("/mapping-function") || virtual.startsWith("/mapping-tag"))) return;
+			source = " of [" + ps.getDisplayPath() + "]";
+		}
+		throw new TemplateException("Lucee cannot compile the CFML source" + source + ", the compiler is disabled and Lucee runs in precompiled-only mode. "
+				+ "Only precompiled templates, classes and archives can be executed. To enable the compilation, set the system property `-D" + DISABLE_PROP
+				+ "=false` or the environment variable `LUCEE_COMPILER_DISABLE=false`.");
 	}
 
 	public Struct ast(ConfigPro config, PageSource ps, boolean ignoreScopes) throws TemplateException, IOException {

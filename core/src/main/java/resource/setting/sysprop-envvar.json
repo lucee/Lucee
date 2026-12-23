@@ -177,6 +177,15 @@
 		"introduced": "6.2.3.8"
 	},
 	{
+		"sysprop": "lucee.compiler.disable",
+		"envvar": "LUCEE_COMPILER_DISABLE",
+		"desc": "Controls whether Lucee compiles CFML source (precompiled-only mode). When `true`, Lucee does not compile CFML source of the application (templates, components, custom tags, ...), a request that needs a compilation fails with an error that names the template and this setting. Precompiled templates, classes and archives (.lar) keep working, so a production server can run bytecode only. The functions and tags that Lucee ships as CFML (writeDump, location, threadJoin, cfdump, ...) are still compiled on their first use. `evaluate()` is not affected, it does not compile. Read on every compilation, a change applies without a restart.",
+		"category": "security",
+		"type": "boolean",
+		"default": false,
+		"introduced": "9.0.0.0"
+	},
+	{
 		"sysprop": "lucee.compiler.block.bytecode",
 		"envvar": "LUCEE_COMPILER_BLOCK_BYTECODE",
 		"desc": "Controls whether Lucee blocks the direct execution of precompiled bytecode files (.cfm|.cfc|.cfs). When `true`, only source code CFML files are allowed.",
