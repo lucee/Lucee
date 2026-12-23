@@ -24,8 +24,8 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="maven" {
 
 			it( "the maven-central profile attaches none of the other build artifacts", function() {
 				var attached = names( xmlSearch( pom, "/*[local-name()='project']/*[local-name()='build']//*[local-name()='plugin'][*[local-name()='artifactId']='build-helper-maven-plugin']//*[local-name()='execution'][.//*[local-name()='goal']='attach-artifact']/*[local-name()='id']" ) );
-				// LDEV-7014 light, zero, config-schema, env-vars
-				expect( arrayLen( attached ) ).toBe( 4 );
+				// LDEV-7014 config-schema, env-vars
+				expect( arrayLen( attached ) ).toBe( 2 );
 				var plugin = centralPlugin( "build-helper-maven-plugin" );
 				var disabled = names( xmlSearch( plugin, ".//*[local-name()='execution'][*[local-name()='phase']='none']/*[local-name()='id']" ) );
 				for ( var id in attached ) {

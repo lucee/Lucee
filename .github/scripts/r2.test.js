@@ -40,7 +40,7 @@ test('keys: Maven layout, SNAPSHOTs below the snapshot prefix, both below R2_PRE
 
 function buildOutput(v, withLco = true) {
   const d = mkdtempSync(join(tmpdir(), 'core-r2-'));
-  const names = [`lucee-${v}.jar`, `lucee-light-${v}.jar`, `lucee-zero-${v}.jar`];
+  const names = [`lucee-${v}.jar`];
   if (withLco) names.push(`${v}.lco`, `${v}.jvm21.lco`);
   for (const n of names) writeFileSync(join(d, n), 'content of ' + n);
   const pom = join(d, '.flattened-pom.xml');
@@ -54,7 +54,7 @@ test('core files are mapped to the Maven names, with sha1, sha256, sha512 and ve
   const puts = buildPuts(coreFiles(d, pom, v), v, '20261030120000');
   const base = `org/lucee/lucee/${v}/`;
   assert.deepEqual(puts.map(p => p.key).sort(), [
-    'lucee-' + v + '.jar', 'lucee-' + v + '.lco', 'lucee-' + v + '-light.jar', 'lucee-' + v + '-zero.jar', 'lucee-' + v + '.pom'
+    'lucee-' + v + '.jar', 'lucee-' + v + '.lco', 'lucee-' + v + '.pom'
   ].flatMap(n => [base + n, base + n + '.sha1', base + n + '.sha256', base + n + '.sha512']).concat(base + 'maven-metadata.xml').sort());
   const jar = puts.find(p => p.key === `${base}lucee-${v}.jar`);
   assert.equal(puts.find(p => p.key === `${base}lucee-${v}.jar.sha1`).body, createHash('sha1').update(jar.body).digest('hex'));
@@ -64,17 +64,16 @@ test('core files are mapped to the Maven names, with sha1, sha256, sha512 and ve
     assert.equal(h.body, `${createHash(algo).update(jar.body).digest('hex')}  lucee-${v}.jar\n`);
     assert.equal(h.type, 'text/plain');
   }
-  assert.equal(puts.find(p => p.key === `${base}lucee-${v}-light.jar`).body.toString(), `content of lucee-light-${v}.jar`);
   assert.ok(puts.every(p => p.key.startsWith(base)), 'nothing outside the version folder');
   assert.match(puts.find(p => p.key === `${base}maven-metadata.xml`).body, /<extension>lco<\/extension>/);
 });
-test('LDEV-7014 a build without .lco (Lucee 9) uploads jar, light, zero and pom, the metadata has no lco', () => {
+test('LDEV-7014 a build without .lco (Lucee 9) uploads jar and pom, the metadata has no lco', () => {
   const v = '9.0.0.10-SNAPSHOT';
   const { d, pom } = buildOutput(v, false);
   const puts = buildPuts(coreFiles(d, pom, v), v, '20261030120000');
   const base = `org/lucee/lucee/${v}/`;
   assert.deepEqual(puts.map(p => p.key).sort(), [
-    'lucee-' + v + '.jar', 'lucee-' + v + '-light.jar', 'lucee-' + v + '-zero.jar', 'lucee-' + v + '.pom'
+    'lucee-' + v + '.jar', 'lucee-' + v + '.pom'
   ].flatMap(n => [base + n, base + n + '.sha1', base + n + '.sha256', base + n + '.sha512']).concat(base + 'maven-metadata.xml').sort());
   const meta = puts.find(p => p.key === `${base}maven-metadata.xml`).body;
   assert.doesNotMatch(meta, /<extension>lco<\/extension>/);
@@ -108,9 +107,9 @@ test('uploads go to <bucket>/<prefix><snapshot prefix><maven key> on the configu
     const v = '7.1.0.10-SNAPSHOT';
     const { d, pom } = buildOutput(v);
     await uploadToR2(cfg, v, buildPuts(coreFiles(d, pom, v), v), () => {});
-    assert.equal(m.got.length, 20); // 5 files x (file, .sha1, .sha256, .sha512); maven-metadata.xml is not written to R2
+    assert.equal(m.got.length, 12); // 3 files x (file, .sha1, .sha256, .sha512); maven-metadata.xml is not written to R2
     assert.ok(m.got.every(g => g.method === 'PUT' && g.path.startsWith(`/b/pre/snapshots/org/lucee/lucee/${v}/`)), JSON.stringify(m.got.map(g => g.path)));
-    assert.ok(m.got.some(g => g.path.endsWith(`/lucee-${v}-light.jar`) && g.body.includes('content of lucee-light')));
+    assert.ok(m.got.some(g => g.path.endsWith(`/lucee-${v}.jar`) && g.body.includes('content of lucee-')));
   } finally { await m.close(); }
 });
 test('an upload failure throws', async () => {

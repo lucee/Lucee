@@ -57,8 +57,13 @@ jobs:
         mkdir -p release-assets
         MVN="https://maven.lucee-services.com/org/lucee/lucee/$VERSION"
         curl -fsSL --retry 3 -o "release-assets/lucee-$VERSION.jar" "$MVN/lucee-$VERSION.jar"
-        curl -fsSL --retry 3 -o "release-assets/lucee-light-$VERSION.jar" "$MVN/lucee-$VERSION-light.jar"
-        curl -fsSL --retry 3 -o "release-assets/lucee-zero-$VERSION.jar" "$MVN/lucee-$VERSION-zero.jar"
+        # LDEV-7217: Lucee 9 has no light and zero jar, only versions built before have them
+        for VARIANT in light zero; do
+          if ! curl -fsSL --retry 3 -o "release-assets/lucee-$VARIANT-$VERSION.jar" "$MVN/lucee-$VERSION-$VARIANT.jar"; then
+            rm -f "release-assets/lucee-$VARIANT-$VERSION.jar"
+            echo "no $VARIANT jar for $VERSION, not attaching one"
+          fi
+        done
         # LDEV-7014: Lucee 9 has no .lco, only versions built before have one
         if ! curl -fsSL --retry 3 -o "release-assets/$VERSION.lco" "$MVN/lucee-$VERSION.lco"; then
           rm -f "release-assets/$VERSION.lco"

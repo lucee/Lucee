@@ -1,5 +1,5 @@
 // Uploads one Lucee core build into the Maven layout of the Cloudflare R2 bucket (LDEV-6804), the only place a build is published:
-//   org/lucee/lucee/<version>/lucee-<version>.jar, -light.jar, -zero.jar, .pom, -config-schema.json, -env-vars.json (+ .sha1, .sha256 and .sha512 of each)
+//   org/lucee/lucee/<version>/lucee-<version>.jar, .pom, -config-schema.json, -env-vars.json (+ .sha1, .sha256 and .sha512 of each)
 //   and .lco when the build has one (Lucee 9 has none, LDEV-7014)
 //   maven-metadata.xml is still built in the put list but is not written to R2 (the Maven bridge worker generates metadata from the bucket)
 // Only the Maven layout is written, not the legacy bucket-root names (lucee-<version>.jar, lucee-light-<version>.jar, ...).
@@ -45,13 +45,11 @@ ${exts.map(e => `      <snapshotVersion>
 export function coreFiles(dir, pomFile, version) {
   const files = [
     { src: join(dir, `lucee-${version}.jar`), name: `lucee-${version}.jar`, type: 'application/java-archive' },
-    { src: join(dir, `lucee-light-${version}.jar`), name: `lucee-${version}-light.jar`, type: 'application/java-archive' },
-    { src: join(dir, `lucee-zero-${version}.jar`), name: `lucee-${version}-zero.jar`, type: 'application/java-archive' },
     { src: pomFile, name: `lucee-${version}.pom`, type: 'application/xml' }
   ];
   // LDEV-7014 Lucee 9 builds have no .lco
   const lco = join(dir, `${version}.lco`);
-  if (existsSync(lco)) files.splice(3, 0, { src: lco, name: `lucee-${version}.lco`, type: 'application/octet-stream' });
+  if (existsSync(lco)) files.splice(1, 0, { src: lco, name: `lucee-${version}.lco`, type: 'application/octet-stream' });
   const missing = files.filter(f => !f.src || !existsSync(f.src));
   // config schema and env vars (LDEV-6707): written next to the jar by the build, uploaded when there
   for (const [file, suffix] of [['config-schema.json', 'config-schema'], ['env-vars.json', 'env-vars']]) {
