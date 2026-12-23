@@ -21,7 +21,7 @@ The CFML tests run against the packaged jar, so use `verify` (not `test`).
 - Build only (no tests): `mvn package -DskipTests`
 - Skip the archives, extensions and bundles (the jar is not usable, compile check only): `-Dlucee.skip.archives=true`
 
-LDEV-7014: the release is built from the same `pom.xml`, it is the only pom (there is no `loader/pom.xml` / `core/pom.xml` and no `.lco` anymore). `verify` / `install` also build the light and zero jars (`target/lucee-light-{version}.jar`, `target/lucee-zero-{version}.jar`), `lucee.version.*` and the library versions are only defined there.
+LDEV-7014: the release is built from the same `pom.xml`, it is the only pom (there is no `loader/pom.xml` / `core/pom.xml` and no `.lco` anymore). `lucee.version.*` and the library versions are only defined there.
 
 ### Development Environment
 

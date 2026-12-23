@@ -17,7 +17,6 @@ import java.util.jar.Manifest;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-import java.util.zip.ZipOutputStream;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 
@@ -55,10 +54,6 @@ import org.xml.sax.InputSource;
  *
  * finish: the archives that Lucee created (build/archives.cfs) go in the jar, the json files next to it, the base folder for the tests in target/archive
  * finish [temp folder] [classes folder] [target folder]
- *
- * variants: the light jar (no bundled extensions, no maven folder, no Require-Extension in the manifest) and the zero jar (the light jar without the admin and the
- * documentation), built from the shaded jar. They go to the GitHub release and to maven.lucee-services.com, Maven attaches them with the classifiers light and zero.
- * variants [the shaded jar] [target folder] [version]
  *
  * tests: runs the CFML test cases (build/tests.cfs) with the jar that was built, in a JVM of its own (what the Ant targets tests, __build_testbox and __extract_testbox did)
  * warmup: starts the jar that was built with lucee.enable.warmup=true, Lucee has to exit with 0 by itself (build/warmup.cfs)
@@ -119,9 +114,6 @@ public class Build {
 			break;
 		case "warmup":
 			warmup(args);
-			break;
-		case "variants":
-			variants(args);
 			break;
 		default:
 			System.err.println("unknown mode [" + all[0] + "]");
@@ -608,90 +600,6 @@ public class Build {
 			System.err.println("the warmup test failed, exit code " + exit);
 			System.exit(exit);
 		}
-	}
-
-	// MARK: variants
-
-	private static final String[] ZERO_EXCLUDES = new String[] { "resource/context/lucee-admin.lar", "resource/context/lucee-doc.lar" };
-
-	private static void variants(String[] args) throws Exception {
-		if (args.length < 3) {
-			System.err.println("usage: Build variants <the shaded jar> <target> <version>");
-			System.exit(2);
-		}
-		File main = new File(args[0]);
-		File target = new File(args[1]);
-		String version = args[2];
-		byte[] manifest = manifestWithoutRequireExtension(main);
-		variant(main, new File(target, "lucee-light-" + version + ".jar"), manifest, new String[0]);
-		variant(main, new File(target, "lucee-zero-" + version + ".jar"), manifest, ZERO_EXCLUDES);
-	}
-
-	/** the manifest without the header Require-Extension (and its continuation lines) */
-	static byte[] manifestWithoutRequireExtension(File jar) throws IOException {
-		try (ZipFile zip = new ZipFile(jar)) {
-			ZipEntry entry = zip.getEntry("META-INF/MANIFEST.MF");
-			if (entry == null) throw new IOException(jar + " has no META-INF/MANIFEST.MF");
-			String text;
-			try (InputStream is = zip.getInputStream(entry)) {
-				text = new String(is.readAllBytes(), StandardCharsets.UTF_8);
-			}
-			text = text.replaceAll("Require-Extension:[^\\r\\n]*(\\r?\\n [^\\r\\n]*)*\\r?\\n", "");
-			if (text.contains("Require-Extension")) throw new IOException("the manifest of the light jar still contains Require-Extension");
-			return text.getBytes(StandardCharsets.UTF_8);
-		}
-	}
-
-	private static void addFolders(ZipOutputStream out, java.util.Set<String> folders, String file) throws IOException {
-		int index = file.indexOf('/');
-		while (index != -1) {
-			String folder = file.substring(0, index + 1);
-			if (folders.add(folder)) {
-				out.putNextEntry(new ZipEntry(folder));
-				out.closeEntry();
-			}
-			index = file.indexOf('/', index + 1);
-		}
-	}
-
-	/**
-	 * the entries of the shaded jar, in the same order, without the manifest (it comes first, without Require-Extension), the folders extensions and maven and the given
-	 * files, an empty extensions/.index comes last. A zip (not a jar), so the manifest stays as it is.
-	 */
-	private static void variant(File main, File dest, byte[] manifest, String[] excludes) throws IOException {
-		Files.deleteIfExists(dest.toPath());
-		try (ZipFile in = new ZipFile(main); ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(dest.toPath()))) {
-			java.util.Set<String> folders = new java.util.HashSet<>();
-			addFolders(out, folders, "META-INF/MANIFEST.MF");
-			ZipEntry mf = new ZipEntry("META-INF/MANIFEST.MF");
-			out.putNextEntry(mf);
-			out.write(manifest);
-			out.closeEntry();
-			java.util.Enumeration<? extends ZipEntry> entries = in.entries();
-			outer: while (entries.hasMoreElements()) {
-				ZipEntry entry = entries.nextElement();
-				String name = entry.getName();
-				if (name.equals("META-INF/MANIFEST.MF") || name.equals("extensions") || name.startsWith("extensions/") || name.equals("maven") || name.startsWith("maven/")) continue;
-				for (String exclude: excludes)
-					if (name.equals(exclude)) continue outer;
-				// the folders of a file are entries of the zip as well (as the zip task of Ant does)
-				if (!entry.isDirectory()) addFolders(out, folders, name);
-				else if (!folders.add(name)) continue;
-				ZipEntry copy = new ZipEntry(name);
-				copy.setTime(entry.getTime());
-				out.putNextEntry(copy);
-				if (!entry.isDirectory()) {
-					try (InputStream is = in.getInputStream(entry)) {
-						is.transferTo(out);
-					}
-				}
-				out.closeEntry();
-			}
-			addFolders(out, folders, "extensions/.index");
-			out.putNextEntry(new ZipEntry("extensions/.index"));
-			out.closeEntry();
-		}
-		System.out.println(dest);
 	}
 
 	// MARK: Require-Extension
