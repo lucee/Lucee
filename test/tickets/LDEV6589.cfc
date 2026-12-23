@@ -56,11 +56,9 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="extensions" {
 				expect( result.get( ed ) ).toBeTrue( "the definition without id was skipped" );
 			});
 
-			it( title="the manifest of the core no longer lists the former extensions in Require-Extension", body=function( currentSpec ) {
-				var it = getInfo().getRequiredExtension().iterator();
-				while ( it.hasNext() ) {
-					expect( it.next().getArtifactId() ).toBe( "osgi-extension" );
-				}
+			it( title="the manifest of the core lists no extension in Require-Extension, OSGi is in Minimal-Extension", body=function( currentSpec ) {
+				expect( getInfo().getRequiredExtension().size() ).toBe( 0 );
+				expect( isNull( getInfo().getMinimalExtension( "org.lucee", "osgi-extension" ) ) ).toBeFalse();
 			});
 
 			it( title="lucee.extensions.minimal.disable ignores only Minimal-Extension", body=function( currentSpec ) {
@@ -77,7 +75,6 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="extensions" {
 			it( title="lucee.extensions.require.disable ignores only Require-Extension", body=function( currentSpec ) {
 				var required = getInfo().getRequiredExtension().size();
 				var minimal = getInfo().getMinimalExtension().size();
-				expect( required ).toBeGT( 0 );
 				withSetting( "lucee.extensions.require.disable", function() {
 					expect( getInfo().getRequiredExtension().size() ).toBe( 0 );
 					expect( getInfo().getDefinedRequiredExtension().size() ).toBe( required, "needed to install OSGi on demand" );

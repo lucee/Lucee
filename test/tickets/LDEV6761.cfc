@@ -18,8 +18,8 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
 				expect( variables.headers.get( "Multi-Release" ) ?: "" ).toBe( "true" );
 			});
 
-			it( title="Require-Extension is still there", body=function( currentSpec ) {
-				expect( variables.headers.get( "Require-Extension" ) ?: "" ).notToBeEmpty();
+			it( title="Minimal-Extension is still there", body=function( currentSpec ) {
+				expect( variables.headers.get( "Minimal-Extension" ) ?: "" ).notToBeEmpty();
 			});
 
 			it( title="the OSGi headers of the former core bundle are gone", body=function( currentSpec ) {

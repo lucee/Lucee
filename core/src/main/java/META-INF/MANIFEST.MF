@@ -3,7 +3,6 @@ Minor-Name: Aibo
 Minor-Name-Explanation: https://en.wikipedia.org/wiki/AIBO
 State: beta
 Multi-Release: true
-Require-Extension: org.lucee:osgi-extension:1.0.0.5-BETA:lite;since=9.0.0.0
 Minimal-Extension: org.lucee:mysql-jdbc-extension:26.7.0:lite,
  org.lucee:mssql-jdbc-extension:13.4.0.jre11:lite,
  org.lucee:postgresql-jdbc-extension:42.7.14.1-RC:lite,
@@ -19,4 +18,4 @@ Minimal-Extension: org.lucee:mysql-jdbc-extension:26.7.0:lite,
  org.lucee:ftp-extension:1.0.0.9:lite,
  org.lucee:markdown-extension:1.0.0.2:lite,
  org.lucee:smb-extension:1.0.0.10:lite,
- org.lucee:osgi-extension:1.0.0.5-BETA:lite
+ org.lucee:osgi-extension:1.0.0.5-BETA:lite;since=9.0.0.0

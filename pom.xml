@@ -203,42 +203,8 @@
               </sources>
             </configuration>
           </execution>
-          <!-- LDEV-7014 the light and zero jars and the json files (built in pre-integration-test, see the execution "variants"),
-               not on Maven Central (profile maven-central), only on maven.lucee-services.com and the GitHub release -->
-          <execution>
-            <id>attach-artifact-zero</id>
-            <phase>integration-test</phase>
-            <goals>
-              <goal>attach-artifact</goal>
-            </goals>
-            <configuration>
-              <skipAttach>${lucee.skip.archives}</skipAttach>
-              <artifacts>
-                <artifact>
-                  <file>${project.build.directory}/lucee-zero-${project.version}.jar</file>
-                  <type>jar</type>
-                  <classifier>zero</classifier>
-                </artifact>
-              </artifacts>
-            </configuration>
-          </execution>
-          <execution>
-            <id>attach-artifact-light</id>
-            <phase>integration-test</phase>
-            <goals>
-              <goal>attach-artifact</goal>
-            </goals>
-            <configuration>
-              <skipAttach>${lucee.skip.archives}</skipAttach>
-              <artifacts>
-                <artifact>
-                  <file>${project.build.directory}/lucee-light-${project.version}.jar</file>
-                  <type>jar</type>
-                  <classifier>light</classifier>
-                </artifact>
-              </artifacts>
-            </configuration>
-          </execution>
+          <!-- LDEV-7014 the json files, not on Maven Central (profile maven-central), only on maven.lucee-services.com and the
+               GitHub release -->
           <execution>
             <id>attach-artifact-config-schema</id>
             <phase>integration-test</phase>
@@ -314,7 +280,7 @@
               </arguments>
             </configuration>
           </execution>
-          <!-- LDEV-7140 the extensions of Require-Extension (manifest of the core): cleans the temp folder, downloads what is not in the cache, puts them in target/classes/extensions and in the base folder of the Lucee that creates the archives -->
+          <!-- LDEV-7140 the extensions of Require-Extension and Minimal-Extension (manifest of the core): cleans the temp folder, downloads what is not in the cache, puts them in target/classes/extensions and in the base folder of the Lucee that creates the archives -->
           <execution>
             <id>extensions</id>
             <phase>process-resources</phase>
@@ -439,26 +405,6 @@
                 <argument>${basedir}/temp</argument>
                 <argument>${project.build.outputDirectory}</argument>
                 <argument>${project.build.directory}</argument>
-              </arguments>
-            </configuration>
-          </execution>
-          <!-- LDEV-7140 the light (no bundled extensions) and zero (also no admin and documentation) jars, built from the shaded jar, before the attach (integration-test) -->
-          <execution>
-            <id>variants</id>
-            <phase>pre-integration-test</phase>
-            <goals>
-              <goal>exec</goal>
-            </goals>
-            <configuration>
-              <skip>${lucee.skip.archives}</skip>
-              <executable>${java.home}/bin/java</executable>
-              <workingDirectory>${basedir}</workingDirectory>
-              <arguments>
-                <argument>build/Build.java</argument>
-                <argument>variants</argument>
-                <argument>${project.build.directory}/${project.build.finalName}.jar</argument>
-                <argument>${project.build.directory}</argument>
-                <argument>${project.version}</argument>
               </arguments>
             </configuration>
           </execution>
@@ -862,7 +808,7 @@
     <!--
       LDEV-6708: what a Lucee 9 release publishes on Maven Central: only the main jar, its pom, the sources jar
       and a minimal javadoc jar (Central requires both). Activated by the release build in .github/workflows/main.yml.
-      Light/zero, the JSON files, WAR and Express go to GitHub Releases and maven.lucee-services.com only.
+      The JSON files, WAR and Express go to GitHub Releases and maven.lucee-services.com only.
       Only final versions: a version with a qualifier (-SNAPSHOT, -RC, -BETA, -ALPHA, ...) fails the build.
     -->
     <profile>
@@ -896,8 +842,6 @@
             <groupId>org.codehaus.mojo</groupId>
             <artifactId>build-helper-maven-plugin</artifactId>
             <executions>
-              <execution><id>attach-artifact-zero</id><phase>none</phase></execution>
-              <execution><id>attach-artifact-light</id><phase>none</phase></execution>
               <execution><id>attach-artifact-config-schema</id><phase>none</phase></execution>
               <execution><id>attach-artifact-env-vars</id><phase>none</phase></execution>
             </executions>

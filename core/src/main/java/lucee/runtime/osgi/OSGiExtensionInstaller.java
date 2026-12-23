@@ -1,5 +1,6 @@
 package lucee.runtime.osgi;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
@@ -26,11 +27,11 @@ import lucee.runtime.op.Caster;
 /**
  * LDEV-7012 makes sure the OSGi extension (org.lucee:osgi-extension) is installed when something needs
  * OSGi and no OSGi implementation is available, for example an old extension that ships bundles, or a
- * class definition with a bundle name, on a server without the OSGi extension (lucee-light, config
- * only extensions, the extension was removed).
+ * class definition with a bundle name, on a server without the OSGi extension (a fresh server, lucee
+ * does not install it on startup, or the extension was removed).
  *
  * The version is not "the latest": it is resolved offline first (installed, extension folders), then
- * the version the core itself requires (header Require-Extension) is used, a newer local copy wins.
+ * the version the core itself lists (header Minimal-Extension or Require-Extension) is used, a newer local copy wins.
  * The extension is always installed in server scope. It is only tried when OSGi is needed and not
  * available, one thread installs, the others wait, and a failure is remembered for a while, so the
  * network is not hit on every request.
@@ -168,7 +169,7 @@ public final class OSGiExtensionInstaller {
 	}
 
 	/**
-	 * The version the core requires (header Require-Extension), or a newer one that is already available
+	 * The version the core lists (header Minimal-Extension or Require-Extension), or a newer one that is already available
 	 * locally (extension folders). Never the latest from a repository.
 	 */
 	static RHExtension resolve(ConfigServerImpl cs) throws Exception {
@@ -177,23 +178,35 @@ public final class OSGiExtensionInstaller {
 
 		if (pinned == null) {
 			if (local != null) return local;
-			throw new ApplicationException("the core does not define a version of [" + COORDINATE + "] (header Require-Extension) and no copy of it is available locally");
+			throw new ApplicationException("the core does not define a version of [" + COORDINATE + "] (header Minimal-Extension) and no copy of it is available locally");
 		}
 		if (local != null) {
 			Version localVersion = VersionImpl.parseVersion(local.getVersion(), null);
 			Version pinnedVersion = StringUtil.isEmpty(pinned.getVersion(), true) ? null : VersionImpl.parseVersion(pinned.getVersion(), null);
 			if (pinnedVersion == null || (localVersion != null && localVersion.compareTo(pinnedVersion) >= 0)) return local;
 		}
-		return pinned.toRHExtension(cs);
+		try {
+			return pinned.toRHExtension(cs);
+		}
+		catch (Exception e) {
+			ApplicationException ae = new ApplicationException("[" + COORDINATE + ":" + pinned.getVersion() + "] is not available locally and could not be downloaded: " + e.getMessage());
+			ae.initCause(e);
+			throw ae;
+		}
 	}
 
 	private static ExtensionDefintion findRequired(ConfigServerImpl cs) {
-		List<ExtensionDefintion> required = ((InfoImpl) ConfigUtil.getEngine(cs).getInfo()).getDefinedRequiredExtension();
-		if (required == null) return null;
+		InfoImpl info = (InfoImpl) ConfigUtil.getEngine(cs).getInfo();
+		// the defined lists, disabling a header must not disable the installation on demand
+		List<ExtensionDefintion> required = info.getDefinedRequiredExtension();
+		if (required == null) required = new ArrayList<ExtensionDefintion>();
 		for (ExtensionDefintion ed: required) {
 			if (ed.getGroupId() != null && ed.getArtifactId() != null && GROUP_ID.equalsIgnoreCase(ed.getGroupId()) && ARTIFACT_ID.equalsIgnoreCase(ed.getArtifactId())) return ed;
 			if (ed.getCoordinate(cs, false) != null && GROUP_ID.equalsIgnoreCase(ed.getCoordinate(cs, false).groupId)
 					&& ARTIFACT_ID.equalsIgnoreCase(ed.getCoordinate(cs, false).artifactId)) return ed;
+		}
+		for (ExtensionDefintion ed: info.getDefinedMinimalExtension()) {
+			if (GROUP_ID.equalsIgnoreCase(ed.getGroupId()) && ARTIFACT_ID.equalsIgnoreCase(ed.getArtifactId())) return ed;
 		}
 		return null;
 	}
