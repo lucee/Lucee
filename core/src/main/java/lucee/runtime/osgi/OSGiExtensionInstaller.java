@@ -188,7 +188,7 @@ public final class OSGiExtensionInstaller {
 	}
 
 	private static ExtensionDefintion findRequired(ConfigServerImpl cs) {
-		List<ExtensionDefintion> required = ((InfoImpl) ConfigUtil.getEngine(cs).getInfo()).getRequiredExtension();
+		List<ExtensionDefintion> required = ((InfoImpl) ConfigUtil.getEngine(cs).getInfo()).getDefinedRequiredExtension();
 		if (required == null) return null;
 		for (ExtensionDefintion ed: required) {
 			if (ed.getGroupId() != null && ed.getArtifactId() != null && GROUP_ID.equalsIgnoreCase(ed.getGroupId()) && ARTIFACT_ID.equalsIgnoreCase(ed.getArtifactId())) return ed;

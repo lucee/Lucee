@@ -63,7 +63,41 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="extensions" {
 				}
 			});
 
+			it( title="lucee.extensions.minimal.disable ignores only Minimal-Extension", body=function( currentSpec ) {
+				var required = getInfo().getRequiredExtension().size();
+				withSetting( "lucee.extensions.minimal.disable", function() {
+					expect( getInfo().getMinimalExtension().size() ).toBe( 0 );
+					expect( isNull( getInfo().getMinimalExtension( "org.lucee", "esapi-extension" ) ) ).toBeTrue();
+					expect( getInfo().getRequiredExtension().size() ).toBe( required );
+					expect( getInfo().getDefinedMinimalExtension().size() ).toBeGT( 0, "needed to replace an extension that cannot be loaded" );
+				});
+				expect( getInfo().getMinimalExtension().size() ).toBeGT( 0 );
+			});
+
+			it( title="lucee.extensions.require.disable ignores only Require-Extension", body=function( currentSpec ) {
+				var required = getInfo().getRequiredExtension().size();
+				var minimal = getInfo().getMinimalExtension().size();
+				expect( required ).toBeGT( 0 );
+				withSetting( "lucee.extensions.require.disable", function() {
+					expect( getInfo().getRequiredExtension().size() ).toBe( 0 );
+					expect( getInfo().getDefinedRequiredExtension().size() ).toBe( required, "needed to install OSGi on demand" );
+					expect( getInfo().getMinimalExtension().size() ).toBe( minimal );
+				});
+				expect( getInfo().getRequiredExtension().size() ).toBe( required );
+			});
+
 		});
+	}
+
+	private void function withSetting( required string name, required function callback ) {
+		var System = createObject( "java", "java.lang.System" );
+		System.setProperty( arguments.name, "true" );
+		try {
+			arguments.callback();
+		}
+		finally {
+			System.clearProperty( arguments.name );
+		}
 	}
 
 	private any function getInfo() {
