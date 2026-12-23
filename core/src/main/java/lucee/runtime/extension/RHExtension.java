@@ -124,7 +124,7 @@ public final class RHExtension implements Serializable {
 
 	private static final ExtensionResourceFilter LEX_FILTER = new ExtensionResourceFilter("lex");
 
-	private static final boolean EXTENSIONS_CONFIG_ONLY = Caster.toBooleanValue(SystemUtil.getSystemPropOrEnvVar("lucee.extensions.config.only", null), false);
+	private static final boolean EXTENSIONS_CONFIG_ONLY = Caster.toBooleanValue(SystemUtil.getSystemPropOrEnvVar("lucee.extensions.config.only", null), true);
 
 	private static Set<String> metadataFilesChecked = new HashSet<>();
 	private static RHExtensionCollection collection;

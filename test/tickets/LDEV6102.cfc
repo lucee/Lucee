@@ -48,7 +48,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="osgi,extension" {
 
 	// with lucee.extensions.config.only the Require-Extension entries, and so the block, are ignored
 	private boolean function isConfigOnly() {
-		var prop = server.system.properties[ "lucee.extensions.config.only" ] ?: ( server.system.environment[ "LUCEE_EXTENSIONS_CONFIG_ONLY" ] ?: false );
+		var prop = server.system.properties[ "lucee.extensions.config.only" ] ?: ( server.system.environment[ "LUCEE_EXTENSIONS_CONFIG_ONLY" ] ?: true );
 		return isBoolean( prop ) && prop;
 	}
 

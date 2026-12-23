@@ -85,8 +85,9 @@ public final class MavenBundleCollector {
 			mf = new Manifest(is);
 		}
 		String str = mf.getMainAttributes().getValue("Require-Extension");
-		if (str == null) throw new IOException("no [Require-Extension] defined in [" + manifestFile + "]");
 		List<String[]> result = new ArrayList<>();
+		// no header, no bundled extension
+		if (str == null) return result;
 		for (String entry: str.split(",")) {
 			String[] gav = entry.split(";")[0].trim().split(":");
 			if (gav.length < 3) continue;
