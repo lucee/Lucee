@@ -102,7 +102,7 @@ public final class ListUtil {
 			ArrayImpl array = new ArrayImpl();
 			array.appendEL("");// ACF compatibility
 			for (int i = 0; i < len; i++) {
-				array.appendEL(list.charAt(i));
+				array.appendEL(String.valueOf(list.charAt(i)));
 			}
 			array.appendEL("");// ACF compatibility
 			return array;
