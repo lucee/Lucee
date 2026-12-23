@@ -35,7 +35,9 @@ public final class DatasourceConnectionFactory extends BasePooledObjectFactory<D
 		this.config = config;
 		this.datasource = datasource;
 
-		if (StringUtil.isEmpty(username)) {
+		// LDEV-7170 / LDEV-6296: explicit credentials that match the datasource's own share the default pool
+		// (createId), so they must also follow the datasource's {secret:...} credentials, whichever call creates the pool
+		if (isDatasourceCredentials(datasource, username, password)) {
 			this.useDatasourceCredentials = true;
 			this.username = datasource.getUsername();
 			this.password = datasource.getPassword();
@@ -164,12 +166,28 @@ public final class DatasourceConnectionFactory extends BasePooledObjectFactory<D
 		}
 	}
 
+	/**
+	 * @return true if no explicit username is given, or the explicit credentials match the credentials of
+	 *         the datasource itself
+	 */
+	public static boolean isDatasourceCredentials(DataSource datasource, String user, String pass) {
+		if (StringUtil.isEmpty(user)) return true;
+		return matchesDatasourceCredentials(datasource, user, pass);
+	}
+
+	/**
+	 * @return true if explicit credentials are given and match the credentials of the datasource itself
+	 */
+	static boolean matchesDatasourceCredentials(DataSource datasource, String user, String pass) {
+		return !StringUtil.isEmpty(user) && StringUtil.emptyIfNull(user).equals(StringUtil.emptyIfNull(datasource.getUsername()))
+				&& StringUtil.emptyIfNull(pass).equals(StringUtil.emptyIfNull(datasource.getPassword()));
+	}
+
 	public static String createId(DataSource datasource, String user, String pass) {
 		// Normalise credentials that match the datasource's own to (null, null) so the
 		// pool key collapses onto the server-cred pool. Without this, a cfquery passing
 		// matching credentials creates a duplicate (shadow) pool — see LDEV-6296.
-		if (!StringUtil.isEmpty(user) && StringUtil.emptyIfNull(user).equals(StringUtil.emptyIfNull(datasource.getUsername()))
-				&& StringUtil.emptyIfNull(pass).equals(StringUtil.emptyIfNull(datasource.getPassword()))) {
+		if (matchesDatasourceCredentials(datasource, user, pass)) {
 			user = null;
 			pass = null;
 		}

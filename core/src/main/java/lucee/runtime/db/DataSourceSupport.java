@@ -116,6 +116,18 @@ public abstract class DataSourceSupport implements DataSourcePro, Cloneable, Ser
 		this.secretRefs = secretRefs;
 	}
 
+	private final DataSourceSecretRefs.ConnectionStringResolver connStrResolver = new DataSourceSecretRefs.ConnectionStringResolver() {
+		@Override
+		public String resolveConnectionString(Config config, String resolvedUser, String resolvedPass) {
+			return DataSourceSupport.this.resolveConnectionString(config, resolvedUser, resolvedPass);
+		}
+
+		@Override
+		public String getConnectionStringTranslated() {
+			return DataSourceSupport.this.getConnectionStringTranslated();
+		}
+	};
+
 	protected String resolveConnectionString(Config config, String resolvedUser, String resolvedPass) {
 		return getConnectionStringTranslated();
 	}
@@ -133,9 +145,10 @@ public abstract class DataSourceSupport implements DataSourcePro, Cloneable, Ser
 			Config cfg = ThreadLocalPageContext.getConfig(config);
 			boolean useDsUser = (user == null);
 			boolean useDsPass = (pass == null);
-			String resolvedUser = useDsUser ? refs.resolveUsername(cfg, username) : user;
-			String resolvedPass = useDsPass ? refs.resolvePassword(cfg, password) : pass;
-			String resolvedConnStr = resolveConnectionString(cfg, resolvedUser, resolvedPass);
+			DataSourceSecretRefs.Resolved first = refs.resolve(cfg, name, useDsUser, useDsUser ? username : user, useDsPass, useDsPass ? password : pass, connStrResolver);
+			String resolvedUser = first.username;
+			String resolvedPass = first.password;
+			String resolvedConnStr = first.connStr;
 			Driver drv = initialize(cfg);
 
 			try {
@@ -146,20 +159,10 @@ public abstract class DataSourceSupport implements DataSourcePro, Cloneable, Ser
 
 				refs.refreshProviders(cfg, name);
 
-				String newUser;
-				String newPass;
-				String newConnStr;
-				try {
-					newUser = useDsUser ? refs.resolveUsername(cfg, username) : user;
-					newPass = useDsPass ? refs.resolvePassword(cfg, password) : pass;
-					newConnStr = resolveConnectionString(cfg, newUser, newPass);
-				}
-				catch (Throwable t) {
-					ExceptionUtil.rethrowIfNecessary(t);
-					LogUtil.log(cfg, Log.LEVEL_WARN, "datasource", "secret-rotation",
-							"failed to re-resolve secrets for datasource [" + name + "] after refresh: " + t.getClass().getSimpleName());
-					throw sqle;
-				}
+				DataSourceSecretRefs.Resolved after = refs.resolve(cfg, name, useDsUser, useDsUser ? username : user, useDsPass, useDsPass ? password : pass, connStrResolver);
+				String newUser = after.username;
+				String newPass = after.password;
+				String newConnStr = after.connStr;
 
 				if (Objects.equals(newUser, resolvedUser) && Objects.equals(newPass, resolvedPass) && Objects.equals(newConnStr, resolvedConnStr)) {
 					throw sqle;

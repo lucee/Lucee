@@ -54,6 +54,8 @@ public final class DataSourceSecretRefs implements Serializable {
 
 	private final AtomicLong lastRefresh = new AtomicLong(0L);
 	private volatile long refreshThrottleMs = DEFAULT_REFRESH_THROTTLE_MS;
+	// LDEV-7170 review: concurrent callers wait for a running refresh instead of being throttled while it is still in flight
+	private final Object refreshLock = new Object();
 
 	public DataSourceSecretRefs(String username, String password, String host, String port, String database, String connStr, Map<Key, String> custom) {
 		this.username = username;
@@ -195,6 +197,61 @@ public final class DataSourceSecretRefs implements Serializable {
 		return false;
 	}
 
+	/**
+	 * LDEV-7170 review: resolves username, password and connection string for one connection attempt. If
+	 * the provider cannot deliver a secret, logs a WARN (without values) and uses the values of the last
+	 * successful resolve (initially the values resolved when the config was loaded), so new connections
+	 * keep working during a provider outage as long as those credentials are still valid.
+	 */
+	public Resolved resolve(Config config, String dsName, boolean useDsUser, String user, boolean useDsPass, String pass, ConnectionStringResolver connStrResolver) {
+		String u = useDsUser ? user : null;
+		String p = useDsPass ? pass : null;
+		try {
+			if (useDsUser) u = resolveUsername(config, user);
+			if (useDsPass) p = resolvePassword(config, pass);
+			String cs = connStrResolver.resolveConnectionString(config, u, p);
+			Resolved r = new Resolved(u, p, cs);
+			if (useDsUser && useDsPass) lastResolved = r;
+			return r;
+		}
+		catch (Throwable t) {
+			ExceptionUtil.rethrowIfNecessary(t);
+			Resolved last = lastResolved;
+			if (last == null) last = new Resolved(user, pass, connStrResolver.getConnectionStringTranslated());
+			LogUtil.log(config, Log.LEVEL_WARN, "datasource", "secret-rotation",
+					"failed to resolve secrets for datasource [" + dsName + "]: " + t.getClass().getSimpleName() + ", using the last successfully resolved values");
+			return new Resolved(useDsUser ? last.username : u, useDsPass ? last.password : p,
+					(useDsUser && useDsPass) ? last.connStr : connStrResolver.getConnectionStringTranslated());
+		}
+	}
+
+	private volatile Resolved lastResolved;
+
+	public Resolved getLastResolved() {
+		return lastResolved;
+	}
+
+	/** Values resolved for one connection attempt. */
+	public static final class Resolved implements Serializable {
+		private static final long serialVersionUID = 1L;
+		public final String username;
+		public final String password;
+		public final String connStr;
+
+		Resolved(String username, String password, String connStr) {
+			this.username = username;
+			this.password = password;
+			this.connStr = connStr;
+		}
+	}
+
+	/** Resolves the translated connection string of a datasource with the given resolved credentials. */
+	public interface ConnectionStringResolver {
+		String resolveConnectionString(Config config, String resolvedUser, String resolvedPass);
+
+		String getConnectionStringTranslated();
+	}
+
 	public String resolveUsername(Config config, String fallback) {
 		return username != null ? ConfigUtil.replaceSecretPlaceHolders(config, username) : fallback;
 	}
@@ -256,15 +313,22 @@ public final class DataSourceSecretRefs implements Serializable {
 	 * @return true if at least one provider was refreshed, false if throttled or no provider found
 	 */
 	public boolean refreshProviders(Config config, String dsName) {
-		long now = System.currentTimeMillis();
-		long prev = lastRefresh.get();
-		if (prev > 0 && (now - prev) < refreshThrottleMs) {
-			return false;
+		synchronized (refreshLock) {
+			long prev = lastRefresh.get();
+			if (prev > 0 && (System.currentTimeMillis() - prev) < refreshThrottleMs) {
+				return false;
+			}
+			try {
+				return doRefreshProviders(config, dsName);
+			}
+			finally {
+				// measured from the end of the refresh, a failed refresh throttles as well so an outage does not hammer the provider
+				lastRefresh.set(System.currentTimeMillis());
+			}
 		}
-		if (!lastRefresh.compareAndSet(prev, now)) {
-			return false;
-		}
+	}
 
+	private boolean doRefreshProviders(Config config, String dsName) {
 		if (!(config instanceof ConfigPro)) return false;
 		Map<String, SecretProvider> allProviders = ((ConfigPro) config).getSecretProviders();
 		if (allProviders == null || allProviders.isEmpty()) return false;

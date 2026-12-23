@@ -195,6 +195,148 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="config,datasource,
 				}
 			});
 
+			it( "rotates when the shared pool was created with explicit credentials matching the datasource (review 1)", function() {
+				writeSecrets( variables.initialPass );
+				variables.provider.refresh();
+
+				var def = makeH2Def( "ldev7170pool", "sa", "{secret:#variables.providerName#:dbpass}" );
+				var ds = ConfigFactoryImpl::loadDataSources( variables.config, { dataSources: { ldev7170pool: def } } ).get( "ldev7170pool" );
+
+				// like Admin.doVerifyDatasource(): explicit credentials equal to the datasource's own create the shared pool
+				var pool = variables.config.getDatasourceConnectionPool( ds, ds.getUsername(), ds.getPassword() );
+				expect( pool.getFactory().getUsername() ).toBe( ds.getUsername() );
+				var dc1 = pool.borrowObject();
+				try {
+					expect( queryOne( dc1.getConnection() ) ).toBe( 1 );
+					alterPassword( dc1.getConnection(), variables.rotatedPass );
+				}
+				finally {
+					pool.invalidateObject( dc1 );
+				}
+				writeSecrets( variables.rotatedPass );
+
+				// same pool via (null, null): new physical connection must re-resolve, refresh and retry
+				var pool2 = variables.config.getDatasourceConnectionPool( ds, javacast( "null", "" ), javacast( "null", "" ) );
+				expect( System::identityHashCode( pool2 ) ).toBe( System::identityHashCode( pool ) );
+				var dc2 = pool2.borrowObject();
+				try {
+					expect( queryOne( dc2.getConnection() ) ).toBe( 1 );
+				}
+				finally {
+					pool2.invalidateObject( dc2 );
+				}
+
+				// and via matching explicit credentials again
+				alterPasswordVia( ds, variables.initialPass );
+				writeSecrets( variables.initialPass );
+				ds.getSecretRefs().resetRefreshThrottle();
+				var dc3 = pool.borrowObject();
+				try {
+					expect( queryOne( dc3.getConnection() ) ).toBe( 1 );
+				}
+				finally {
+					pool.invalidateObject( dc3 );
+				}
+			});
+
+			it( "lets concurrent connection attempts wait for a running refresh and refreshes only once (review 2)", function() {
+				writeSecrets( variables.initialPass );
+				variables.provider.refresh();
+
+				var def = makeH2Def( "ldev7170conc", "sa", "{secret:#variables.providerName#:dbpass}" );
+				var ds = ConfigFactoryImpl::loadDataSources( variables.config, { dataSources: { ldev7170conc: def } } ).get( "ldev7170conc" );
+				var c1 = ds.getConnection( variables.config, javacast( "null", "" ), javacast( "null", "" ) );
+				try {
+					expect( queryOne( c1 ) ).toBe( 1 );
+					alterPassword( c1, variables.rotatedPass );
+				}
+				finally {
+					c1.close();
+				}
+				writeSecrets( variables.rotatedPass );
+
+				var helperClass = loadHelperClass( "tickets.ldev7170.SlowSecretProvider" );
+				var wrapMethod = helperClass.getMethod( "wrap", [ helperClass.forName( "lucee.runtime.security.SecretProvider" ), new java:java.lang.Long( 0 ).getClass().getField( "TYPE" ).get( javacast( "null", "" ) ) ] );
+				var handler = wrapMethod.invoke( javacast( "null", "" ), [ variables.provider, javacast( "long", 1500 ) ] );
+				var spClass = System::getProperties().getClass().forName( "lucee.runtime.security.SecretProvider" );
+				var wrapped = handler;
+				variables.providers.put( variables.providerName, wrapped );
+				try {
+					ds.getSecretRefs().resetRefreshThrottle();
+					var start = new java:java.util.concurrent.CountDownLatch( 1 );
+					var taskA = new LDEV7170.ConnectTask( variables.config, ds, start );
+					var taskB = new LDEV7170.ConnectTask( variables.config, ds, start );
+					var thA = new java:java.lang.Thread( createRunnable( taskA ) );
+					var thB = new java:java.lang.Thread( createRunnable( taskB ) );
+					thA.start();
+					thB.start();
+					start.countDown();
+					thA.join( 30000 );
+					thB.join( 30000 );
+					expect( taskA.getResult() ).toBe( "ok:1" );
+					expect( taskB.getResult() ).toBe( "ok:1" );
+					expect( handler.getRefreshCalls() ).toBe( 1 );
+				}
+				finally {
+					variables.providers.put( variables.providerName, variables.provider );
+				}
+			});
+
+			it( "falls back to the last successfully resolved values when the provider cannot deliver the secret (review 3)", function() {
+				writeSecrets( variables.initialPass );
+				variables.provider.refresh();
+
+				var def = makeH2Def( "ldev7170outage", "sa", "{secret:#variables.providerName#:dbpass}" );
+				var ds = ConfigFactoryImpl::loadDataSources( variables.config, { dataSources: { ldev7170outage: def } } ).get( "ldev7170outage" );
+				var c1 = ds.getConnection( variables.config, javacast( "null", "" ), javacast( "null", "" ) );
+				try {
+					expect( queryOne( c1 ) ).toBe( 1 );
+				}
+				finally {
+					c1.close();
+				}
+
+				// provider outage before any rotation: DB password is still the config-load value
+				loseKey();
+				var c2 = ds.getConnection( variables.config, javacast( "null", "" ), javacast( "null", "" ) );
+				try {
+					expect( queryOne( c2 ) ).toBe( 1 );
+					alterPassword( c2, variables.rotatedPass );
+				}
+				finally {
+					c2.close();
+				}
+
+				// provider back, rotation happens and succeeds once
+				writeSecrets( variables.rotatedPass );
+				variables.provider.refresh();
+				ds.getSecretRefs().resetRefreshThrottle();
+				var c3 = ds.getConnection( variables.config, javacast( "null", "" ), javacast( "null", "" ) );
+				try {
+					expect( queryOne( c3 ) ).toBe( 1 );
+				}
+				finally {
+					c3.close();
+				}
+
+				// outage again: falls back to the rotated value, not the config-load value
+				loseKey();
+				var c4 = ds.getConnection( variables.config, javacast( "null", "" ), javacast( "null", "" ) );
+				try {
+					expect( queryOne( c4 ) ).toBe( 1 );
+				}
+				finally {
+					c4.close();
+				}
+
+				var content = fileRead( variables.config.getConfigDir().getRealResource( "logs/datasource.log" ).getAbsolutePath() );
+				expect( content ).toInclude( "failed to resolve secrets for datasource [ldev7170outage]" );
+				expect( content ).toInclude( "using the last successfully resolved values" );
+
+				writeSecrets( variables.rotatedPass );
+				variables.provider.refresh();
+			});
+
 			it( "logs refresh and retry in the datasource log without leaking secret values", function() {
 				var logFile = variables.config.getConfigDir().getRealResource( "logs/datasource.log" );
 				expect( logFile.exists() ).toBeTrue();
@@ -207,6 +349,45 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="config,datasource,
 			});
 
 		});
+	}
+
+	private function writeSecrets( required string pw ) {
+		fileWrite( variables.propsFile, "dbpass=" & arguments.pw & chr( 10 ) & "prod.dbpass=" & arguments.pw & chr( 10 ) );
+	}
+
+	private function loseKey() {
+		fileWrite( variables.propsFile, "other=none" & chr( 10 ) );
+		variables.provider.refresh();
+	}
+
+	private function alterPassword( required any conn, required string pw ) {
+		var st = arguments.conn.createStatement();
+		try {
+			st.execute( "ALTER USER SA SET PASSWORD '" & arguments.pw & "'" );
+		}
+		finally {
+			st.close();
+		}
+	}
+
+	private function alterPasswordVia( required any ds, required string pw ) {
+		var c = arguments.ds.getConnection( variables.config, javacast( "null", "" ), javacast( "null", "" ) );
+		try {
+			alterPassword( c, arguments.pw );
+		}
+		finally {
+			c.close();
+		}
+	}
+
+	private function loadHelperClass( required string name ) {
+		var jar = getDirectoryFromPath( getCurrentTemplatePath() ) & "LDEV7170/slow-secret-provider.jar";
+		var cl = new java:java.net.URLClassLoader( [ new java:java.io.File( jar ).toURI().toURL() ] );
+		return cl.loadClass( arguments.name );
+	}
+
+	private function createRunnable( required any task ) {
+		return createDynamicProxy( arguments.task, [ "java.lang.Runnable" ] );
 	}
 
 	private function makeH2Def( required string dbName, required string username, required string password ) {
