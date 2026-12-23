@@ -386,6 +386,11 @@ public final class CFMLEngineImpl implements CFMLEngine {
 		Set<ExtensionDefintion> extensions;
 		Set<RHExtension> extensionsToRemove = null;
 
+		// LDEV-6589 true (default): startup installs only the configured extensions (.CFConfig.json, LUCEE_EXTENSIONS), the lists of the
+		// manifest install, update and reject nothing. false: the extensions of Require-Extension are installed, and installed
+		// extensions older than Require-Extension or Minimal-Extension are updated.
+		// Either way an installed extension that cannot be loaded (core or loader version) is replaced or removed on an update.
+		// The OSGi extension is still installed on demand, see lucee.osgi.autoinstall.
 		boolean configOnly = Caster.toBooleanValue(SystemUtil.getSystemPropOrEnvVar("lucee.extensions.config.only", null), true);
 
 		if (installExtensions && (updateInfo.updateType == ConfigFactory.NEW_FRESH || updateInfo.updateType == ConfigFactory.NEW_FROM4)) {
