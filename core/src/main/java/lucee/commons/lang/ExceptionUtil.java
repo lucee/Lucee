@@ -310,7 +310,7 @@ public final class ExceptionUtil {
 	 * @param t the thrown Throwable
 	 */
 	public static void rethrowIfNecessary(Throwable t) {
-		if (isThreadDeath(t)) throw (Error) t; // never catch a ThreadDeath
+		if (isThreadDeath(t)) throw (ThreadDeath) unwrap(t); // never catch a ThreadDeath
 	}
 
 	public static TemplateLine getThrowingPosition(PageContext pc, Throwable t) {
