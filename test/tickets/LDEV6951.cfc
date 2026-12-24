@@ -12,7 +12,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="extensions" {
 				withConfigOnly( nullValue(), function() {
 					var info = makeInfo( {} );
 					expect( info.getExtensionsConfigOnlyDefault() ).toBeTrue();
-					expect( info.isExtensionsConfigOnly() ).toBeTrue();
+					expect( info.isExtensionsConfigOnly() ).toBe( expectedEffective( info ) );
 				});
 			});
 
@@ -20,7 +20,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="extensions" {
 				withConfigOnly( nullValue(), function() {
 					var info = makeInfo( { "Require-Extension": "org.lucee:s3-extension:2.2.0.12:lite" } );
 					expect( info.getExtensionsConfigOnlyDefault() ).toBeFalse();
-					expect( info.isExtensionsConfigOnly() ).toBeFalse();
+					expect( info.isExtensionsConfigOnly() ).toBe( expectedEffective( info ) );
 				});
 			});
 
@@ -28,20 +28,23 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="extensions" {
 				withConfigOnly( nullValue(), function() {
 					var infoFalse = makeInfo( { "Extensions-Config-Only": "false" } );
 					expect( infoFalse.getExtensionsConfigOnlyDefault() ).toBeFalse();
-					expect( infoFalse.isExtensionsConfigOnly() ).toBeFalse();
+					expect( infoFalse.isExtensionsConfigOnly() ).toBe( expectedEffective( infoFalse ) );
 
 					var infoTrue = makeInfo( {
 						"Require-Extension": "org.lucee:s3-extension:2.2.0.12:lite",
 						"Extensions-Config-Only": "true"
 					} );
 					expect( infoTrue.getExtensionsConfigOnlyDefault() ).toBeTrue();
-					expect( infoTrue.isExtensionsConfigOnly() ).toBeTrue();
+					expect( infoTrue.isExtensionsConfigOnly() ).toBe( expectedEffective( infoTrue ) );
 				});
 			});
 
 			it( title="explicit lucee.extensions.config.only system property overrides the manifest default", body=function( currentSpec ) {
 				var standardInfo = makeInfo( {} );
 				var customInfo = makeInfo( { "Require-Extension": "org.lucee:s3-extension:2.2.0.12:lite" } );
+
+				// an environment variable named like the system property takes precedence over it, then it cannot be overridden
+				if ( !isNull( System::getenv( "lucee.extensions.config.only" ) ) ) return;
 
 				withConfigOnly( "true", function() {
 					expect( standardInfo.isExtensionsConfigOnly() ).toBeTrue();
@@ -55,6 +58,21 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="extensions" {
 			});
 
 		});
+	}
+
+	// effective value expected from the current explicit setting (same lookup order as SystemUtil.getSystemPropOrEnvVar),
+	// or the manifest default when nothing explicit is set, e.g. when the environment sets LUCEE_EXTENSIONS_CONFIG_ONLY
+	private boolean function expectedEffective( required any info ) {
+		var val = explicitConfigOnly();
+		if ( isNull( val ) ) return info.getExtensionsConfigOnlyDefault();
+		return isBoolean( val ) ? ( val ? true : false ) : info.getExtensionsConfigOnlyDefault();
+	}
+
+	private any function explicitConfigOnly() {
+		for ( var v in [ System::getenv( "lucee.extensions.config.only" ), System::getProperty( "lucee.extensions.config.only" ), System::getenv( "LUCEE_EXTENSIONS_CONFIG_ONLY" ) ] ) {
+			if ( !isNull( v ) && len( trim( v ) ) ) return trim( v );
+		}
+		return nullValue();
 	}
 
 	private any function makeInfo( struct extraHeaders ) {
