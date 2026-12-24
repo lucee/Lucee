@@ -148,6 +148,26 @@ textarea.ld {
 
 <script language="javascript">
 ldActiveTab='-lucee-debug';
+// LDEV-7215: token for the endpoints called by this overlay (/lucee/debug/modern/metrics.cfm and reference.cfm).
+// The overlay is only rendered when debugging, documentation or metrics are shown for this request.
+<cfscript>ldMetricToken = generateSignedToken( "lucee.debug.modern", 900 );</cfscript>
+<!--- the token only contains [0-9A-Za-z._-], so it needs no JavaScript encoding --->
+<cfoutput>var ldMetricToken = "#ldMetricToken#";</cfoutput>
+
+// sends the current token with a request and keeps the refreshed token returned by the endpoint
+function ldSend(xhttp, body) {
+	xhttp.setRequestHeader("X-Lucee-Metric-Token", ldMetricToken);
+	xhttp.send(body);
+}
+function ldRefreshToken(xhttp) {
+	var refreshedToken=xhttp.getResponseHeader("X-Lucee-Metric-Token");
+	if (refreshedToken) ldMetricToken=refreshedToken;
+}
+// LDEV-7215: the token is rejected (403), for example after 15 minutes without a request, a restart or on another node.
+// Show this instead of failing silently.
+function ldTokenExpired(el) {
+	if (el) el.innerHTML='<div class="section-title">Session expired, please reload the page.</div>';
+}
 
 var ldTableSorter = function (ev){
 	__LUCEE.debug.sortTable(ev.target, 'text');
@@ -210,11 +230,15 @@ function load(type) {
 	var xhttp = new XMLHttpRequest();
   	xhttp.onreadystatechange = function() {
     	if (this.readyState == 4 && this.status == 200) {
+    		ldRefreshToken(this);
     		el.innerHTML= this.responseText;
+    	}
+    	else if (this.readyState == 4 && this.status == 403) {
+    		ldTokenExpired(el);
     	}
   	};
   	xhttp.open("GET", "/lucee/debug/modern/"+type+".cfm", true);
-  	xhttp.send();
+  	ldSend(xhttp);
 
 }
 
@@ -223,11 +247,15 @@ function loadRef() {
 	var xhttp = new XMLHttpRequest();
   	xhttp.onreadystatechange = function() {
     	if (this.readyState == 4 && this.status == 200) {
+			ldRefreshToken(this);
 			luceeRefData=JSON.parse(this.responseText.trim());
+    	}
+    	else if (this.readyState == 4 && this.status == 403) {
+			ldTokenExpired(document.getElementById("-lucee-search-result"));
     	}
   	};
   	xhttp.open("GET", "/lucee/debug/modern/reference.cfm", true);
-  	xhttp.send();
+  	ldSend(xhttp);
 }
 
 let lineHeight = -1
@@ -392,12 +420,16 @@ function luceeSearch(val,type) {
 	var xhttp = new XMLHttpRequest();
   	xhttp.onreadystatechange = function() {
     	if (this.readyState == 4 && this.status == 200) {
+    		ldRefreshToken(this);
     		el.innerHTML= this.responseText;
+    	}
+    	else if (this.readyState == 4 && this.status == 403) {
+    		ldTokenExpired(el);
     	}
   	};
   	xhttp.open("POST", "/lucee/debug/modern/reference.cfm", true);
   	xhttp.setRequestHeader('Content-type', 'application/x-www-form-urlencoded');
-  	xhttp.send("search=" + val + "&typ=" + type);
+  	ldSend(xhttp, "search=" + val + "&typ=" + type);
 }
 
 function luceeSearchAI(val) {
@@ -421,11 +453,15 @@ function luceeSearchAI(val) {
 	
 	xhttp.onreadystatechange = function() {
     	if (this.readyState == 4 && this.status == 200) {
+    		ldRefreshToken(this);
     		/*var start=this.responseText.indexOf("<!-- start pre -->");
     		var end=this.responseText.indexOf("<!-- end pre -->");
 			if(start>-1 && start<end) {
 				el.innerText= this.responseText.substring(0,start)+this.responseText.substring(end+16);
 			}*/
+    	}
+    	else if (this.readyState == 4 && this.status == 403) {
+    		ldTokenExpired(el);
     	}
   	};
 <cfscript>
@@ -442,7 +478,7 @@ function luceeSearchAI(val) {
 	formData.append("search", val);
 	formData.append("typ", "ai");
 	formData.append("id",<cfoutput> "#factoryId?:''#"</cfoutput>);
-  	xhttp.send(formData);
+  	ldSend(xhttp, formData);
 }
 
 
@@ -589,7 +625,8 @@ function ldRequestData() {
 	var xhttp = new XMLHttpRequest();
   	xhttp.onreadystatechange = function() {
     	if (this.readyState == 4 && this.status == 200) {
-    		
+    		ldRefreshToken(this);
+
     		var result=JSON.parse(this.responseText.trim());
 
     		// Memory	
@@ -634,10 +671,14 @@ function ldRequestData() {
 			};
 			setTimeout(ldRequestData, 1000);
     	}
+    	else if (this.readyState == 4 && this.status == 403) {
+    		// stop polling and tell the user instead of silently stopping
+    		ldTokenExpired(document.getElementById("-lucee-metric"));
+    	}
   	};
-  	xhttp.open("POST", "	/lucee/debug/modern/metrics.cfm", true);
+  	xhttp.open("POST", "/lucee/debug/modern/metrics.cfm", true);
   	xhttp.setRequestHeader('Content-type', 'application/x-www-form-urlencoded');
-  	xhttp.send();
+  	ldSend(xhttp, "token=" + encodeURIComponent(ldMetricToken));
 	
 }
 </script>

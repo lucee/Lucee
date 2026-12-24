@@ -6093,6 +6093,37 @@ The available algorithms (depending on your JVM) are:
 		</return>
 	</function>
 
+	<!-- GenerateSignedToken -->
+	<function>
+		<name>GenerateSignedToken</name>
+		<class>lucee.runtime.functions.security.GenerateSignedToken</class>
+		<description>Creates a stateless, signed token with an expiry time. Unlike CSRFGenerateToken, the token is not stored in the session, so it can be verified by verifySignedToken() from any request, including requests that run in a different application context.</description>
+		<argument>
+			<name>purpose</name>
+			<type>string</type>
+			<required>No</required>
+			<default></default>
+			<description>Optional purpose the token is bound to. verifySignedToken() only accepts the token when it is called with the same purpose. Purposes starting with "lucee." are reserved for Lucee's own templates.</description>
+		</argument>
+		<argument>
+			<name>timeout</name>
+			<type>numeric</type>
+			<required>No</required>
+			<default>900</default>
+			<description>Lifetime of the token in seconds, 900 (15 minutes) by default. Must be a positive number.</description>
+		</argument>
+		<argument>
+			<name>secret</name>
+			<type>string</type>
+			<required>No</required>
+			<default></default>
+			<description>Optional secret used to sign the token. When empty, a random secret created once per JVM is used, so the token can only be verified within the same JVM. Set the same secret on all nodes when tokens must be verified on different servers.</description>
+		</argument>
+		<return>
+			<type>string</type>
+		</return>
+	</function>
+
 	<!-- GeneratePBKDFKey -->
 	<function>
 		<name>GeneratePBKDFKey</name>
@@ -19311,6 +19342,36 @@ You can find a list of all available timezones in the Lucee administrator (Setti
 		</return>
 	</function>
 	
+	<!-- VerifySignedToken -->
+	<function>
+		<name>VerifySignedToken</name>
+		<class>lucee.runtime.functions.security.VerifySignedToken</class>
+		<description>Checks a token created by generateSignedToken(). Returns true when the token is valid, not expired, and was created with the same purpose and secret, otherwise false. Invalid or malformed tokens return false.</description>
+		<argument>
+			<name>token</name>
+			<type>string</type>
+			<required>Yes</required>
+			<description>The token to check.</description>
+		</argument>
+		<argument>
+			<name>purpose</name>
+			<type>string</type>
+			<required>No</required>
+			<default></default>
+			<description>Purpose the token was created with. Purposes starting with "lucee." are reserved for Lucee's own templates.</description>
+		</argument>
+		<argument>
+			<name>secret</name>
+			<type>string</type>
+			<required>No</required>
+			<default></default>
+			<description>Secret the token was created with, empty for the default per-JVM secret.</description>
+		</argument>
+		<return>
+			<type>boolean</type>
+		</return>
+	</function>
+
 	<!-- VerifyClient -->
 	<function>
 		<name>VerifyClient</name>

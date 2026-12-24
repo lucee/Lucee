@@ -1,6 +1,33 @@
 <cfscript>
 setting showdebugoutput="false";
 
+// LDEV-7215: only answer requests that carry a valid token created by the debug/monitor overlay (admin/info/Info.cfc),
+// which is only rendered when debugging, documentation or metrics are shown for the request that rendered it.
+// The token is sent in the X-Lucee-Metric-Token request header (or as the form field "token").
+metricToken = "";
+try {
+	metricHeaders = getHTTPRequestData( false ).headers;
+	if ( structKeyExists( metricHeaders, "X-Lucee-Metric-Token" ) && isSimpleValue( metricHeaders[ "X-Lucee-Metric-Token" ] ) )
+		metricToken = toString( metricHeaders[ "X-Lucee-Metric-Token" ] );
+	else if ( structKeyExists( form, "token" ) && isSimpleValue( form.token ) ) metricToken = toString( form.token );
+}
+catch ( any e ) {
+	metricToken = "";
+}
+metricTokenValid = false;
+try {
+	metricTokenValid = verifySignedToken( metricToken, "lucee.debug.modern" );
+}
+catch ( any e ) {
+	metricTokenValid = false;
+}
+if ( !metricTokenValid ) {
+	cfheader( statuscode="403", statustext="Forbidden" );
+	cfcontent( reset="true" );
+	abort;
+}
+cfheader( name="X-Lucee-Metric-Token", value=generateSignedToken( "lucee.debug.modern", 900 ) );
+
 pool['HEAP']="Heap";
 pool['NON_HEAP']="Non-Heap";
 
