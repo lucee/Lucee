@@ -91,7 +91,8 @@ public final class ForEach extends StatementBase implements FlowControlBreak, Fl
 		GeneratorAdapter adapter = bc.getAdapter();
 		final int it = adapter.newLocal(Types.ITERATOR);
 		final int item = adapter.newLocal(Types.REFERENCE);
-		final int loopCounter = InterruptHandlerInjector.writeLoopInit(adapter);
+		final int interval = InterruptHandlerInjector.getInterval(bc, this);
+		final int loopCounter = InterruptHandlerInjector.writeLoopInit(adapter, interval);
 
 		// Value
 		// ForEachUtil.toIterator(value)
@@ -125,7 +126,7 @@ public final class ForEach extends StatementBase implements FlowControlBreak, Fl
 		// while
 		bc.visitLine(getStart());
 		adapter.visitLabel(begin);
-		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter);
+		InterruptHandlerInjector.writeLoopTick(adapter, loopCounter, interval);
 
 		// hasNext
 		adapter.loadLocal(it);
