@@ -246,6 +246,16 @@ public final class OpenAIEngine extends AIEngineSupport implements AIEngineFile 
 
 		// headers
 		headers = toHeaders(Caster.toStruct(props.remove(KeyConstants._headers, null), null));
+		if (baseURL != null && "api.perplexity.ai".equalsIgnoreCase(baseURL.getHost())) {
+			boolean hasIntegrationHeader = false;
+			for (String k: headers.keySet()) {
+				if ("X-Pplx-Integration".equalsIgnoreCase(k)) {
+					hasIntegrationHeader = true;
+					break;
+				}
+			}
+			if (!hasIntegrationHeader) headers.put("X-Pplx-Integration", "lucee");
+		}
 
 		props.remove(KeyConstants._timeout, null);
 		props.remove(KeyConstants._apikey, null);
