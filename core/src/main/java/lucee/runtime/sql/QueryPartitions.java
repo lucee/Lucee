@@ -38,6 +38,7 @@ import lucee.runtime.op.Caster;
 import lucee.runtime.sql.exp.ColumnExpression;
 import lucee.runtime.sql.exp.Expression;
 import lucee.runtime.sql.exp.Literal;
+import lucee.runtime.sql.exp.op.Operation;
 import lucee.runtime.sql.exp.op.OperationAggregate;
 import lucee.runtime.sql.exp.value.Value;
 import lucee.runtime.type.ArrayImpl;
@@ -58,6 +59,8 @@ public final class QueryPartitions {
 	private Collection.Key[] additionalColumnsArr;
 	// Group by expressions
 	private Expression[] groupbys;
+	// Group by expressions with select list aliases resolved (LDEV-4680), built on first use
+	private Expression[] resolvedGroupBys;
 	// Target query for column references
 	private QueryImpl target;
 	// Map of partitioned query data. Plain HashMap — build is single-threaded.
@@ -257,7 +260,7 @@ public final class QueryPartitions {
 			}
 
 			else {
-				value = Caster.toString(qoQ.getValue(pc, sql, source, row, null, resolveGroupByAlias(source, groupbys[cell])));
+				value = Caster.toString(qoQ.getValue(pc, sql, source, row, null, resolvedGroupBys(source)[cell]));
 			}
 			// Internally Java uses a StringBuilder for this concatenation
 			partitionKey += createUniqueValue(value, groupbys[cell].toString(false));
@@ -268,17 +271,30 @@ public final class QueryPartitions {
 	/**
 	 * LDEV-4680: GROUP BY may reference a column alias from the select list (as ACF allows).
 	 * If the group by is a plain column that the source query does not have, use the select
-	 * expression that defines that alias instead.
+	 * expression that defines that alias instead. Resolved once per query, the source columns
+	 * do not change between rows.
 	 */
+	private Expression[] resolvedGroupBys(QueryImpl source) {
+		if (resolvedGroupBys == null) {
+			Expression[] resolved = new Expression[groupbys.length];
+			for (int i = 0; i < groupbys.length; i++) {
+				resolved[i] = resolveGroupByAlias(source, groupbys[i]);
+			}
+			resolvedGroupBys = resolved;
+		}
+		return resolvedGroupBys;
+	}
+
 	private Expression resolveGroupByAlias(QueryImpl source, Expression groupBy) {
 		if (!(groupBy instanceof ColumnExpression)) return groupBy;
 		ColumnExpression ce = (ColumnExpression) groupBy;
 		if (ce.isParam() || !lucee.commons.lang.StringUtil.isEmpty(ce.getTable())) return groupBy;
 		if (source.getColumn(ce.getColumn(), null) != null) return groupBy;
 		for (Expression col: columns) {
-			if (col instanceof lucee.runtime.sql.exp.Column && col != groupBy) {
-				String alias = ((lucee.runtime.sql.exp.Column) col).getAlias();
-				if (!lucee.commons.lang.StringUtil.isEmpty(alias) && alias.equalsIgnoreCase(ce.getColumnName())) return col;
+			if (col != groupBy && col.hasAlias() && col.getAlias().equalsIgnoreCase(ce.getColumnName())) {
+				// an aggregate alias keeps the previous behaviour and fails with "column not found"
+				if (col instanceof OperationAggregate || (col instanceof Operation && ((Operation) col).hasAggregate())) return groupBy;
+				return col;
 			}
 		}
 		return groupBy;
