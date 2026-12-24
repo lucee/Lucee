@@ -257,12 +257,31 @@ public final class QueryPartitions {
 			}
 
 			else {
-				value = Caster.toString(qoQ.getValue(pc, sql, source, row, null, groupbys[cell]));
+				value = Caster.toString(qoQ.getValue(pc, sql, source, row, null, resolveGroupByAlias(source, groupbys[cell])));
 			}
 			// Internally Java uses a StringBuilder for this concatenation
 			partitionKey += createUniqueValue(value, groupbys[cell].toString(false));
 		}
 		return partitionKey;
+	}
+
+	/**
+	 * LDEV-4680: GROUP BY may reference a column alias from the select list (as ACF allows).
+	 * If the group by is a plain column that the source query does not have, use the select
+	 * expression that defines that alias instead.
+	 */
+	private Expression resolveGroupByAlias(QueryImpl source, Expression groupBy) {
+		if (!(groupBy instanceof ColumnExpression)) return groupBy;
+		ColumnExpression ce = (ColumnExpression) groupBy;
+		if (ce.isParam() || !lucee.commons.lang.StringUtil.isEmpty(ce.getTable())) return groupBy;
+		if (source.getColumn(ce.getColumn(), null) != null) return groupBy;
+		for (Expression col: columns) {
+			if (col instanceof lucee.runtime.sql.exp.Column && col != groupBy) {
+				String alias = ((lucee.runtime.sql.exp.Column) col).getAlias();
+				if (!lucee.commons.lang.StringUtil.isEmpty(alias) && alias.equalsIgnoreCase(ce.getColumnName())) return col;
+			}
+		}
+		return groupBy;
 	}
 
 	/**
