@@ -364,10 +364,16 @@ public final class DebuggerImpl implements Debugger {
 		return debugEntry;
 	}
 
+	// LDEV-1520: servlet containers limit the total size of the response headers (Tomcat 8 KB by default),
+	// so the per-query entries are capped by count and by size; the total and query entries are always added
+	private static final int SERVER_TIMING_MAX_QUERY_ENTRIES = 50;
+	private static final int SERVER_TIMING_MAX_QUERY_SIZE = 4096;
+	private static final int SERVER_TIMING_MAX_DESC_LENGTH = 100;
+
 	/**
 	 * LDEV-1520: adds Server-Timing response headers (total request time, query time and one entry per
-	 * logged query) when the debug option debuggingServerTiming is enabled and the response is not yet
-	 * committed.
+	 * logged query, limited in number and size) when the debug option debuggingServerTiming is enabled and
+	 * the response is not yet committed.
 	 */
 	public static void addServerTimingHeaders(PageContext pc) {
 		try {
@@ -382,21 +388,39 @@ public final class DebuggerImpl implements Debugger {
 
 			long queryTime = 0;
 			List<QueryEntry> queries = debugger.getQueries();
+			List<String> entries = null;
 			if (PageContextUtil.hasDebugOptions(pc, ConfigPro.DEBUG_DATABASE)) {
+				entries = new ArrayList<>();
 				int idx = 0;
+				int size = 0;
+				boolean full = false;
 				for (QueryEntry qe: queries) {
 					idx++;
 					queryTime += qe.getExecutionTime();
+					if (full) continue;
 					StringBuilder sb = new StringBuilder("query").append(idx).append(";dur=").append(toMillis(qe.getExecutionTime()));
 					String desc = serverTimingDesc(qe);
 					if (!desc.isEmpty()) sb.append(";desc=\"").append(desc).append("\"");
-					rsp.addHeader("Server-Timing", sb.toString());
+					String entry = sb.toString();
+					// "Server-Timing: " + CRLF
+					int len = entry.length() + 17;
+					if (entries.size() >= SERVER_TIMING_MAX_QUERY_ENTRIES || size + len > SERVER_TIMING_MAX_QUERY_SIZE) {
+						full = true;
+						continue;
+					}
+					entries.add(entry);
+					size += len;
 				}
 			}
 			else {
 				queryTime = debugger.queryTime;
 			}
 			rsp.addHeader("Server-Timing", "query;dur=" + toMillis(queryTime) + ";desc=\"Queries\"");
+			if (entries != null) {
+				for (String entry: entries) {
+					rsp.addHeader("Server-Timing", entry);
+				}
+			}
 		}
 		catch (Throwable t) {
 			ExceptionUtil.rethrowIfNecessary(t);
@@ -419,6 +443,7 @@ public final class DebuggerImpl implements Debugger {
 		for (int i = 0; i < s.length(); i++) {
 			char c = s.charAt(i);
 			if (c == '"' || c == '\\' || c < 0x20 || c > 0x7e) continue;
+			if (out.length() >= SERVER_TIMING_MAX_DESC_LENGTH) break;
 			out.append(c);
 		}
 		return out.toString();

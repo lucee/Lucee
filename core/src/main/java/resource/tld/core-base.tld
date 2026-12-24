@@ -8966,6 +8966,7 @@ Depending on this setting Lucee scans certain scopes to find a variable called f
 			<default>false</default>
 			<required>false</required>
 			<description>Return request timings (total, query) as Server-Timing response headers</description>
+			<introduced>8.0.2</introduced>
 		</attribute>
 		<attribute>
 			<type>boolean</type>

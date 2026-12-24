@@ -26,6 +26,21 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="debugging" {
 				expect( arrayToList( st ) ).toInclude( "total;dur=" );
 			} );
 
+			it( "limits the number of per-query entries but keeps total and query with many queries", function() {
+				var result = _InternalRequest( template: "/test/tickets/LDEV1520/test.cfm", urls: { serverTiming: true, database: true, queries: 300 } );
+				expect( result.status ).toInclude( "200" );
+				var st = serverTiming( result.headers );
+				var perQuery = st.filter( function( entry ) { return reFind( "^query[0-9]+;", entry ) > 0; } );
+				expect( perQuery.len() ).toBeGT( 0 );
+				expect( perQuery.len() ).toBeLTE( 50 );
+				var size = 0;
+				for ( var entry in perQuery ) size += len( entry ) + 17;
+				expect( size ).toBeLTE( 4096 );
+				var all = arrayToList( st );
+				expect( all ).toInclude( "total;dur=" );
+				expect( all ).toMatch( "(^|,)query;dur=" );
+			} );
+
 			it( "does not fail when the response was already flushed", function() {
 				var result = _InternalRequest( template: "/test/tickets/LDEV1520/test.cfm", urls: { serverTiming: true, database: true, flush: true } );
 				expect( result.status ).toInclude( "200" );
