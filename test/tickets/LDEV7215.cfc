@@ -4,13 +4,18 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="debug" {
 		variables.cfg = getPageContext().getConfig();
 		variables.threadUtil = new java:lucee.runtime.thread.ThreadUtil();
 		variables.purpose = "lucee.debug.modern";
-		// /lucee serves Lucee's own context (archive or deployed context), /context/ is the context source in the CI build
+		// /lucee serves Lucee's own context (archive or deployed context)
 		variables.roots = [];
-				for ( var r in [ "/lucee", "/context" ] ) {
-			if ( !isNull( getPageContext().getRelativePageSourceExisting( r & "/debug/modern/metrics.cfm" ) ) ) {
-				if ( r == "/lucee" ) arrayAppend( variables.roots, r );
-			}
+		// the test build runs against a core without the bundled lucee-context.lar, so /lucee has no archive and
+		// debug/modern/*.cfm cannot be resolved; deploy the archive built by the build so the endpoint tests really run
+		variables.larCopied = false;
+		variables.contextLar = getPageContext().getConfig().getConfigDir() & "/context/lucee-context.lar";
+		variables.buildLar = expandPath( "/test" ) & "/../temp/archive/lucee-context.lar";
+		if ( !fileExists( variables.contextLar ) && fileExists( variables.buildLar ) ) {
+			fileCopy( variables.buildLar, variables.contextLar );
+			variables.larCopied = true;
 		}
+		if ( !isNull( getPageContext().getRelativePageSourceExisting( "/lucee/debug/modern/metrics.cfm" ) ) ) arrayAppend( variables.roots, "/lucee" );
 		// every endpoint called by the debug/monitor overlay (admin/info/Info.cfc) that returns data
 		variables.endpoints = {
 			"metrics.cfm": { file: "debug/modern/metrics.cfm", marker: "cpuSystem" },
@@ -18,7 +23,21 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="debug" {
 		};
 	}
 
+	function afterAll() {
+		if ( variables.larCopied ?: false ) {
+			try { fileDelete( variables.contextLar ); } catch ( any e ) {}
+		}
+	}
+
 	function run( testResults, testBox ) {
+		describe( "LDEV-7215 test setup", function() {
+
+			it( title="the /lucee context mapping is available, so the endpoint tests run", body=function() {
+				expect( variables.roots ).notToBeEmpty( "/lucee/debug/modern/metrics.cfm cannot be resolved" );
+			});
+
+		});
+
 		describe( "LDEV-7215 generateSignedToken() and verifySignedToken()", function() {
 
 			it( title="a newly created token is valid", body=function() {
@@ -247,8 +266,9 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="debug" {
 							var path = root & "/" & variables.endpoints[ epName ].file;
 							var res = _internalRequest( template=path, method="GET", headers={ "X-Lucee-Metric-Token": overlay } );
 							expect( res.status_code ).toBe( 200, path & ": " & res.filecontent );
-							expect( res.filecontent ).toInclude( variables.endpoints[ epName ].marker );
-							expect( "" & ( res.headers[ "X-Lucee-Metric-Token" ] ?: "" ) ).toMatch( "^[0-9]+\.[A-Za-z0-9_-]{43}$", path & " did not refresh the token" );
+							// findNoCase instead of toInclude(): when toInclude() fails, TestBox builds its message with target.toString(), which fails with direct Java access disabled
+							expect( findNoCase( variables.endpoints[ epName ].marker, res.filecontent ) > 0 ).toBeTrue( path & " did not return the expected data" );
+							expect( reFind( "^[0-9]+\.[A-Za-z0-9_-]{43}$", "" & ( res.headers[ "X-Lucee-Metric-Token" ] ?: "" ) ) ).toBe( 1, path & " did not refresh the token" );
 							var viaForm = _internalRequest( template=path, method="POST", forms={ token: overlay } );
 							expect( viaForm.status_code ).toBe( 200, path & " (form): " & viaForm.filecontent );
 							var denied = _internalRequest( template=path, method="GET" );

@@ -45,7 +45,9 @@ import lucee.runtime.exp.PageException;
  * custom secret, tokens are signed with a random secret that is created once per JVM and never exposed.
  *
  * Purposes starting with the reserved prefix "lucee." are only available to Lucee's own context templates and are
- * signed with a separate internal secret, so application code cannot create tokens for Lucee's own templates.
+ * signed with a separate internal secret, so other CFML cannot create or check tokens for these purposes directly.
+ * This does not stop application code from invoking Lucee's own templates (for example
+ * new "lucee-server.admin.info.Info"()) and reading a token from their output.
  */
 public final class SignedToken {
 
@@ -123,8 +125,9 @@ public final class SignedToken {
 
 	/**
 	 * Checks whether the template that is currently executing is one of Lucee's own context templates: a template
-	 * loaded from one of the Lucee archives (lucee-context.lar, lucee-admin.lar, lucee-doc.lar) or a physical template
-	 * below the context directory of the web or server configuration (for example admin/info/Info.cfc).
+	 * loaded from one of the Lucee archives (lucee-context.lar, lucee-admin.lar, lucee-doc.lar) in the context directory
+	 * of the web or server configuration, or a physical template below that context directory (for example
+	 * admin/info/Info.cfc).
 	 */
 	public static boolean isLuceeInternalTemplate(PageContext pc) {
 		if (pc == null) return false;
@@ -141,9 +144,7 @@ public final class SignedToken {
 				if (mapping.hasArchive()) {
 					Resource archive = mapping.getArchive();
 					if (archive != null) {
-						for (String name: LUCEE_ARCHIVES) {
-							if (name.equals(archive.getName())) return true;
-						}
+						return isLuceeArchive(archive, pc.getConfig()) || isLuceeArchive(archive, ((ConfigWebImpl) pc.getConfig()).getConfigServerImpl());
 					}
 				}
 			}
@@ -154,13 +155,35 @@ public final class SignedToken {
 		return false;
 	}
 
+	// the archive is one of Lucee's own archives directly in the context directory of the given configuration
+	private static boolean isLuceeArchive(Resource archive, Config config) throws IOException {
+		String dir = contextDir(config);
+		if (dir == null) return false;
+		String path = normalize(archive);
+		if (!path.startsWith(dir)) return false;
+		String name = path.substring(dir.length());
+		for (String archiveName: LUCEE_ARCHIVES) {
+			if (archiveName.equals(name)) return true;
+		}
+		return false;
+	}
+
 	private static boolean isInContextDir(Resource file, Config config) throws IOException {
-		if (config == null || config.getConfigDir() == null) return false;
-		Resource context = config.getConfigDir().getRealResource("context");
-		String dir = context.getCanonicalPath();
-		String path = file.getCanonicalPath();
-		if (!dir.endsWith("/")) dir += "/";
-		return path.startsWith(dir);
+		String dir = contextDir(config);
+		return dir != null && normalize(file).startsWith(dir);
+	}
+
+	// canonical path of the context directory of the given configuration, with '/' as separator and a trailing '/', or null
+	private static String contextDir(Config config) throws IOException {
+		if (config == null || config.getConfigDir() == null) return null;
+		String dir = normalize(config.getConfigDir().getRealResource("context"));
+		return dir.endsWith("/") ? dir : dir + "/";
+	}
+
+	// canonical path with '/' as separator on every OS (Windows returns backslashes)
+	private static String normalize(Resource res) throws IOException {
+		String path = res.getCanonicalPath();
+		return path.indexOf('\\') == -1 ? path : path.replace('\\', '/');
 	}
 
 	static boolean verify(byte[] key, String token, String purpose, long now) {
