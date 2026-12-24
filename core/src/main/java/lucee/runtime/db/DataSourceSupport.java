@@ -22,6 +22,7 @@ import java.io.Serializable;
 import java.sql.Connection;
 import java.sql.Driver;
 import java.sql.SQLException;
+import java.util.Objects;
 import java.util.TimeZone;
 
 import org.osgi.framework.Bundle;
@@ -29,6 +30,7 @@ import org.osgi.framework.BundleException;
 import org.osgi.framework.BundleReference;
 
 import lucee.commons.io.log.Log;
+import lucee.commons.io.log.LogUtil;
 import lucee.commons.lang.ClassException;
 import lucee.commons.lang.ClassUtil;
 import lucee.commons.lang.ExceptionUtil;
@@ -76,6 +78,7 @@ public abstract class DataSourceSupport implements DataSourcePro, Cloneable, Ser
 	private final int maxTotal;
 	private Boolean mssql;
 	private String id;
+	private DataSourceSecretRefs secretRefs;
 
 	public DataSourceSupport(Config config, String name, ClassDefinition cd, String username, String password, TagListener listener, boolean blob, boolean clob,
 			int connectionLimit, int idleTimeout, int liveTimeout, int minIdle, int maxIdle, int maxTotal, long metaCacheTimeout, TimeZone timezone, int allow, boolean storage,
@@ -105,13 +108,74 @@ public abstract class DataSourceSupport implements DataSourcePro, Cloneable, Ser
 		this.maxTotal = maxTotal;
 	}
 
+	public DataSourceSecretRefs getSecretRefs() {
+		return secretRefs;
+	}
+
+	public void setSecretRefs(DataSourceSecretRefs secretRefs) {
+		this.secretRefs = secretRefs;
+	}
+
+	// not a field, a datasource has to stay serializable
+	private DataSourceSecretRefs.ConnectionStringResolver createConnectionStringResolver() {
+		return new DataSourceSecretRefs.ConnectionStringResolver() {
+			@Override
+			public String resolveConnectionString(Config config, String resolvedUser, String resolvedPass) {
+				return DataSourceSupport.this.resolveConnectionString(config, resolvedUser, resolvedPass);
+			}
+
+			@Override
+			public String getConnectionStringTranslated() {
+				return DataSourceSupport.this.getConnectionStringTranslated();
+			}
+		};
+	}
+
+	protected String resolveConnectionString(Config config, String resolvedUser, String resolvedPass) {
+		return getConnectionStringTranslated();
+	}
+
 	@Override
 	public Connection getConnection(Config config, String user, String pass) throws ClassException, BundleException, SQLException {
 		try {
-			if (user == null) user = username;
-			if (pass == null) pass = password;
-			return _getConnection(config, initialize(config), SQLUtil.connectionStringTranslatedPatch(config, getConnectionStringTranslated()), user, pass);
+			DataSourceSecretRefs refs = this.secretRefs;
+			if (refs == null) {
+				if (user == null) user = username;
+				if (pass == null) pass = password;
+				return _getConnection(config, initialize(config), SQLUtil.connectionStringTranslatedPatch(config, getConnectionStringTranslated()), user, pass);
+			}
 
+			Config cfg = ThreadLocalPageContext.getConfig(config);
+			boolean useDsUser = (user == null);
+			boolean useDsPass = (pass == null);
+			DataSourceSecretRefs.ConnectionStringResolver connStrResolver = createConnectionStringResolver();
+			DataSourceSecretRefs.Resolved first = refs.resolve(cfg, name, useDsUser, useDsUser ? username : user, useDsPass, useDsPass ? password : pass, connStrResolver);
+			String resolvedUser = first.username;
+			String resolvedPass = first.password;
+			String resolvedConnStr = first.connStr;
+			Driver drv = initialize(cfg);
+
+			try {
+				return _getConnection(cfg, drv, SQLUtil.connectionStringTranslatedPatch(cfg, resolvedConnStr), resolvedUser, resolvedPass);
+			}
+			catch (SQLException sqle) {
+				if (!DataSourceSecretRefs.isAuthenticationError(sqle)) throw sqle;
+
+				refs.refreshProviders(cfg, name);
+
+				DataSourceSecretRefs.Resolved after = refs.resolve(cfg, name, useDsUser, useDsUser ? username : user, useDsPass, useDsPass ? password : pass, connStrResolver);
+				String newUser = after.username;
+				String newPass = after.password;
+				String newConnStr = after.connStr;
+
+				if (Objects.equals(newUser, resolvedUser) && Objects.equals(newPass, resolvedPass) && Objects.equals(newConnStr, resolvedConnStr)) {
+					throw sqle;
+				}
+
+				LogUtil.log(cfg, Log.LEVEL_INFO, "datasource", "secret-rotation",
+						"retrying connection for datasource [" + name + "] after secret refresh");
+				return _getConnection(cfg, drv, SQLUtil.connectionStringTranslatedPatch(cfg, newConnStr), newUser, newPass);
+			}
 		}
 		catch (Exception e) {
 			throw Caster.toPageRuntimeException(e);

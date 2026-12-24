@@ -121,23 +121,42 @@ public final class DataSourceImpl extends DataSourceSupport {
 	}
 
 	private void translateConnStr() {
-		connStrTranslated = replace(connStrTranslated, "host", host, false, false);
-		connStrTranslated = replace(connStrTranslated, "database", database, false, false);
-		connStrTranslated = replace(connStrTranslated, "port", Caster.toString(port), false, false);
-		connStrTranslated = replace(connStrTranslated, "username", getUsername(), false, false);
-		connStrTranslated = replace(connStrTranslated, "password", getPassword(), false, false);
+		connStrTranslated = translateConnStr(connStrTranslated, host, database, port, getUsername(), getPassword(), custom);
+	}
 
-		// Collection.Key[] keys = custom==null?new Collection.Key[0]:custom.keys();
-		if (custom != null) {
-			Iterator<Entry<Key, Object>> it = custom.entryIterator();
+	private String translateConnStr(String src, String h, String db, int p, String user, String pass, Struct cust) {
+		src = replace(src, "host", h, false, false);
+		src = replace(src, "database", db, false, false);
+		src = replace(src, "port", Caster.toString(p), false, false);
+		src = replace(src, "username", user, false, false);
+		src = replace(src, "password", pass, false, false);
+
+		if (cust != null) {
+			Iterator<Entry<Key, Object>> it = cust.entryIterator();
 			Entry<Key, Object> e;
 			boolean leading = true;
 			while (it.hasNext()) {
 				e = it.next();
-				connStrTranslated = replace(connStrTranslated, e.getKey().getString(), Caster.toString(e.getValue(), ""), true, leading);
+				src = replace(src, e.getKey().getString(), Caster.toString(e.getValue(), ""), true, leading);
 				leading = false;
 			}
 		}
+		return src;
+	}
+
+	@Override
+	protected String resolveConnectionString(Config config, String resolvedUser, String resolvedPass) {
+		DataSourceSecretRefs refs = getSecretRefs();
+		if (refs == null || !refs.hasConnectionStringSecrets(connStr)) return connStrTranslated;
+
+		String baseConnStr = refs.resolveConnStr(config, connStr);
+		String rHost = refs.resolveHost(config, host);
+		String rDatabase = refs.resolveDatabase(config, database);
+		int rPort = refs.resolvePort(config, port);
+		Struct rCustom = refs.resolveCustom(config, custom);
+
+		String translated = translateConnStr(baseConnStr, rHost, rDatabase, rPort, resolvedUser, resolvedPass, rCustom);
+		return fillFileDatabaseDefaults(config, translated);
 	}
 
 	private static final Pattern EMPTY_MODE_PARAM = Pattern.compile(";MODE=(?=;|$)", Pattern.CASE_INSENSITIVE);
@@ -190,7 +209,7 @@ public final class DataSourceImpl extends DataSourceSupport {
 	private String replace(String src, String name, String value, boolean doQueryString, boolean leading) {
 		if (value == null) value = "";
 		if (StringUtil.indexOfIgnoreCase(src, "{" + name + "}") != -1) {
-			return StringUtil.replace(connStrTranslated, "{" + name + "}", value, false);
+			return StringUtil.replace(src, "{" + name + "}", value, false);
 		}
 		if (!doQueryString) return src;
 
@@ -259,10 +278,12 @@ public final class DataSourceImpl extends DataSourceSupport {
 
 	public DataSource _clone(boolean readOnly) {
 		try {
-			return new DataSourceImpl(ThreadLocalPageContext.getConfig(), getName(), getClassDefinition(), host, connStr, bundleName, bundleVersion, database, port, getUsername(),
+			DataSourceImpl ds = new DataSourceImpl(ThreadLocalPageContext.getConfig(), getName(), getClassDefinition(), host, connStr, bundleName, bundleVersion, database, port, getUsername(),
 					getPassword(), getListener(), getConnectionLimit(), getIdleTimeout(), getLiveTimeout(), getMinIdle(), getMaxIdle(), getMaxTotal(), getMetaCacheTimeout(),
 					isBlob(), isClob(), allow, custom, readOnly, validate(), isStorage(), getTimeZone(), dbdriver, getParamSyntax(), getLiteralTimestampWithTSOffset(),
 					alwaysSetTimeout, isRequestExclusive(), isAlwaysResetConnections(), getLog());
+			ds.setSecretRefs(getSecretRefs());
+			return ds;
 		}
 		catch (RuntimeException re) {
 			throw re; // this should never happens, because the class was already loaded in this object

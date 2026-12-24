@@ -108,6 +108,8 @@ import lucee.runtime.converter.ConverterException;
 import lucee.runtime.db.ClassDefinition;
 import lucee.runtime.db.DataSource;
 import lucee.runtime.db.DataSourceImpl;
+import lucee.runtime.db.DataSourceSecretRefs;
+import lucee.runtime.db.DataSourceSupport;
 import lucee.runtime.db.JDBCDriver;
 import lucee.runtime.db.ParamSyntax;
 import lucee.runtime.db.ParamSyntaxImpl;
@@ -1821,6 +1823,7 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 					continue;
 				}
 
+				Struct rawDataSource = dataSource;
 				// LDEV-7110: a placeholder that can't be resolved (for example {secret:...}) skips only this datasource
 				try {
 					dataSource = (Struct) ConfigUtil.replaceConfigPlaceHolders(config, dataSource);
@@ -1907,6 +1910,14 @@ public final class ConfigFactoryImpl extends ConfigFactory {
 								toBoolean(getAttr(config, dataSource, "alwaysResetConnections"), false)
 
 						);
+						// LDEV-7170: keep unresolved {secret:...} references so new connections re-resolve on rotation
+						DataSourceSecretRefs secretRefs = DataSourceSecretRefs.fromRawStruct(config, rawDataSource);
+						if (secretRefs != null) {
+							DataSource created = datasources.get(e.getKey().getString().toLowerCase());
+							if (created instanceof DataSourceSupport) {
+								((DataSourceSupport) created).setSecretRefs(secretRefs);
+							}
+						}
 					}
 					catch (Throwable th) {
 						ExceptionUtil.rethrowIfNecessary(th);

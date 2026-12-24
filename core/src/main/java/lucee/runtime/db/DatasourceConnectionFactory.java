@@ -25,6 +25,7 @@ public final class DatasourceConnectionFactory extends BasePooledObjectFactory<D
 	private DatasourceConnPool pool;
 	private final Config config;
 	private final DataSource datasource;
+	private final boolean useDatasourceCredentials;
 	private final String username;
 	private final String password;
 	private final String logName;
@@ -34,11 +35,15 @@ public final class DatasourceConnectionFactory extends BasePooledObjectFactory<D
 		this.config = config;
 		this.datasource = datasource;
 
-		if (StringUtil.isEmpty(username)) {
+		// LDEV-7170 / LDEV-6296: explicit credentials that match the datasource's own share the default pool
+		// (createId), so they must also follow the datasource's {secret:...} credentials, whichever call creates the pool
+		if (isDatasourceCredentials(datasource, username, password)) {
+			this.useDatasourceCredentials = true;
 			this.username = datasource.getUsername();
 			this.password = datasource.getPassword();
 		}
 		else {
+			this.useDatasourceCredentials = false;
 			this.username = username;
 			this.password = (password == null) ? "" : password;
 		}
@@ -56,9 +61,11 @@ public final class DatasourceConnectionFactory extends BasePooledObjectFactory<D
 	public DatasourceConnection create() throws IOException, PageException {
 		if (LogUtil.doesDebug(log)) log.log(Log.LEVEL_DEBUG, "connection", "create datasource connection: " + datasource.getName());
 
+		String u = useDatasourceCredentials ? null : username;
+		String p = useDatasourceCredentials ? null : password;
 		Connection conn = null;
 		try {
-			conn = (datasource).getConnection(config, username, password);
+			conn = (datasource).getConnection(config, u, p);
 		}
 		catch (SQLException e) {
 			throw new IOException(e);
@@ -68,7 +75,7 @@ public final class DatasourceConnectionFactory extends BasePooledObjectFactory<D
 		}
 		// LDEV-1422 per JDBC spec a driver returns null for a connection string it does not accept
 		if (conn == null) throw invalidConnectionString();
-		return new DatasourceConnectionImpl(pool, conn, (DataSourcePro) datasource, username, password);
+		return new DatasourceConnectionImpl(pool, conn, (DataSourcePro) datasource, u, p);
 	}
 
 	private DatabaseException invalidConnectionString() {
@@ -159,12 +166,28 @@ public final class DatasourceConnectionFactory extends BasePooledObjectFactory<D
 		}
 	}
 
+	/**
+	 * @return true if no explicit username is given, or the explicit credentials match the credentials of
+	 *         the datasource itself
+	 */
+	public static boolean isDatasourceCredentials(DataSource datasource, String user, String pass) {
+		if (StringUtil.isEmpty(user)) return true;
+		return matchesDatasourceCredentials(datasource, user, pass);
+	}
+
+	/**
+	 * @return true if explicit credentials are given and match the credentials of the datasource itself
+	 */
+	static boolean matchesDatasourceCredentials(DataSource datasource, String user, String pass) {
+		return !StringUtil.isEmpty(user) && StringUtil.emptyIfNull(user).equals(StringUtil.emptyIfNull(datasource.getUsername()))
+				&& StringUtil.emptyIfNull(pass).equals(StringUtil.emptyIfNull(datasource.getPassword()));
+	}
+
 	public static String createId(DataSource datasource, String user, String pass) {
 		// Normalise credentials that match the datasource's own to (null, null) so the
 		// pool key collapses onto the server-cred pool. Without this, a cfquery passing
 		// matching credentials creates a duplicate (shadow) pool — see LDEV-6296.
-		if (!StringUtil.isEmpty(user) && StringUtil.emptyIfNull(user).equals(StringUtil.emptyIfNull(datasource.getUsername()))
-				&& StringUtil.emptyIfNull(pass).equals(StringUtil.emptyIfNull(datasource.getPassword()))) {
+		if (matchesDatasourceCredentials(datasource, user, pass)) {
 			user = null;
 			pass = null;
 		}
