@@ -112,4 +112,25 @@ public class SignedTokenTest {
 			assertFalse(bad, SignedToken.verify(JVM, bad, "", now));
 		}
 	}
+
+	@Test
+	public void isBelowIsIndependentOfThePathSeparator() {
+		// Unix style
+		assertTrue(SignedToken.isBelow("/opt/lucee/context/admin/info/Info.cfc", "/opt/lucee/context"));
+		assertTrue(SignedToken.isBelow("/opt/lucee/context/admin/info/Info.cfc", "/opt/lucee/context/"));
+		// Windows style, backslashes
+		assertTrue(SignedToken.isBelow("C:\\lucee\\context\\admin\\info\\Info.cfc", "C:\\lucee\\context"));
+		assertTrue(SignedToken.isBelow("C:\\lucee\\context\\admin\\info\\Info.cfc", "C:\\lucee\\context\\"));
+		assertTrue(SignedToken.isBelow("C:\\lucee\\context\\admin\\info\\Info.cfc", "C:/lucee/context"));
+		// a sibling directory with the same prefix is not below
+		assertFalse(SignedToken.isBelow("/opt/lucee/context-evil/foo.cfm", "/opt/lucee/context"));
+		assertFalse(SignedToken.isBelow("C:\\lucee\\context-evil\\foo.cfm", "C:\\lucee\\context"));
+		// the directory itself is not below itself
+		assertFalse(SignedToken.isBelow("/opt/lucee/context", "/opt/lucee/context"));
+		assertFalse(SignedToken.isBelow("C:\\lucee\\context", "C:\\lucee\\context"));
+		// outside
+		assertFalse(SignedToken.isBelow("/opt/app/Info.cfc", "/opt/lucee/context"));
+		assertFalse(SignedToken.isBelow(null, "/opt/lucee/context"));
+		assertFalse(SignedToken.isBelow("/opt/lucee/context/a.cfm", null));
+	}
 }

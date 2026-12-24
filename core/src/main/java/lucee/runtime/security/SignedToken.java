@@ -170,14 +170,27 @@ public final class SignedToken {
 
 	private static boolean isInContextDir(Resource file, Config config) throws IOException {
 		String dir = contextDir(config);
-		return dir != null && normalize(file).startsWith(dir);
+		return dir != null && isBelow(normalize(file), dir);
 	}
 
 	// canonical path of the context directory of the given configuration, with '/' as separator and a trailing '/', or null
 	private static String contextDir(Config config) throws IOException {
 		if (config == null || config.getConfigDir() == null) return null;
-		String dir = normalize(config.getConfigDir().getRealResource("context"));
+		return withTrailingSlash(normalize(config.getConfigDir().getRealResource("context")));
+	}
+
+	static String withTrailingSlash(String dir) {
 		return dir.endsWith("/") ? dir : dir + "/";
+	}
+
+	// true when path is below dir; both are canonical paths, which use backslashes on Windows
+	static boolean isBelow(String path, String dir) {
+		if (path == null || dir == null) return false;
+		return toSlash(path).startsWith(withTrailingSlash(toSlash(dir)));
+	}
+
+	private static String toSlash(String path) {
+		return path.indexOf('\\') == -1 ? path : path.replace('\\', '/');
 	}
 
 	// canonical path with '/' as separator on every OS (Windows returns backslashes)
