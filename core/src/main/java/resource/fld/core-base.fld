@@ -14965,6 +14965,40 @@ You can find a list of all available timezones in the Lucee administrator (Setti
 		</return>
 	</function>
 	
+	<!-- ArrayReduceRight -->
+	<function>
+		<name>arrayReduceRight</name>
+		<class>lucee.runtime.functions.arrays.ArrayReduceRight</class>
+		<member-name>reduceRight</member-name>
+		<keywords>array,iterator</keywords>
+		<description>Iterates over every entry of the given array, from the last element to the first, and calls the closure with every element. 
+		This function will reduce the array to a single value from the right to the left and will return the value.</description>
+		<argument>
+			<name>array</name>
+			<alias>object</alias>
+			<type>array</type>
+			<required>Yes</required>
+            <description>array to iterate</description>
+        </argument>
+		<argument>
+			<name>closure</name>
+			<alias>function,callback,udf</alias>
+			<type>function</type>
+			<required>Yes</required>
+			<description>function/closure that implements the following constructor `function(any result, object value, [, numericIndex [, array]]):any`.</description>
+		</argument>
+		<argument>
+			<name>initialValue</name>
+			<alias>initial,initalValue</alias>
+			<type>object</type>
+			<required>No</required>
+            <description>initial value passed as part of the first closure call</description>
+        </argument>
+		<return>
+			<type>any</type>
+		</return>
+	</function>
+	
 	<!-- ListReduce -->
 	<function>
 		<name>ListReduce</name>
