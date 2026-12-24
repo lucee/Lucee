@@ -391,7 +391,7 @@ public final class CFMLEngineImpl implements CFMLEngine {
 		// extensions older than Require-Extension or Minimal-Extension are updated.
 		// Either way an installed extension that cannot be loaded (core or loader version) is replaced or removed on an update.
 		// The OSGi extension is still installed on demand, see lucee.osgi.autoinstall.
-		boolean configOnly = Caster.toBooleanValue(SystemUtil.getSystemPropOrEnvVar("lucee.extensions.config.only", null), true);
+		boolean configOnly = info.isExtensionsConfigOnly();
 
 		if (installExtensions && (updateInfo.updateType == ConfigFactory.NEW_FRESH || updateInfo.updateType == ConfigFactory.NEW_FROM4)) {
 			List<ExtensionDefintion> ext = configOnly ? new ArrayList<ExtensionDefintion>() : info.getRequiredExtension();
