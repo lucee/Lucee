@@ -985,7 +985,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase"{
 					var debuggingSetting = admin.getDebug();
 					assertEquals(isstruct(debuggingSetting) ,true);
 					var props="debuggingDatabase,debug,debuggingDump,debuggingException,debuggingImplicitAccess,debuggingQueryUsage,debuggingTimer,debuggingTracing,"
-						& "debuggingTemplate,debuggingThread"; // new in 6
+						& "debuggingTemplate,debuggingThread,debuggingServerTiming"; // new in 6
 					loop list=props item="local.prop"{
 						expect( debuggingSetting ).toHaveKey( prop );
 					}
@@ -996,7 +996,7 @@ component extends="org.lucee.cfml.test.LuceeTestCase"{
 					// round-trip every updatable debug option to verify the renamed update attribute and
 					// the getDebug() return key line up (debuggingTemplate has no update argument)
 					var options = "debuggingDatabase,debuggingException,debuggingTracing,debuggingDump,"
-						& "debuggingTimer,debuggingImplicitAccess,debuggingQueryUsage,debuggingThread";
+						& "debuggingTimer,debuggingImplicitAccess,debuggingQueryUsage,debuggingThread,debuggingServerTiming";
 
 					var args = {};
 					loop list=options item="local.opt" {
