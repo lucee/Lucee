@@ -1958,7 +1958,8 @@ public final class Http extends BodyTagImpl {
 
 		// Build the config - .getMillis() returns the int we need
 		Builder b = RequestConfig.custom().setCookieSpec(CookieSpecs.STANDARD).setConnectTimeout((int) connectionTimeout.getMillis())
-				.setConnectionRequestTimeout((int) connectionTimeout.getMillis()).setSocketTimeout(socketTimeout != null ? (int) socketTimeout.getMillis() : 0);
+				.setConnectionRequestTimeout((int) connectionTimeout.getMillis()).setSocketTimeout(socketTimeout != null ? (int) socketTimeout.getMillis() : 0)
+				.setNormalizeUri(false); // LDEV-3537: keep repeated slashes in the path
 
 		builder.setDefaultRequestConfig(b.build());
 	}
