@@ -178,21 +178,7 @@ public final class HTTPUtil {
 				path = path.substring(0, sqIndex);
 			}
 
-			StringBuilder res = new StringBuilder();
-
-			StringList list = ListUtil.toListTrim(path, '/');
-			String str;
-
-			while (list.hasNext()) {
-				str = list.next();
-				// str=URLDecoder.decode(str);
-
-				if (StringUtil.isEmpty(str)) continue;
-				res.append("/");
-				res.append(escapeQSValue(str, encodeOnlyWhenNecessary));
-			}
-			if (StringUtil.endsWith(path, '/')) res.append('/');
-			path = res.toString();
+			path = encodePath(path, encodeOnlyWhenNecessary);
 
 			if (sqIndex != -1) {
 				path += decodeQuery(q, ';');
@@ -227,6 +213,24 @@ public final class HTTPUtil {
 		if (port <= 0) return new URL(url.getProtocol(), url.getHost(), file);
 		return new URL(url.getProtocol(), url.getHost(), port, file);
 
+	}
+
+	/**
+	 * encodes the segments of a url path; empty segments (repeated slashes, e.g. /a//b) are kept, as they are
+	 * significant for some servers (LDEV-3537)
+	 */
+	private static String encodePath(String path, boolean encodeOnlyWhenNecessary) {
+		StringBuilder res = new StringBuilder();
+		String[] segments = path.split("/", -1);
+		for (int i = 1; i < segments.length; i++) {
+			String str = segments[i].trim();
+			if (i == segments.length - 1 && str.isEmpty()) break; // trailing slash is appended below
+			res.append('/');
+			if (!str.isEmpty()) res.append(escapeQSValue(str, encodeOnlyWhenNecessary));
+		}
+		if (segments.length == 1) return path;
+		if (StringUtil.endsWith(path, '/')) res.append('/');
+		return res.toString();
 	}
 
 	private static String decodeQuery(String query, char startDelimiter) {
@@ -283,21 +287,7 @@ public final class HTTPUtil {
 				path = path.substring(0, sqIndex);
 			}
 
-			StringBuilder res = new StringBuilder();
-
-			StringList list = ListUtil.toListTrim(path, '/');
-			String str;
-
-			while (list.hasNext()) {
-				str = list.next();
-				// str=URLDecoder.decode(str);
-
-				if (StringUtil.isEmpty(str)) continue;
-				res.append("/");
-				res.append(escapeQSValue(str, true));
-			}
-			if (StringUtil.endsWith(path, '/')) res.append('/');
-			path = res.toString();
+			path = encodePath(path, true);
 
 			if (sqIndex != -1) {
 				path += decodeQuery(q, ';');
