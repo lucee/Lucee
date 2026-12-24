@@ -24,6 +24,30 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="LDEV4031" {
 			it( title="application action=update mappings after expandpath('/path')", body=function( currentSpec ) {
 				expect( runScene( 5 ) ).toBe( "LDEV4031" );
 			});
+
+			it( title="mappings set with application action=update stay when this.mappings is removed", body=function( currentSpec ) {
+				expect( runScene( 6 ) ).toBe( "Upd" );
+			});
+
+			it( title="mapping added to this.mappings after application action=update", body=function( currentSpec ) {
+				expect( runScene( 7 ) ).toBe( "Upd,Later" );
+			});
+
+			it( title="this.mappings replaced twice after application action=update", body=function( currentSpec ) {
+				expect( runScene( 8 ) ).toBe( "Upd,ERR,Second" );
+			});
+
+			it( title="this.mappings replaced twice", body=function( currentSpec ) {
+				expect( runScene( 9 ) ).toBe( "ERR,Second" );
+			});
+
+			it( title="value of an existing this.mappings entry replaced after the mappings were read", body=function( currentSpec ) {
+				expect( runScene( 10 ) ).toBe( "Later" );
+			});
+
+			it( title="mapping removed from this.mappings after the mappings were read", body=function( currentSpec ) {
+				expect( runScene( 11 ) ).toBe( "ERR" );
+			});
 		});
 	}
 

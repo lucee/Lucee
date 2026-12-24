@@ -176,8 +176,11 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 	private Mapping[] mappings;
 	private boolean initMappings;
 	private Object mappingsSource; // LDEV-4031
-	private int mappingsSignature; // LDEV-4031
+	private Key[] mappingsSourceKeys; // LDEV-4031
+	private Object[] mappingsSourceValues; // LDEV-4031
 	private boolean mappingsExplicit; // LDEV-4031
+	private Mapping[] mappingsExplicitSet; // LDEV-4031: mappings set by application action="update"
+	private static final Object MAPPINGS_MISSING = new Object(); // LDEV-4031
 	private boolean initCustomTypes;
 	private boolean initMailListener;
 	private boolean initQueryListener;
@@ -1130,27 +1133,64 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 			if (mappingsSource != null) {
 				mappings = AppListenerUtil.toMappingsIgnoreInvalid(config, mappingsSource, getSource());
 			}
-			mappingsSignature = mappingsSignature(mappingsSource);
+			rememberMappingsSource(mappingsSource);
 			initMappings = true;
 		}
 		// LDEV-4031: this.mappings changed after the mappings were read (e.g. in onRequestStart/onRequest, after an expandPath)
 		else {
 			Object o = get(component, KeyConstants._mappings, null);
-			int sig = mappingsSignature(o);
-			if (mappingsExplicit ? o != mappingsSource : (o != mappingsSource || sig != mappingsSignature)) {
-				boolean merge = mappingsExplicit && mappings != null;
-				mappingsSource = o;
-				mappingsSignature = sig;
+			if (mappingsSourceChanged(o)) {
+				rememberMappingsSource(o);
+				// mappings set by application action="update" are kept, the current this.mappings is added on top
 				Mapping[] fromThis = o == null ? null : AppListenerUtil.toMappingsIgnoreInvalid(config, o, getSource());
-				// mappings set by application action="update" are kept, this.mappings is added on top
-				mappings = merge && fromThis != null ? mergeMappings(mappings, fromThis) : fromThis;
+				mappings = mappingsExplicit ? mergeMappings(mappingsExplicitSet, fromThis) : fromThis;
 			}
 		}
 		return mappings;
 	}
 
+	// LDEV-4031: remember this.mappings and its entries (keys and values by reference) to detect later changes without converting values to strings
+	private void rememberMappingsSource(Object o) {
+		mappingsSource = o;
+		Struct sct = o instanceof Struct ? (Struct) o : null;
+		if (sct == null) {
+			mappingsSourceKeys = null;
+			mappingsSourceValues = null;
+			return;
+		}
+		int size = sct.size();
+		Key[] keys = new Key[size];
+		Object[] values = new Object[size];
+		Iterator<Entry<Key, Object>> it = sct.entryIterator();
+		int i = 0;
+		while (it.hasNext() && i < size) {
+			Entry<Key, Object> e = it.next();
+			keys[i] = e.getKey();
+			values[i] = e.getValue();
+			i++;
+		}
+		mappingsSourceKeys = keys;
+		mappingsSourceValues = values;
+	}
+
+	private boolean mappingsSourceChanged(Object o) {
+		if (o != mappingsSource) return true;
+		if (!(o instanceof Struct)) return false;
+		Struct sct = (Struct) o;
+		Key[] keys = mappingsSourceKeys;
+		Object[] values = mappingsSourceValues;
+		if (keys == null || values == null) return sct.size() > 0;
+		if (sct.size() != keys.length) return true;
+		for (int i = 0; i < keys.length; i++) {
+			if (sct.get(keys[i], MAPPINGS_MISSING) != values[i]) return true;
+		}
+		return false;
+	}
+
 	private static Mapping[] mergeMappings(Mapping[] base, Mapping[] add) {
-		java.util.List<Mapping> list = new java.util.ArrayList<Mapping>();
+		if (base == null || base.length == 0) return add;
+		if (add == null || add.length == 0) return base;
+		java.util.List<Mapping> list = new java.util.ArrayList<Mapping>(add.length + base.length);
 		for (Mapping m: add) list.add(m);
 		for (Mapping m: base) {
 			boolean found = false;
@@ -1163,20 +1203,6 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 			if (!found) list.add(m);
 		}
 		return ConfigUtil.sort(list.toArray(new Mapping[list.size()]));
-	}
-
-	private static int mappingsSignature(Object o) {
-		Struct sct = Caster.toStruct(o, null);
-		if (sct == null) return 0;
-		int h = 1;
-		java.util.Iterator<java.util.Map.Entry<Key, Object>> it = sct.entryIterator();
-		while (it.hasNext()) {
-			java.util.Map.Entry<Key, Object> e = it.next();
-			h = 31 * h + e.getKey().getString().toLowerCase().hashCode();
-			Object v = e.getValue();
-			h = 31 * h + (v == null ? 0 : v.toString().hashCode());
-		}
-		return 31 * h + sct.size();
 	}
 
 	@Override
@@ -1681,8 +1707,8 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 		initMappings = true;
 		this.mappings = mappings;
 		// LDEV-4031: remember this.mappings as it is now, so later changes to it are picked up by getMappings()
-		mappingsSource = get(component, KeyConstants._mappings, null);
-		mappingsSignature = mappingsSignature(mappingsSource);
+		mappingsExplicitSet = mappings;
+		rememberMappingsSource(get(component, KeyConstants._mappings, null));
 		mappingsExplicit = true;
 	}
 
