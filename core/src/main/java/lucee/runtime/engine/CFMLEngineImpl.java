@@ -684,8 +684,9 @@ public final class CFMLEngineImpl implements CFMLEngine {
 	 * extension is a legacy thing, extensions without a mapping have none).
 	 */
 	public static ExtensionDefintion getRequiredExtension(InfoImpl info, RHExtension rhe) {
-		List<ExtensionDefintion> reqExt = new ArrayList<ExtensionDefintion>(info.getRequiredExtension());
-		reqExt.addAll(info.getMinimalExtension());
+		// not gated by the disable settings, without a replacement the invalid extension would be removed
+		List<ExtensionDefintion> reqExt = new ArrayList<ExtensionDefintion>(info.getDefinedRequiredExtension());
+		reqExt.addAll(info.getDefinedMinimalExtension());
 		for (ExtensionDefintion ed: reqExt) {
 			if (rhe.same(ed)) return ed;
 		}

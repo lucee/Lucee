@@ -494,6 +494,22 @@
 		"default": true
 	},
 	{
+		"sysprop": "lucee.extensions.require.disable",
+		"envvar": "LUCEE_EXTENSIONS_REQUIRE_DISABLE",
+		"desc": "Ignores only the manifest's Require-Extension entries: they are not installed or updated on startup and set no minimum version. Only relevant with lucee.extensions.config.only=false. The manifest of Lucee 9 lists no extension in Require-Extension. Default false",
+		"category": "extensions",
+		"type": "boolean",
+		"default": false
+	},
+	{
+		"sysprop": "lucee.extensions.minimal.disable",
+		"envvar": "LUCEE_EXTENSIONS_MINIMAL_DISABLE",
+		"desc": "Ignores only the manifest's Minimal-Extension entries: an installed extension in a lower version is neither rejected nor replaced because of them. An extension that cannot be loaded at all is still replaced by the listed version instead of being removed. Only relevant with lucee.extensions.config.only=false, with the default true the list updates nothing anyway. Default false",
+		"category": "extensions",
+		"type": "boolean",
+		"default": false
+	},
+	{
 		"sysprop": "lucee.fileupload.allow.mimetype.detection",
 		"envvar": "LUCEE_FILEUPLOAD_ALLOW_MIMETYPE_DETECTION",
 		"desc": "Boolean value that enables detecting the mime type for unknown file uploads (using the built-in detector or the one defined by an extension like the MimeType extension)",

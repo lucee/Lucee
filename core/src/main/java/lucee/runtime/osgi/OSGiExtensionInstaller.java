@@ -196,14 +196,19 @@ public final class OSGiExtensionInstaller {
 	}
 
 	private static ExtensionDefintion findRequired(ConfigServerImpl cs) {
-		List<ExtensionDefintion> required = ((InfoImpl) ConfigUtil.getEngine(cs).getInfo()).getRequiredExtension();
+		InfoImpl info = (InfoImpl) ConfigUtil.getEngine(cs).getInfo();
+		// the defined lists, disabling a header must not disable the installation on demand
+		List<ExtensionDefintion> required = info.getDefinedRequiredExtension();
 		if (required == null) required = new ArrayList<ExtensionDefintion>();
 		for (ExtensionDefintion ed: required) {
 			if (ed.getGroupId() != null && ed.getArtifactId() != null && GROUP_ID.equalsIgnoreCase(ed.getGroupId()) && ARTIFACT_ID.equalsIgnoreCase(ed.getArtifactId())) return ed;
 			if (ed.getCoordinate(cs, false) != null && GROUP_ID.equalsIgnoreCase(ed.getCoordinate(cs, false).groupId)
 					&& ARTIFACT_ID.equalsIgnoreCase(ed.getCoordinate(cs, false).artifactId)) return ed;
 		}
-		return ((InfoImpl) ConfigUtil.getEngine(cs).getInfo()).getMinimalExtension(GROUP_ID, ARTIFACT_ID);
+		for (ExtensionDefintion ed: info.getDefinedMinimalExtension()) {
+			if (GROUP_ID.equalsIgnoreCase(ed.getGroupId()) && ARTIFACT_ID.equalsIgnoreCase(ed.getArtifactId())) return ed;
+		}
+		return null;
 	}
 
 	private static RHExtension findInstalled(ConfigPro cs) {

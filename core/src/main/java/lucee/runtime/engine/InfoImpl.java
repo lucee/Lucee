@@ -27,6 +27,7 @@ import java.util.Dictionary;
 import java.util.List;
 import java.util.Locale;
 
+import lucee.commons.io.SystemUtil;
 import lucee.loader.util.VersionImpl;
 import lucee.runtime.config.maven.Version;
 
@@ -147,6 +148,15 @@ public final class InfoImpl implements Info {
 	}
 
 	public List<ExtensionDefintion> getRequiredExtension() {
+		if (isDisabled("lucee.extensions.require.disable")) return new ArrayList<ExtensionDefintion>();
+		return getDefinedRequiredExtension();
+	}
+
+	/**
+	 * the entries of Require-Extension, also when the header is disabled, to look up the version of an
+	 * extension that gets installed on demand or replaced because it cannot be loaded at all
+	 */
+	public List<ExtensionDefintion> getDefinedRequiredExtension() {
 		if (requiredExtensions == null) {
 			this.requiredExtensions = RHExtension.toExtensionDefinitions(requiredExtensionsRaw);
 		}
@@ -159,6 +169,15 @@ public final class InfoImpl implements Info {
 	 * replaced by the version of the list.
 	 */
 	public List<ExtensionDefintion> getMinimalExtension() {
+		if (isDisabled("lucee.extensions.minimal.disable")) return new ArrayList<ExtensionDefintion>();
+		return getDefinedMinimalExtension();
+	}
+
+	/**
+	 * the entries of Minimal-Extension, also when the header is disabled, to replace an installed extension
+	 * that cannot be loaded at all
+	 */
+	public List<ExtensionDefintion> getDefinedMinimalExtension() {
 		if (minimalExtensions == null) {
 			// the entries are only Maven coordinates (group:artifact:version[:lite]), they are not resolved, resolving an
 			// entry can download the extension just to read its id
@@ -186,6 +205,10 @@ public final class InfoImpl implements Info {
 			if (groupId.equalsIgnoreCase(ed.getGroupId()) && artifactId.equalsIgnoreCase(ed.getArtifactId())) return ed;
 		}
 		return null;
+	}
+
+	private static boolean isDisabled(String name) {
+		return Caster.toBooleanValue(SystemUtil.getSystemPropOrEnvVar(name, null), false);
 	}
 
 	@Override
