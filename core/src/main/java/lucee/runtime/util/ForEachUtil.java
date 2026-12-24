@@ -20,6 +20,7 @@ package lucee.runtime.util;
 
 import java.util.Enumeration;
 import java.util.Iterator;
+import java.util.NoSuchElementException;
 
 import lucee.commons.lang.ClassUtil;
 import lucee.runtime.exp.CasterException;
@@ -27,6 +28,7 @@ import lucee.runtime.exp.PageException;
 import lucee.runtime.java.JavaObject;
 import lucee.runtime.op.Caster;
 import lucee.runtime.op.Decision;
+import lucee.runtime.type.Array;
 import lucee.runtime.type.Collection;
 import lucee.runtime.type.ForEachIteratorable;
 import lucee.runtime.type.Iteratorable;
@@ -50,10 +52,14 @@ public final class ForEachUtil {
 	}
 
 	public static Iterator forEach(Object o) throws PageException {
-		if (o instanceof ForEachIteratorable) return ((ForEachIteratorable) o).getIterator();
+		// LDEV-38: script for-in skips undefined/null array elements, like <cfloop array>
+		if (o instanceof ForEachIteratorable) {
+			Iterator it = ((ForEachIteratorable) o).getIterator();
+			return o instanceof Array ? new SkipNullIterator(it) : it;
+		}
 
 		// every are is handled with ForEachIteratorable
-		if (Decision.isArray(o)) return Caster.toArray(o).getIterator();
+		if (Decision.isArray(o)) return new SkipNullIterator(Caster.toArray(o).getIterator());
 
 		Iterator it = _toIterator(o);
 		if (it != null) return it;
@@ -118,4 +124,50 @@ public final class ForEachUtil {
 		}
 	}
 
+
+	/**
+	 * LDEV-38 iterator that skips null elements (sparse gaps and stored nulls), matching <cfloop array>
+	 */
+	static final class SkipNullIterator implements Iterator {
+
+		private final Iterator it;
+		private Object next;
+		private boolean hasNext;
+
+		SkipNullIterator(Iterator it) {
+			this.it = it;
+			advance();
+		}
+
+		private void advance() {
+			hasNext = false;
+			next = null;
+			while (it.hasNext()) {
+				Object o = it.next();
+				if (o != null) {
+					next = o;
+					hasNext = true;
+					return;
+				}
+			}
+		}
+
+		@Override
+		public boolean hasNext() {
+			return hasNext;
+		}
+
+		@Override
+		public Object next() {
+			if (!hasNext) throw new NoSuchElementException();
+			Object o = next;
+			advance();
+			return o;
+		}
+
+		@Override
+		public void remove() {
+			it.remove();
+		}
+	}
 }
