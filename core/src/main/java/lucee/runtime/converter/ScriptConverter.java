@@ -303,7 +303,7 @@ public final class ScriptConverter extends ConverterSupport {
 			while (it.hasNext()) {
 				e = it.next();
 				member = e.getValue();
-				if (member instanceof UDF) continue;
+				if (member instanceof UDF && !isRuntimeMixin(c, e.getKey(), member)) continue; // LDEV-3473: keep functions added at runtime
 				if (doIt) sb.append(',');
 				doIt = true;
 				sb.append(QUOTE_CHR);
@@ -361,6 +361,26 @@ public final class ScriptConverter extends ConverterSupport {
 		sb.append(")");
 		// sb.append("");
 		// throw new ConverterException("can't serialize a component "+component.getDisplayName());
+	}
+
+	/**
+	 * LDEV-3473: a UDF in the this scope that was added at runtime (mixin): owned by another component,
+	 * or one of the component's own functions stored under a different key.
+	 */
+	private static boolean isRuntimeMixin(Component c, Key key, Object member) {
+		if (!(member instanceof UDF)) return false;
+		UDF udf = (UDF) member;
+		Component owner = udf.getOwnerComponent();
+		if (owner == null) return true;
+		boolean ownFunction = false;
+		for (Component cc = c; cc != null; cc = cc.getBaseComponent()) {
+			if (cc.getPageSource() == owner.getPageSource()) {
+				ownFunction = true;
+				break;
+			}
+		}
+		if (!ownFunction) return true;
+		return !key.getString().equalsIgnoreCase(udf.getFunctionName());
 	}
 
 	/**
