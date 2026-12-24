@@ -141,6 +141,8 @@ public final class JsonLayout extends AbstractStringLayout { // TODO <Serializab
 			}
 
 			root.setEL("thread", event.getThreadName());
+			root.setEL("threadId", event.getThreadId());
+			root.setEL("threadPriority", event.getThreadPriority());
 			root.setEL("level", event.getLevel().name());
 
 			// name
@@ -211,15 +213,6 @@ public final class JsonLayout extends AbstractStringLayout { // TODO <Serializab
 						contextMap.setEL(e.getKey(), e.getValue());
 					}
 				}
-			}
-
-			// thread
-			{
-				Thread thread = Thread.currentThread();
-				Struct th = util.createStruct("linked");
-				th.setEL("id", thread.getId());
-				th.setEL("priority", thread.getPriority());
-				root.setEL("thread", th);
 			}
 
 			if (this.locationInfo) {
