@@ -870,17 +870,26 @@ public final class StringUtil {
 	}
 
 	public static String replace(PageContext pc, String input, String find, UDF udf, boolean firstOnly) throws PageException {
+		return replace(pc, input, find, udf, firstOnly, 0);
+	}
+
+	/**
+	 * like {@link #replace(PageContext, String, String, UDF, boolean)}, but only occurrences at or after
+	 * fromIndex (0 based) are replaced, the callback still gets the index in and the whole input
+	 */
+	public static String replace(PageContext pc, String input, String find, UDF udf, boolean firstOnly, int fromIndex) throws PageException {
 		int len;
 		if ((len = find.length()) == 0) return input;
 
 		StringBuilder sb = new StringBuilder();
 		String repl;
-		int index, last = 0;
-		while ((index = input.indexOf(find, last)) != -1) {
+		int index, last = 0, from = Math.max(fromIndex, 0);
+		while ((index = input.indexOf(find, from)) != -1) {
 			sb.append(input.substring(last, index));
 			repl = Caster.toString(udf.call(pc, new Object[] { find, index, input }, true));
 			sb.append(repl);
 			last = index + len;
+			from = last;
 			if (firstOnly) break;
 		}
 		if (last < input.length()) sb.append(input.substring(last));
