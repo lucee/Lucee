@@ -303,14 +303,22 @@ public final class ScriptConverter extends ConverterSupport {
 			while (it.hasNext()) {
 				e = it.next();
 				member = e.getValue();
-				if (member instanceof UDF && !isRuntimeMixin(c, e.getKey(), member)) continue; // LDEV-3473: keep functions added at runtime
+				boolean mixin = member instanceof UDF && isRuntimeMixin(c, e.getKey(), member); // LDEV-3473: keep functions added at runtime
+				if (member instanceof UDF && !mixin) continue;
+				String mixinValue = null;
+				if (mixin) {
+					// a mixin that can't be serialized (e.g. a closure capturing a non serializable object) is left out, as before
+					mixinValue = serializeMixin(c, e.getKey(), member, done);
+					if (mixinValue == null) continue;
+				}
 				if (doIt) sb.append(',');
 				doIt = true;
 				sb.append(QUOTE_CHR);
 				sb.append(escape(e.getKey().getString()));
 				sb.append(QUOTE_CHR);
 				sb.append(':');
-				_serializeAt(".this." + e.getKey().getString(), member, sb, done);
+				if (mixin) sb.append(mixinValue);
+				else _serializeAt(".this." + e.getKey().getString(), member, sb, done);
 			}
 			sb.append("}");
 			deep--;
@@ -381,6 +389,33 @@ public final class ScriptConverter extends ConverterSupport {
 		}
 		if (!ownFunction) return true;
 		return !key.getString().equalsIgnoreCase(udf.getFunctionName());
+	}
+
+	/**
+	 * LDEV-3473: serializes a runtime mixin on its own, returns null (and logs) when it can't be serialized.
+	 */
+	private String serializeMixin(Component c, Key key, Object member, Set<Object> done) {
+		StringBuilder tmp = new StringBuilder();
+		int savedDeep = deep;
+		int savedPath = path.size();
+		try {
+			_serializeAt(".this." + key.getString(), member, tmp, done);
+			return tmp.toString();
+		}
+		catch (Throwable t) {
+			ExceptionUtil.rethrowIfNecessary(t);
+			deep = savedDeep;
+			while (path.size() > savedPath) path.remove(path.size() - 1);
+			try {
+				lucee.commons.io.log.Log log = ThreadLocalPageContext.getLog("application");
+				if (log != null) log.warn("serialize", "function [" + key.getString() + "] of component [" + c.getAbsName()
+						+ "] can't be serialized and is left out: " + t.getClass().getName() + ": " + t.getMessage());
+			}
+			catch (Throwable ignore) {
+				ExceptionUtil.rethrowIfNecessary(ignore);
+			}
+			return null;
+		}
 	}
 
 	/**
