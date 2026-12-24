@@ -326,6 +326,10 @@ public final class DebuggerImpl implements Debugger {
 		queries.add(new QueryResultEntryImpl(qr, datasource, name, sql, recordcount, tl, time));
 	}
 
+	public void addQuery(QueryResult qr, boolean keepQueryResult, String datasource, String name, SQL sql, int recordcount, TemplateLine tl, long time) {
+		queries.add(new QueryResultEntryImpl(qr, keepQueryResult, datasource, name, sql, recordcount, tl, time));
+	}
+
 	public void addQuery(long time) {
 		queryTime += time;
 	}
