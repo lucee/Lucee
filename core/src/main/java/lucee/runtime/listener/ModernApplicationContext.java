@@ -175,6 +175,9 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 
 	private Mapping[] mappings;
 	private boolean initMappings;
+	private Object mappingsSource; // LDEV-4031
+	private int mappingsSignature; // LDEV-4031
+	private boolean mappingsExplicit; // LDEV-4031
 	private boolean initCustomTypes;
 	private boolean initMailListener;
 	private boolean initQueryListener;
@@ -1123,13 +1126,57 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 	@Override
 	public Mapping[] getMappings() {
 		if (!initMappings) {
-			Object o = get(component, KeyConstants._mappings, null);
-			if (o != null) {
-				mappings = AppListenerUtil.toMappingsIgnoreInvalid(config, o, getSource());
+			mappingsSource = get(component, KeyConstants._mappings, null);
+			if (mappingsSource != null) {
+				mappings = AppListenerUtil.toMappingsIgnoreInvalid(config, mappingsSource, getSource());
 			}
+			mappingsSignature = mappingsSignature(mappingsSource);
 			initMappings = true;
 		}
+		// LDEV-4031: this.mappings changed after the mappings were read (e.g. in onRequestStart/onRequest, after an expandPath)
+		else {
+			Object o = get(component, KeyConstants._mappings, null);
+			int sig = mappingsSignature(o);
+			if (mappingsExplicit ? o != mappingsSource : (o != mappingsSource || sig != mappingsSignature)) {
+				boolean merge = mappingsExplicit && mappings != null;
+				mappingsSource = o;
+				mappingsSignature = sig;
+				Mapping[] fromThis = o == null ? null : AppListenerUtil.toMappingsIgnoreInvalid(config, o, getSource());
+				// mappings set by application action="update" are kept, this.mappings is added on top
+				mappings = merge && fromThis != null ? mergeMappings(mappings, fromThis) : fromThis;
+			}
+		}
 		return mappings;
+	}
+
+	private static Mapping[] mergeMappings(Mapping[] base, Mapping[] add) {
+		java.util.List<Mapping> list = new java.util.ArrayList<Mapping>();
+		for (Mapping m: add) list.add(m);
+		for (Mapping m: base) {
+			boolean found = false;
+			for (Mapping n: add) {
+				if (n.getVirtualLowerCase().equals(m.getVirtualLowerCase())) {
+					found = true;
+					break;
+				}
+			}
+			if (!found) list.add(m);
+		}
+		return ConfigUtil.sort(list.toArray(new Mapping[list.size()]));
+	}
+
+	private static int mappingsSignature(Object o) {
+		Struct sct = Caster.toStruct(o, null);
+		if (sct == null) return 0;
+		int h = 1;
+		java.util.Iterator<java.util.Map.Entry<Key, Object>> it = sct.entryIterator();
+		while (it.hasNext()) {
+			java.util.Map.Entry<Key, Object> e = it.next();
+			h = 31 * h + e.getKey().getString().toLowerCase().hashCode();
+			Object v = e.getValue();
+			h = 31 * h + (v == null ? 0 : v.toString().hashCode());
+		}
+		return 31 * h + sct.size();
 	}
 
 	@Override
@@ -1633,6 +1680,10 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 	public void setMappings(Mapping[] mappings) {
 		initMappings = true;
 		this.mappings = mappings;
+		// LDEV-4031: remember this.mappings as it is now, so later changes to it are picked up by getMappings()
+		mappingsSource = get(component, KeyConstants._mappings, null);
+		mappingsSignature = mappingsSignature(mappingsSource);
+		mappingsExplicit = true;
 	}
 
 	@Override
