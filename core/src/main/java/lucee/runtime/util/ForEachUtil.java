@@ -126,22 +126,25 @@ public final class ForEachUtil {
 
 
 	/**
-	 * LDEV-38 iterator that skips null elements (sparse gaps and stored nulls), matching <cfloop array>
+	 * LDEV-38 iterator that skips null elements (sparse gaps and stored nulls), matching <cfloop array>.
+	 * The next element is looked up lazily in hasNext() (or in next() if hasNext() was not called), so
+	 * changes the loop body makes to later elements are seen, as with the plain array iterator.
 	 */
 	static final class SkipNullIterator implements Iterator {
 
 		private final Iterator it;
 		private Object next;
+		private boolean looked;
 		private boolean hasNext;
 
 		SkipNullIterator(Iterator it) {
 			this.it = it;
-			advance();
 		}
 
-		private void advance() {
+		private void lookAhead() {
+			if (looked) return;
+			looked = true;
 			hasNext = false;
-			next = null;
 			while (it.hasNext()) {
 				Object o = it.next();
 				if (o != null) {
@@ -154,14 +157,17 @@ public final class ForEachUtil {
 
 		@Override
 		public boolean hasNext() {
+			lookAhead();
 			return hasNext;
 		}
 
 		@Override
 		public Object next() {
+			lookAhead();
 			if (!hasNext) throw new NoSuchElementException();
 			Object o = next;
-			advance();
+			next = null;
+			looked = false;
 			return o;
 		}
 

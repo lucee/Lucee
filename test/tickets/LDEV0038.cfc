@@ -78,6 +78,62 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
 			expect( last ).toBe( "c" );
 		});
 
+		it( title="#arguments.mode#: body changing the next element is seen", body=function() {
+			var a = [ "a", "b", "c" ];
+			var result = [];
+			for ( var e in a ) {
+				arrayAppend( result, e );
+				if ( arrayLen( result ) == 1 ) a[ 2 ] = "CHANGED";
+			}
+			expect( result ).toBe( [ "a", "CHANGED", "c" ] );
+
+			var b = [ "a", "b", "c" ];
+			var tagResult = [];
+			loop array=b item="local.v" {
+				arrayAppend( tagResult, v );
+				if ( arrayLen( tagResult ) == 1 ) b[ 2 ] = "CHANGED";
+			}
+			expect( tagResult ).toBe( [ "a", "CHANGED", "c" ] );
+		});
+
+		it( title="#arguments.mode#: body deleting the next element is seen", body=function() {
+			var a = [ "a", "b", "c" ];
+			var result = [];
+			for ( var e in a ) {
+				arrayAppend( result, e );
+				if ( arrayLen( result ) == 1 ) arrayDeleteAt( a, 2 );
+			}
+			expect( result ).toBe( [ "a", "c" ] );
+
+			var b = [ "a", "b", "c" ];
+			var tagResult = [];
+			loop array=b item="local.v" {
+				arrayAppend( tagResult, v );
+				if ( arrayLen( tagResult ) == 1 ) arrayDeleteAt( b, 2 );
+			}
+			expect( tagResult ).toBe( [ "a", "c" ] );
+		});
+
+		it( title="#arguments.mode#: body setting the next element to null skips it", body=function() {
+			var a = [ "a", "b", "c" ];
+			var result = [];
+			for ( var e in a ) {
+				arrayAppend( result, e );
+				if ( arrayLen( result ) == 1 ) a[ 2 ] = nullValue();
+			}
+			expect( result ).toBe( [ "a", "c" ] );
+		});
+
+		it( title="#arguments.mode#: array ending in null elements", body=function() {
+			var a = [ "a", "b" ];
+			a[ 3 ] = nullValue();
+			a[ 4 ] = nullValue();
+			expect( scriptForIn( a ) ).toBe( "[a][b]" );
+			var allNull = [];
+			allNull[ 2 ] = nullValue();
+			expect( scriptForIn( allNull ) ).toBe( "" );
+		});
+
 		it( title="#arguments.mode#: structs with null values are still visited", body=function() {
 			var s = [ "one": "one", "two": nullValue(), "three": "three" ];
 			var keys = [];
