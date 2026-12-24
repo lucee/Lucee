@@ -767,7 +767,8 @@ public final class Query extends BodyTagTryCatchFinallyImpl {
 				boolean logdb = ((PageContextImpl) pageContext).hasDebugOptions(ConfigPro.DEBUG_DATABASE);
 				if (logdb) {
 					boolean debugUsage = DebuggerImpl.debugQueryUsage(pageContext, queryResult);
-					di.addQuery(debugUsage ? queryResult : null, data.datasource != null ? data.datasource.getName() : null, data.name, sqlQuery, queryResult.getRecordcount(), tl,
+					// always pass the query result so the cache type is recorded, but only keep a reference to it when query usage debugging is enabled
+					di.addQuery(queryResult, debugUsage, data.datasource != null ? data.datasource.getName() : null, data.name, sqlQuery, queryResult.getRecordcount(), tl,
 							exe);
 				}
 				else {

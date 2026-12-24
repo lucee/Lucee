@@ -33,6 +33,7 @@ public final class QueryResultEntryImpl implements QueryEntry {
 	private final int recordcount;
 	private final String datasource;
 	private final QueryResult qr;
+	private final String cacheType;
 	private final long startTime;
 	private TemplateLine tl;
 
@@ -56,6 +57,24 @@ public final class QueryResultEntryImpl implements QueryEntry {
 		this.sql = sql;
 		this.exe = exe;
 		this.qr = qr;
+		// snapshot the cache type, the query result may be changed or not kept afterwards
+		this.cacheType = qr == null ? null : qr.getCacheType();
+	}
+
+	/**
+	 * @param qr
+	 * @param keepQueryResult keep a reference to the query result (needed for query usage debugging)
+	 */
+	public QueryResultEntryImpl(QueryResult qr, boolean keepQueryResult, String datasource, String name, SQL sql, int recordcount, TemplateLine tl, long exe) {
+		this.startTime = System.currentTimeMillis() - (exe / 1000000);
+		this.datasource = datasource;
+		this.recordcount = recordcount;
+		this.name = name;
+		this.tl = tl;
+		this.sql = sql;
+		this.exe = exe;
+		this.cacheType = qr == null ? null : qr.getCacheType();
+		this.qr = keepQueryResult ? qr : null;
 	}
 
 	@Override
@@ -115,6 +134,6 @@ public final class QueryResultEntryImpl implements QueryEntry {
 
 	@Override
 	public String getCacheType() {
-		return qr == null ? null : qr.getCacheType();
+		return cacheType;
 	}
 }
