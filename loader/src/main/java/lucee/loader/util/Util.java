@@ -618,7 +618,7 @@ public final class Util {
 	}
 
 	public static void rethrowIfNecessary(Throwable t) {
-		if (isThreadDeath(t)) throw (Error) t; // never catch a ThreadDeath
+		if (isThreadDeath(t)) throw (ThreadDeath) unwrap(t); // never catch a ThreadDeath
 	}
 
 	private static Throwable unwrap(Throwable t) {
