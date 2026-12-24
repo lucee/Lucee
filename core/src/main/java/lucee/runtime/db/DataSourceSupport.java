@@ -116,17 +116,20 @@ public abstract class DataSourceSupport implements DataSourcePro, Cloneable, Ser
 		this.secretRefs = secretRefs;
 	}
 
-	private final DataSourceSecretRefs.ConnectionStringResolver connStrResolver = new DataSourceSecretRefs.ConnectionStringResolver() {
-		@Override
-		public String resolveConnectionString(Config config, String resolvedUser, String resolvedPass) {
-			return DataSourceSupport.this.resolveConnectionString(config, resolvedUser, resolvedPass);
-		}
+	// not a field, a datasource has to stay serializable
+	private DataSourceSecretRefs.ConnectionStringResolver createConnectionStringResolver() {
+		return new DataSourceSecretRefs.ConnectionStringResolver() {
+			@Override
+			public String resolveConnectionString(Config config, String resolvedUser, String resolvedPass) {
+				return DataSourceSupport.this.resolveConnectionString(config, resolvedUser, resolvedPass);
+			}
 
-		@Override
-		public String getConnectionStringTranslated() {
-			return DataSourceSupport.this.getConnectionStringTranslated();
-		}
-	};
+			@Override
+			public String getConnectionStringTranslated() {
+				return DataSourceSupport.this.getConnectionStringTranslated();
+			}
+		};
+	}
 
 	protected String resolveConnectionString(Config config, String resolvedUser, String resolvedPass) {
 		return getConnectionStringTranslated();
@@ -145,6 +148,7 @@ public abstract class DataSourceSupport implements DataSourcePro, Cloneable, Ser
 			Config cfg = ThreadLocalPageContext.getConfig(config);
 			boolean useDsUser = (user == null);
 			boolean useDsPass = (pass == null);
+			DataSourceSecretRefs.ConnectionStringResolver connStrResolver = createConnectionStringResolver();
 			DataSourceSecretRefs.Resolved first = refs.resolve(cfg, name, useDsUser, useDsUser ? username : user, useDsPass, useDsPass ? password : pass, connStrResolver);
 			String resolvedUser = first.username;
 			String resolvedPass = first.password;

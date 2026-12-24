@@ -81,6 +81,13 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="config,datasource,
 				}
 			});
 
+			it( "keeps a datasource with {secret:} serializable", function() {
+				var def = makeH2Def( "ldev7170ser", "sa", "{secret:#variables.providerName#:dbpass}" );
+				var loaded = ConfigFactoryImpl::loadDataSources( variables.config, { dataSources: { ldev7170ser: def } } );
+				var copy = objectLoad( objectSave( loaded.get( "ldev7170ser" ) ) );
+				expect( isNull( copy.getSecretRefs() ) ).toBeFalse();
+			});
+
 			it( "re-resolves, refreshes provider, and retries once when the DB password rotates", function() {
 				fileWrite( variables.propsFile, "dbpass=" & variables.initialPass & chr( 10 ) & "prod.dbpass=" & variables.initialPass & chr( 10 ) );
 				variables.provider.refresh();

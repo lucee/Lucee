@@ -54,8 +54,6 @@ public final class DataSourceSecretRefs implements Serializable {
 
 	private final AtomicLong lastRefresh = new AtomicLong(0L);
 	private volatile long refreshThrottleMs = DEFAULT_REFRESH_THROTTLE_MS;
-	// LDEV-7170 review: concurrent callers wait for a running refresh instead of being throttled while it is still in flight
-	private final Object refreshLock = new Object();
 
 	public DataSourceSecretRefs(String username, String password, String host, String port, String database, String connStr, Map<Key, String> custom) {
 		this.username = username;
@@ -313,7 +311,8 @@ public final class DataSourceSecretRefs implements Serializable {
 	 * @return true if at least one provider was refreshed, false if throttled or no provider found
 	 */
 	public boolean refreshProviders(Config config, String dsName) {
-		synchronized (refreshLock) {
+		// LDEV-7170 review: concurrent callers wait for a running refresh instead of being throttled while it is still in flight
+		synchronized (lastRefresh) {
 			long prev = lastRefresh.get();
 			if (prev > 0 && (System.currentTimeMillis() - prev) < refreshThrottleMs) {
 				return false;
