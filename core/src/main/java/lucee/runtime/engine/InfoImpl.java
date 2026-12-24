@@ -31,6 +31,7 @@ import lucee.loader.util.VersionImpl;
 import lucee.runtime.config.maven.Version;
 
 import lucee.Info;
+import lucee.commons.io.SystemUtil;
 import lucee.commons.lang.ExceptionUtil;
 import lucee.commons.lang.StringUtil;
 import lucee.runtime.config.Constants;
@@ -67,6 +68,7 @@ public final class InfoImpl implements Info {
 	public String requiredExtensionsRaw;
 	private List<ExtensionDefintion> minimalExtensions;
 	private String minimalExtensionsRaw;
+	private final Boolean extensionsConfigOnlyManifest;
 
 	public InfoImpl(Version version, Dictionary<String, String> headers) {
 
@@ -98,6 +100,10 @@ public final class InfoImpl implements Info {
 		else {
 			this.minimalExtensionsRaw = str;
 		}
+
+		// LDEV-6951 optional manifest override for the default of lucee.extensions.config.only
+		str = headers.get("Extensions-Config-Only");
+		this.extensionsConfigOnlyManifest = StringUtil.isEmpty(str, true) ? null : Caster.toBoolean(str, null);
 	}
 
 	public static long parseDateTime(String dateStr) {
@@ -144,6 +150,31 @@ public final class InfoImpl implements Info {
 	@Override
 	public lucee.runtime.config.maven.Version getVersion() {
 		return version;
+	}
+
+	/**
+	 * LDEV-6951 default value of lucee.extensions.config.only when neither system property nor env var is
+	 * set: explicit manifest header Extensions-Config-Only wins, otherwise false when Require-Extension is
+	 * non-empty (e.g. a custom-built lucee.jar), true when it is empty (standard Lucee 9 jar).
+	 */
+	public boolean getExtensionsConfigOnlyDefault() {
+		if (extensionsConfigOnlyManifest != null) return extensionsConfigOnlyManifest.booleanValue();
+		return StringUtil.isEmpty(requiredExtensionsRaw, true);
+	}
+
+	/**
+	 * LDEV-6951 effective value of lucee.extensions.config.only / LUCEE_EXTENSIONS_CONFIG_ONLY for this
+	 * core: an explicit system property or environment variable always wins over the manifest default.
+	 */
+	public boolean isExtensionsConfigOnly() {
+		return isExtensionsConfigOnly(this);
+	}
+
+	public static boolean isExtensionsConfigOnly(Info info) {
+		boolean def = info instanceof InfoImpl ? ((InfoImpl) info).getExtensionsConfigOnlyDefault() : true;
+		String val = SystemUtil.getSystemPropOrEnvVar("lucee.extensions.config.only", null);
+		if (StringUtil.isEmpty(val, true)) return def;
+		return Caster.toBooleanValue(val, def);
 	}
 
 	public List<ExtensionDefintion> getRequiredExtension() {

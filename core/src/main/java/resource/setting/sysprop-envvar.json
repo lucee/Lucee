@@ -487,7 +487,7 @@
 	{
 		"sysprop": "lucee.extensions.config.only",
 		"envvar": "LUCEE_EXTENSIONS_CONFIG_ONLY",
-		"desc": "Controls whether the manifest's Require-Extension and Minimal-Extension entries are honoured on startup. When true (the default since Lucee 9), they are ignored: only the config file and the lucee.extensions env var drive installs, Lucee installs and changes nothing on its own. An installed extension that cannot be loaded at all (core or loader version) is still replaced by the version of these headers. Set to false to install Require-Extension and to reject and update extensions older than Require-Extension or Minimal-Extension",
+		"desc": "Controls whether the manifest's Require-Extension and Minimal-Extension entries are honoured on startup. When true (the default for standard Lucee 9 jars), they are ignored: only the config file and the lucee.extensions env var drive installs, Lucee installs and changes nothing on its own. Defaults to false when the manifest defines Require-Extension (for example a custom-built lucee.jar) or sets Extensions-Config-Only: false; an explicit system property or environment variable always wins. An installed extension that cannot be loaded at all (core or loader version) is still replaced by the version of these headers. Set to false to install Require-Extension and to reject and update extensions older than Require-Extension or Minimal-Extension",
 		"category": "extensions",
 		"type": "boolean",
 		"introduced": "7.0.5.7",
