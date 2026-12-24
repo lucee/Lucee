@@ -475,6 +475,11 @@ public final class ConfigServerImpl implements ConfigServerPro {
 			.systemPropEnvVar("lucee.monitoring.debuggingThread").defaultValue(false).access(SecurityManager.TYPE_DEBUGGING).description("Select this option to also log threads.");
 	private final ConfigValue<Boolean> debuggingThread = new ConfigValue<>(metaDebugOptionsThread);
 
+	public final static Prop<Boolean> metaDebugOptionsServerTiming = Prop.bool().parent("monitoring").keys("debuggingServerTiming")
+			.systemPropEnvVar("lucee.monitoring.debuggingServerTiming").defaultValue(false).access(SecurityManager.TYPE_DEBUGGING)
+			.description("Select this option to return request timings as Server-Timing response headers.");
+	private final ConfigValue<Boolean> debuggingServerTiming = new ConfigValue<>(metaDebugOptionsServerTiming);
+
 	public final static Prop<Boolean> metaSuppressContent = Prop.bool().keys("suppressContent").defaultValue(false)
 			.description("Suppress content written to response stream when a Component is invoked remotely. Only works if the content was not flushed before.");
 	private final ConfigValue<Boolean> suppressContent = new ConfigValue<>(metaSuppressContent);
@@ -6736,6 +6741,15 @@ public final class ConfigServerImpl implements ConfigServerPro {
 		return this;
 	}
 
+	public boolean getDebuggingServerTiming() {
+		return debuggingServerTiming.get(this, root);
+	}
+
+	public ConfigServerImpl resetDebuggingServerTiming() {
+		debuggingServerTiming.reset();
+		return this;
+	}
+
 	// Lucee 7.x system property / environment variable "lucee.debugging.options" (comma separated list of
 	// debug options), still supported as an alias; an option explicitly defined via its own system
 	// property / environment variable or in the "monitoring" config section always wins
@@ -6806,6 +6820,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 		if (getDebuggingImplicitAccess()) options += ConfigPro.DEBUG_IMPLICIT_ACCESS;
 		if (getDebuggingQueryUsage()) options += ConfigPro.DEBUG_QUERY_USAGE;
 		if (getDebuggingThread()) options += ConfigPro.DEBUG_THREAD;
+		if (getDebuggingServerTiming()) options += ConfigPro.DEBUG_SERVER_TIMING;
 		return options;
 	}
 
@@ -6819,6 +6834,7 @@ public final class ConfigServerImpl implements ConfigServerPro {
 		resetDebuggingImplicitAccess();
 		resetDebuggingQueryUsage();
 		resetDebuggingThread();
+		resetDebuggingServerTiming();
 		legacyDebugOptions = null;
 		return this;
 	}

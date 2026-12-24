@@ -1298,6 +1298,7 @@ public final class ClassicApplicationContext extends ApplicationContextSupport {
 					if (cp.hasDebugOptions(ConfigPro.DEBUG_QUERY_USAGE)) d += ConfigPro.DEBUG_QUERY_USAGE;
 					if (cp.hasDebugOptions(ConfigPro.DEBUG_TEMPLATE)) d += ConfigPro.DEBUG_TEMPLATE;
 					if (cp.hasDebugOptions(ConfigPro.DEBUG_THREAD)) d += ConfigPro.DEBUG_THREAD;
+					if (cp.hasDebugOptions(ConfigPro.DEBUG_SERVER_TIMING)) d += ConfigPro.DEBUG_SERVER_TIMING;
 					if (cp.hasDebugOptions(ConfigPro.DEBUG_TIMER)) d += ConfigPro.DEBUG_TIMER;
 					if (cp.hasDebugOptions(ConfigPro.DEBUG_TRACING)) d += ConfigPro.DEBUG_TRACING;
 					debugging = d;

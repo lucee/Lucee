@@ -163,6 +163,7 @@ public final class GetApplicationSettings extends BIF {
 			mon.setEL("debuggingQueryUsage", acs.hasDebugOptions(ConfigPro.DEBUG_QUERY_USAGE));
 			mon.setEL("debuggingTemplate", acs.hasDebugOptions(ConfigPro.DEBUG_TEMPLATE));
 			mon.setEL("debuggingThread", acs.hasDebugOptions(ConfigPro.DEBUG_THREAD));
+			mon.setEL("debuggingServerTiming", acs.hasDebugOptions(ConfigPro.DEBUG_SERVER_TIMING));
 			mon.setEL("debuggingTimer", acs.hasDebugOptions(ConfigPro.DEBUG_TIMER));
 			mon.setEL("debuggingTracing", acs.hasDebugOptions(ConfigPro.DEBUG_TRACING));
 

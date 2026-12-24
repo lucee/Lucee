@@ -2962,6 +2962,7 @@ public final class PageContextImpl extends PageContext {
 				setCFOutputOnly((short) 0);
 			}
 			if (!gatewayContext) {
+				if (hasDebugOptions(ConfigPro.DEBUG_SERVER_TIMING)) DebuggerImpl.addServerTimingHeaders(this);
 				if (show()) {
 					try {
 						listener.onDebug(this);
