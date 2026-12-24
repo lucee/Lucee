@@ -186,6 +186,7 @@ public final class Application extends TagImpl implements DynamicAttributes {
 	private Boolean debuggingImplicitAccess;
 	private Boolean debuggingQueryUsage;
 	private Boolean debuggingThread;
+	private Boolean debuggingServerTiming;
 	private Boolean debuggingTemplate;
 
 	@Override
@@ -291,6 +292,7 @@ public final class Application extends TagImpl implements DynamicAttributes {
 		this.debuggingImplicitAccess = null;
 		this.debuggingQueryUsage = null;
 		this.debuggingThread = null;
+		this.debuggingServerTiming = null;
 		this.debuggingTemplate = null;
 	}
 
@@ -830,6 +832,10 @@ public final class Application extends TagImpl implements DynamicAttributes {
 		debuggingThread = b;
 	}
 
+	public void setDebuggingservertiming(boolean b) {
+		debuggingServerTiming = b;
+	}
+
 	@Override
 	public int doStartTag() throws PageException {
 
@@ -1095,6 +1101,10 @@ public final class Application extends TagImpl implements DynamicAttributes {
 			if (debuggingThread != null) {
 				if (debuggingThread.booleanValue()) appContextSup.setDebugOptions(ConfigPro.DEBUG_THREAD);
 				else appContextSup.remDebugOptions(ConfigPro.DEBUG_THREAD);
+			}
+			if (debuggingServerTiming != null) {
+				if (debuggingServerTiming.booleanValue()) appContextSup.setDebugOptions(ConfigPro.DEBUG_SERVER_TIMING);
+				else appContextSup.remDebugOptions(ConfigPro.DEBUG_SERVER_TIMING);
 			}
 			if (debuggingTimer != null) {
 				if (debuggingTimer.booleanValue()) appContextSup.setDebugOptions(ConfigPro.DEBUG_TIMER);

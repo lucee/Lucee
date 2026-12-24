@@ -880,6 +880,15 @@
 		"introduced": "6.1.0.157"
 	},
 	{
+		"sysprop": "lucee.monitoring.debuggingServerTiming",
+		"envvar": "LUCEE_MONITORING_DEBUGGINGSERVERTIMING",
+		"desc": "Return request timings (total, query) as Server-Timing response headers. Overrides the admin setting when set. The headers are sent to every client, independent of the debug template settings and IP ranges, and include query and datasource names when database debugging is enabled.",
+		"category": "monitoring",
+		"type": "boolean",
+		"default": false,
+		"introduced": "8.0.2"
+	},
+	{
 		"sysprop": "lucee.monitoring.debuggingTemplate",
 		"envvar": "LUCEE_MONITORING_DEBUGGINGTEMPLATE",
 		"desc": "Enable template debugging output. Overrides the admin setting when set.",

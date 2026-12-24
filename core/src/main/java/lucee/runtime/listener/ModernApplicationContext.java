@@ -1235,6 +1235,7 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 				if (ci.hasDebugOptions(ConfigPro.DEBUG_QUERY_USAGE)) this.debugging += ConfigPro.DEBUG_QUERY_USAGE;
 				if (ci.hasDebugOptions(ConfigPro.DEBUG_TEMPLATE)) this.debugging += ConfigPro.DEBUG_TEMPLATE;
 				if (ci.hasDebugOptions(ConfigPro.DEBUG_THREAD)) this.debugging += ConfigPro.DEBUG_THREAD;
+				if (ci.hasDebugOptions(ConfigPro.DEBUG_SERVER_TIMING)) this.debugging += ConfigPro.DEBUG_SERVER_TIMING;
 				if (ci.hasDebugOptions(ConfigPro.DEBUG_TIMER)) this.debugging += ConfigPro.DEBUG_TIMER;
 				if (ci.hasDebugOptions(ConfigPro.DEBUG_TRACING)) this.debugging += ConfigPro.DEBUG_TRACING;
 
@@ -1336,6 +1337,17 @@ public final class ModernApplicationContext extends ApplicationContextSupport {
 						}
 						else {
 							if (hasDebugOptionsNoInit(ConfigPro.DEBUG_THREAD)) debugging -= ConfigPro.DEBUG_THREAD;
+						}
+					}
+
+					// Server-Timing
+					b = Caster.toBoolean(sct.get("debuggingServerTiming", null), null);
+					if (b != null) {
+						if (b.booleanValue()) {
+							if (!hasDebugOptionsNoInit(ConfigPro.DEBUG_SERVER_TIMING)) debugging += ConfigPro.DEBUG_SERVER_TIMING;
+						}
+						else {
+							if (hasDebugOptionsNoInit(ConfigPro.DEBUG_SERVER_TIMING)) debugging -= ConfigPro.DEBUG_SERVER_TIMING;
 						}
 					}
 

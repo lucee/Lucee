@@ -1578,7 +1578,7 @@ component {
 	* @debuggingImplicitAccess this option sets to log all accesses to scopes, queries and threads that happens implicit (cascaded).
 	* @debuggingThread this option sets to log all child threads 
 	*/
-	public void function updateDebug( boolean debug, boolean debuggingDatabase, boolean debuggingQueryUsage, boolean debuggingException, boolean debuggingTracing, boolean debuggingDump, boolean debuggingTimer, boolean debuggingImplicitAccess, boolean debuggingThread ){
+	public void function updateDebug( boolean debug, boolean debuggingDatabase, boolean debuggingQueryUsage, boolean debuggingException, boolean debuggingTracing, boolean debuggingDump, boolean debuggingTimer, boolean debuggingImplicitAccess, boolean debuggingThread, boolean debuggingServerTiming ){
 		var existing = getDebug();
 		admin
 			action="updateDebug"
@@ -1594,6 +1594,7 @@ component {
 			debuggingImplicitAccess=isNull(arguments.debuggingImplicitAccess) || isEmpty(arguments.debuggingImplicitAccess) ? existing.debuggingImplicitAccess : arguments.debuggingImplicitAccess
 			debuggingQueryUsage=isNull(arguments.debuggingQueryUsage) || isEmpty(arguments.debuggingQueryUsage) ? existing.debuggingQueryUsage : arguments.debuggingQueryUsage
 			debuggingThread=isNull(arguments.debuggingThread) || isEmpty(arguments.debuggingThread) ? existing.debuggingThread : arguments.debuggingThread
+			debuggingServerTiming=isNull(arguments.debuggingServerTiming) || isEmpty(arguments.debuggingServerTiming) ? existing.debuggingServerTiming : arguments.debuggingServerTiming
 			remoteClients="#variables.remoteClients#";
 	}
 
@@ -1615,6 +1616,7 @@ component {
 			debuggingImplicitAccess=""
 			debuggingQueryUsage=""
 			debuggingThread=""
+			debuggingServerTiming=""
 			remoteClients="#variables.remoteClients#";
 	}
 

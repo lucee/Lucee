@@ -1640,6 +1640,7 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		sct.set("debuggingImplicitAccess", Caster.toBoolean(config.hasDebugOptions(ConfigPro.DEBUG_IMPLICIT_ACCESS)));
 		sct.set("debuggingQueryUsage", Caster.toBoolean(config.hasDebugOptions(ConfigPro.DEBUG_QUERY_USAGE)));
 		sct.set("debuggingThread", Caster.toBoolean(config.hasDebugOptions(ConfigPro.DEBUG_THREAD)));
+		sct.set("debuggingServerTiming", Caster.toBoolean(config.hasDebugOptions(ConfigPro.DEBUG_SERVER_TIMING)));
 	}
 
 	private void doGetMonitoring() throws PageException {
@@ -1981,6 +1982,8 @@ public final class Admin extends TagImpl implements DynamicAttributes {
 		ConfigServerImpl.metaDebugOptionsImplicitAccess.write(configServer, input, keepDefault);
 		ConfigServerImpl.metaDebugOptionsQueryUsage.write(configServer, input, keepDefault);
 		ConfigServerImpl.metaDebugOptionsThread.write(configServer, input, keepDefault);
+		// only update when passed, so callers that do not know this option (e.g. the admin debug settings page) leave it unchanged
+		if (input.containsKey("debuggingServerTiming")) ConfigServerImpl.metaDebugOptionsServerTiming.write(configServer, input, keepDefault);
 
 		store();
 		ConfigUtil.getConfigServerImpl(config).resetDebugOptions();
