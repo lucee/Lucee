@@ -291,7 +291,7 @@ public final class ExceptionUtil {
 		return new RuntimeException(t);
 	}
 
-	private static Throwable unwrap(Throwable t) {
+	public static Throwable unwrap(Throwable t) {
 		if (t == null) return t;
 		if (t instanceof NativeException) return unwrap(((NativeException) t).getException());
 		Throwable cause = t.getCause();
@@ -310,7 +310,7 @@ public final class ExceptionUtil {
 	 * @param t the thrown Throwable
 	 */
 	public static void rethrowIfNecessary(Throwable t) {
-		if (isThreadDeath(t)) throw (Error) t; // never catch a ThreadDeath
+		if (isThreadDeath(t)) throw (ThreadDeath) unwrap(t); // never catch a ThreadDeath
 	}
 
 	public static TemplateLine getThrowingPosition(PageContext pc, Throwable t) {
