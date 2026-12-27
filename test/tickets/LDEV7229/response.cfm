@@ -1,0 +1,1 @@
+<cfsetting showdebugoutput="false" enablecfoutputonly="true"><cfcontent type="text/plain; charset=utf-8" reset="true"><cfif ( url.mode ?: "" ) eq "chunked"><cfflush></cfif><cfoutput>fictional job finished</cfoutput>

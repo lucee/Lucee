@@ -119,83 +119,85 @@ class ExecutionThread extends ParentThreasRefThread {
 		// execute
 		if (LogUtil.doesInfo(log)) log.info(logName, "calling URL ->[" + url + "]");
 		try {
-			rsp = HTTPEngine.get(new URL(url), user, pass, HTTPEngine.DEFAULT_CONNECT_REQUEST_TIMEOUT, HTTPEngine.DEFAULT_CONNECT_REQUEST_TIMEOUT,
-					HTTPEngine.DEFAULT_CONNECT_REQUEST_TIMEOUT, true, charset, null, proxy, headers.toArray(new Header[headers.size()]), true);
-			if (rsp != null) {
-				int sc = rsp.getStatusCode();
-
-				if (sc >= 200 && sc < 300) {
-					if (LogUtil.doesInfo(log)) log.info(logName, "successfully called URL [" + url + "], response code " + sc);
-				}
-				else log.warn(logName, "called URL [" + url + "] returned response code " + sc);
-			}
-			else log.error(logName, "called URL [" + url + "] with no response!");
-
-		}
-		catch (Exception e) {
 			try {
-				log.log(Log.LEVEL_ERROR, logName, e);
-			}
-			catch (Exception ee) {
-				if (ptrt != null) {
-					ptrt.addParentStacktrace(e);
-					ptrt.addParentStacktrace(ee);
+				rsp = HTTPEngine.get(new URL(url), user, pass, HTTPEngine.DEFAULT_CONNECT_REQUEST_TIMEOUT, HTTPEngine.DEFAULT_CONNECT_REQUEST_TIMEOUT,
+						HTTPEngine.DEFAULT_CONNECT_REQUEST_TIMEOUT, true, charset, null, proxy, headers.toArray(new Header[headers.size()]), true);
+				if (rsp != null) {
+					int sc = rsp.getStatusCode();
+
+					if (sc >= 200 && sc < 300) {
+						if (LogUtil.doesInfo(log)) log.info(logName, "successfully called URL [" + url + "], response code " + sc);
+					}
+					else log.warn(logName, "called URL [" + url + "] returned response code " + sc);
 				}
-				// TODO log parent stacktrace as well
-				LogUtil.logGlobal(config, "scheduler", e);
-				LogUtil.logGlobal(config, "scheduler", ee);
+				else log.error(logName, "called URL [" + url + "] with no response!");
+
 			}
-			hasError = true;
+			catch (Exception e) {
+				try {
+					log.log(Log.LEVEL_ERROR, logName, e);
+				}
+				catch (Exception ee) {
+					if (ptrt != null) {
+						ptrt.addParentStacktrace(e);
+						ptrt.addParentStacktrace(ee);
+					}
+					// TODO log parent stacktrace as well
+					LogUtil.logGlobal(config, "scheduler", e);
+					LogUtil.logGlobal(config, "scheduler", ee);
+				}
+				hasError = true;
+			}
+
+			// write file (LDEV-7229: read the response body before the response is closed)
+			Resource file = task.getResource();
+			if (!hasError && file != null && task.isPublish()) {
+				String n = file.getName();
+				if (n.indexOf("{id}") != -1) {
+					n = StringUtil.replace(n, "{id}", CreateUUID.invoke(), false);
+					file = file.getParentResource().getRealResource(n);
+				}
+
+				if (isText(rsp) && task.isResolveURL()) {
+
+					String str;
+					try {
+						InputStream stream = rsp.getContentAsStream();
+						str = stream == null ? "" : IOUtil.toString(stream, (Charset) null);
+						if (str == null) str = "";
+					}
+					catch (IOException e) {
+						str = e.getMessage();
+					}
+
+					try {
+						str = new URLResolver().transform(str, task.getUrl(), false);
+					}
+					catch (PageException e) {
+						log.log(Log.LEVEL_ERROR, logName, e);
+						hasError = true;
+					}
+					try {
+						IOUtil.write(file, str, charset, false);
+					}
+					catch (IOException e) {
+						log.log(Log.LEVEL_ERROR, logName, e);
+						hasError = true;
+					}
+				}
+				else {
+					try {
+						IOUtil.copy(rsp.getContentAsStream(), file, true);
+					}
+					catch (IOException e) {
+						log.log(Log.LEVEL_ERROR, logName, e);
+						hasError = true;
+					}
+				}
+			}
 		}
 		finally {
-			HTTPEngine.closeEL(rsp);
-		}
-
-		// write file
-		Resource file = task.getResource();
-		if (!hasError && file != null && task.isPublish()) {
-			String n = file.getName();
-			if (n.indexOf("{id}") != -1) {
-				n = StringUtil.replace(n, "{id}", CreateUUID.invoke(), false);
-				file = file.getParentResource().getRealResource(n);
-			}
-
-			if (isText(rsp) && task.isResolveURL()) {
-
-				String str;
-				try {
-					InputStream stream = rsp.getContentAsStream();
-					str = stream == null ? "" : IOUtil.toString(stream, (Charset) null);
-					if (str == null) str = "";
-				}
-				catch (IOException e) {
-					str = e.getMessage();
-				}
-
-				try {
-					str = new URLResolver().transform(str, task.getUrl(), false);
-				}
-				catch (PageException e) {
-					log.log(Log.LEVEL_ERROR, logName, e);
-					hasError = true;
-				}
-				try {
-					IOUtil.write(file, str, charset, false);
-				}
-				catch (IOException e) {
-					log.log(Log.LEVEL_ERROR, logName, e);
-					hasError = true;
-				}
-			}
-			else {
-				try {
-					IOUtil.copy(rsp.getContentAsStream(), file, true);
-				}
-				catch (IOException e) {
-					log.log(Log.LEVEL_ERROR, logName, e);
-					hasError = true;
-				}
-			}
+			// close after publishing, so the response stream is still readable above
 			HTTPEngine.closeEL(rsp);
 		}
 	}
