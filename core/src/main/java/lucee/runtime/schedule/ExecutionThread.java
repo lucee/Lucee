@@ -119,8 +119,9 @@ class ExecutionThread extends ParentThreasRefThread {
 		// execute
 		if (LogUtil.doesInfo(log)) log.info(logName, "calling URL ->[" + url + "]");
 		try {
-			rsp = HTTPEngine.get(new URL(url), user, pass, HTTPEngine.DEFAULT_CONNECT_REQUEST_TIMEOUT, HTTPEngine.DEFAULT_CONNECT_REQUEST_TIMEOUT,
-					HTTPEngine.DEFAULT_CONNECT_REQUEST_TIMEOUT, true, charset, null, proxy, headers.toArray(new Header[headers.size()]), true);
+			// LDEV-7228: the task's requestTimeout is the socket (read) timeout, connect timeouts keep their defaults
+			rsp = HTTPEngine.get(new URL(url), user, pass, HTTPEngine.DEFAULT_CONNECT_REQUEST_TIMEOUT, HTTPEngine.DEFAULT_CONNECT_TIMEOUT,
+					task.getTimeout(), true, charset, null, proxy, headers.toArray(new Header[headers.size()]), true);
 			if (rsp != null) {
 				int sc = rsp.getStatusCode();
 
