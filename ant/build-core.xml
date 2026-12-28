@@ -426,7 +426,13 @@
     <jar 
         basedir="${temp}/agent" 
         jarfile="${core}/resource/lib/lucee-external-agent.jar" 
-        manifest="${srcInst}/META-INF/MANIFEST.MF"/> 
+        manifest="${srcInst}/META-INF/MANIFEST.MF">
+      <manifest>
+        <attribute name="Implementation-Title" value="Lucee External Agent"/>
+        <attribute name="Implementation-Version" value="${version}"/>
+        <attribute name="Implementation-Vendor" value="Lucee Association Switzerland"/>
+      </manifest>
+    </jar>
     
 
   </target>
@@ -953,6 +959,12 @@
       <attribute name="Bundle-DocURL" value="${mani.core.Bundle-DocURL}"/>
       <attribute name="Bundle-License" value="${mani.core.Bundle-License}"/>
       <attribute name="Bundle-Vendor" value="${mani.core.Bundle-Vendor}"/>
+      <attribute name="Implementation-Title" value="Lucee"/>
+      <attribute name="Implementation-Version" value="${version}"/>
+      <attribute name="Implementation-Vendor" value="Lucee Association Switzerland"/>
+      <attribute name="Specification-Title" value="Lucee"/>
+      <attribute name="Specification-Version" value="${version}"/>
+      <attribute name="Specification-Vendor" value="Lucee Association Switzerland"/>
 
       <attribute name="Built-By" value="Lucee build process"/>
       <attribute name="Created-By" value="Lucee build process"/>
