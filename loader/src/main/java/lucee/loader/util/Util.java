@@ -276,6 +276,8 @@ public final class Util {
 		final String tmpStr = System.getProperty("java.io.tmpdir");
 		if (tmpStr != null) {
 			tempFile = new File(tmpStr);
+			// LDEV-4450: create java.io.tmpdir when it does not exist yet
+			if (!tempFile.exists()) tempFile.mkdirs();
 			if (tempFile.exists()) {
 				tempFile = getCanonicalFileEL(tempFile);
 				return tempFile;
