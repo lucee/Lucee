@@ -284,6 +284,14 @@
                 <manifest>
                   <mainClass>${main.class}</mainClass>
                 </manifest>
+                <manifestEntries>
+                  <Implementation-Title>Lucee</Implementation-Title>
+                  <Implementation-Version>${project.version}</Implementation-Version>
+                  <Implementation-Vendor>Lucee Association Switzerland</Implementation-Vendor>
+                  <Specification-Title>Lucee</Specification-Title>
+                  <Specification-Version>${project.version}</Specification-Version>
+                  <Specification-Vendor>Lucee Association Switzerland</Specification-Vendor>
+                </manifestEntries>
                   </archive>
               </configuration>
           </plugin>
