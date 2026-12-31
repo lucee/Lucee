@@ -1,6 +1,7 @@
 package lucee.transformer.dynamic.meta.dynamic;
 
 import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.BiFunction;
@@ -44,31 +45,18 @@ class MethodDynamic extends FunctionMemberDynamic implements Method {
 		String methodName = getName();
 		Class<?>[] argTypes = getArgumentClasses();
 
+		java.lang.reflect.Method m;
 		// If the starting class itself is accessible, try it first
 		if (isAccessibleClass(startClass)) {
-			try {
-				java.lang.reflect.Method m = startClass.getMethod(methodName, argTypes);
-				if (Modifier.isPublic(m.getModifiers())) {
-					return m;
-				}
-			}
-			catch (NoSuchMethodException e) {
-				// continue
-			}
+			m = findPublicMethod(startClass, methodName, argTypes);
+			if (m != null) return m;
 		}
 
 		// Walk up to find an accessible interface that declares this method as public
 		for (Class<?> iface: getAllInterfaces(startClass)) {
 			if (isAccessibleClass(iface)) {
-				try {
-					java.lang.reflect.Method m = iface.getMethod(methodName, argTypes);
-					if (Modifier.isPublic(m.getModifiers())) {
-						return m;
-					}
-				}
-				catch (NoSuchMethodException e) {
-					// continue
-				}
+				m = findPublicMethod(iface, methodName, argTypes);
+				if (m != null) return m;
 			}
 		}
 
@@ -76,20 +64,32 @@ class MethodDynamic extends FunctionMemberDynamic implements Method {
 		Class<?> current = startClass.getSuperclass();
 		while (current != null) {
 			if (isAccessibleClass(current)) {
-				try {
-					java.lang.reflect.Method m = current.getMethod(methodName, argTypes);
-					if (Modifier.isPublic(m.getModifiers())) {
-						return m;
-					}
-				}
-				catch (NoSuchMethodException e) {
-					// continue
-				}
+				m = findPublicMethod(current, methodName, argTypes);
+				if (m != null) return m;
 			}
 			current = current.getSuperclass();
 		}
 
 		throw new IllegalAccessException("Unable to find an accessible method [" + toString() + "] ");
+	}
+
+	private static java.lang.reflect.Method findPublicMethod(Class<?> clazz, String methodName, Class<?>[] argTypes) throws SecurityException {
+		java.lang.reflect.Method found = null;
+		for (java.lang.reflect.Method m: clazz.getMethods()) {
+			if (m.getName().equals(methodName) && Arrays.equals(m.getParameterTypes(), argTypes)) {
+				if (found == null) found = m;
+				else {
+					// Several matches (for example covariant or bridge methods): keep the JDK's selection.
+					try {
+						return clazz.getMethod(methodName, argTypes);
+					}
+					catch (NoSuchMethodException e) {
+						return null;
+					}
+				}
+			}
+		}
+		return found;
 	}
 
 	/**
