@@ -320,10 +320,7 @@ public abstract class ConfigFactory {
 			Struct cache = ConfigUtil.getAsStruct("cache", root);
 			Array conns = ConfigUtil.getAsArray("connection", cache);
 
-			// defaults
-			for (String type: ConfigPro.STRING_CACHE_TYPES_MAX) {
-				move("default" + StringUtil.ucFirst(type), cache, root);
-			}
+			// defaults remain in "cache", where the JSON configuration reader looks for them
 			// connections
 			Iterator<?> it = conns.getIterator();
 			while (it.hasNext()) {
@@ -331,7 +328,7 @@ public abstract class ConfigFactory {
 				if (conn == null) continue;
 				add(conn, Caster.toString(conn.remove(KeyConstants._name, null), null), caches);
 			}
-			rem("cache", root);
+			rem("connection", cache);
 		}
 
 		//////////////////// cache handlers ////////////////////
@@ -542,6 +539,14 @@ public abstract class ConfigFactory {
 			moveAsBool("thread", "debuggingThread", debugging, root);
 			moveAsInt("maxRecordsLogged", "debuggingMaxRecordsLogged", debugging, root);
 
+			// Lucee 8.0 reads these options from "monitoring"; keep the top-level values for 7.x
+			String[] monitoringDebugKeys = { "debuggingDatabase", "debuggingException", "debuggingTemplate", "debuggingDump", "debuggingTracing", "debuggingTimer",
+					"debuggingImplicitAccess", "debuggingQueryUsage", "debuggingThread" };
+			for (String key: monitoringDebugKeys) {
+				Object value = root.get(KeyImpl.init(key), null);
+				if (value != null) ConfigUtil.getAsStruct("monitoring", root).setEL(KeyImpl.init(key), value);
+			}
+
 			Array entries = ConfigUtil.getAsArray("debugEntry", debugging);
 			add(entries, "debugTemplates", root);
 			rem("debugEntry", debugging);
@@ -699,7 +704,7 @@ public abstract class ConfigFactory {
 		{
 			Struct monitoring = ConfigUtil.getAsStruct("monitoring", root);
 			Array monitor = ConfigUtil.getAsArray("monitor", monitoring);
-			moveAsBool("enabled", "monitorEnable", monitoring, root);
+			moveAsBool("enabled", "enabled", monitoring, monitoring);
 			ConfigUtil.getConfigServerImpl(config).resetMonitoringEnabled();
 			Struct monitors = ConfigUtil.getAsStruct("monitors", root);
 			Key[] keys = monitor.keys();
