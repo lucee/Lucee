@@ -2,10 +2,16 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
 
 	function beforeAll(){
 		cfapplication(action='update', cgiReadOnly="true");
+		// LDEV-7237: since Lucee 9 the default listener type is "modern", Application.cfm needs "mixed"
+		admin action="getApplicationListener" type="server" password=server.SERVERADMINPASSWORD returnVariable="variables.ldev7237Listener";
+		admin action="updateApplicationListener" type="server" password=server.SERVERADMINPASSWORD
+			listenerType="mixed" listenerMode=variables.ldev7237Listener.mode applicationPathTimeout=variables.ldev7237Listener.applicationPathTimeout;
 	}
 
 	function afterAll(){
 		cfapplication(action='update', cgiReadOnly="true");
+		admin action="updateApplicationListener" type="server" password=server.SERVERADMINPASSWORD
+			listenerType=variables.ldev7237Listener.type listenerMode=variables.ldev7237Listener.mode applicationPathTimeout=variables.ldev7237Listener.applicationPathTimeout;
 	}
 
 	function run( testResults, testBox ) {

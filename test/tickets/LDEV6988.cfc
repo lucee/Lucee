@@ -1,6 +1,9 @@
 component extends="org.lucee.cfml.test.LuceeTestCase" {
 
 	function beforeAll() {
+		admin action="getApplicationListener" type="server" password=server.SERVERADMINPASSWORD returnVariable="variables.ldev7237Listener";
+		admin action="updateApplicationListener" type="server" password=server.SERVERADMINPASSWORD
+			listenerType="mixed" listenerMode=variables.ldev7237Listener.mode applicationPathTimeout=variables.ldev7237Listener.applicationPathTimeout;
 		variables.uri = createURI( "LDEV6988" );
 		structDelete( server, "ldev6988_hits" );
 		structDelete( server, "ldev6988_classic_hits" );
@@ -8,6 +11,8 @@ component extends="org.lucee.cfml.test.LuceeTestCase" {
 	}
 
 	function afterAll() {
+		admin action="updateApplicationListener" type="server" password=server.SERVERADMINPASSWORD
+			listenerType=variables.ldev7237Listener.type listenerMode=variables.ldev7237Listener.mode applicationPathTimeout=variables.ldev7237Listener.applicationPathTimeout;
 		structDelete( server, "ldev6988_hits" );
 		structDelete( server, "ldev6988_classic_hits" );
 		structDelete( server, "ldev6988_end_hits" );

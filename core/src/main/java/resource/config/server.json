@@ -14,7 +14,7 @@
 	"developMode": false,
 	"domainCookies": false,
 	"listenerMode": "curr2root",
-	"listenerType": "mixed",
+	"listenerType": "modern",
 	"mailConnectionTimeout": 30,
 	"mailSpoolEnable": true,
 	"mailSpoolInterval": 5,

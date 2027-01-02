@@ -18,6 +18,20 @@
  ---><cfscript>
 component extends="org.lucee.cfml.test.LuceeTestCase"	{
 
+	// LDEV-7237: since Lucee 9 the default listener type is "modern", so Application.cfm is only
+	// executed when the listener type is "mixed" (or "classic"). These tests cover Application.cfm.
+	function beforeAll() {
+		admin action="getApplicationListener" type="server" password=server.SERVERADMINPASSWORD returnVariable="variables.ldev7237Listener";
+		admin action="updateApplicationListener" type="server" password=server.SERVERADMINPASSWORD
+			listenerType="mixed" listenerMode=variables.ldev7237Listener.mode applicationPathTimeout=variables.ldev7237Listener.applicationPathTimeout;
+	}
+
+	function afterAll() {
+		admin action="updateApplicationListener" type="server" password=server.SERVERADMINPASSWORD
+			listenerType=variables.ldev7237Listener.type listenerMode=variables.ldev7237Listener.mode applicationPathTimeout=variables.ldev7237Listener.applicationPathTimeout;
+	}
+
+
 
 	public void function testApplicationCFC1(){
 		checkEnv("mixed,modern");
