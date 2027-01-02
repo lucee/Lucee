@@ -2896,9 +2896,8 @@ public final class PageContextImpl extends PageContext {
 
 	private final void execute(PageSource ps, boolean throwExcpetion, boolean onlyTopLevel) throws PageException {
 		ApplicationListener listener;
-		// if a listener is called (Web.cfc/Server.cfc we don't wanna any Application.cfc to be executed)
-		if (listenerContext) listener = new NoneAppListener();
-		else if (gatewayContext) listener = config.getApplicationListener();
+		// if a listener (Web.cfc/Server.cfc) or an event gateway CFC is called we don't wanna any Application.cfc to be executed
+		if (listenerContext || gatewayContext) listener = new NoneAppListener();
 		else listener = ((MappingImpl) ps.getMapping()).getApplicationListener();
 
 		Throwable _t = null;
