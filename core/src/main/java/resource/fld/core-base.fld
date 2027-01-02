@@ -6097,6 +6097,7 @@ The available algorithms (depending on your JVM) are:
 	<function>
 		<name>GenerateSignedToken</name>
 		<class>lucee.runtime.functions.security.GenerateSignedToken</class>
+		<introduced>7.1.4.72</introduced>
 		<description>Creates a stateless, signed token with an expiry time. Unlike CSRFGenerateToken, the token is not stored in the session, so it can be verified by verifySignedToken() from any request, including requests that run in a different application context.</description>
 		<argument>
 			<name>purpose</name>
@@ -19346,6 +19347,7 @@ You can find a list of all available timezones in the Lucee administrator (Setti
 	<function>
 		<name>VerifySignedToken</name>
 		<class>lucee.runtime.functions.security.VerifySignedToken</class>
+		<introduced>7.1.4.72</introduced>
 		<description>Checks a token created by generateSignedToken(). Returns true when the token is valid, not expired, and was created with the same purpose and secret, otherwise false. Invalid or malformed tokens return false.</description>
 		<argument>
 			<name>token</name>
