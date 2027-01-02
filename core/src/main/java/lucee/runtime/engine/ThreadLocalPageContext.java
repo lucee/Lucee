@@ -239,7 +239,11 @@ public final class ThreadLocalPageContext {
 
 		Config c = ThreadLocalConfig.get();
 		if (c instanceof ConfigPro) return ((ConfigPro) c).getPreciseMath();
-		return true;
+
+		// server config, same fallback as getConfig()
+		c = ConfigServerImpl.instance;
+		if (c instanceof ConfigPro) return ((ConfigPro) c).getPreciseMath();
+		return false;
 	}
 
 	public static TimeZone getTimeZone(PageContext pc) {
