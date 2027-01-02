@@ -2,6 +2,15 @@ component extends="org.lucee.cfml.test.LuceeTestCase" labels="LDEV5685" {
 
 	function beforeAll() {
 		variables.uri = createURI( "LDEV5685" );
+		// LDEV-7237: since Lucee 9 the default listener type is "modern", Application.cfm needs "mixed"
+		admin action="getApplicationListener" type="server" password=server.SERVERADMINPASSWORD returnVariable="variables.ldev7237Listener";
+		admin action="updateApplicationListener" type="server" password=server.SERVERADMINPASSWORD
+			listenerType="mixed" listenerMode=variables.ldev7237Listener.mode applicationPathTimeout=variables.ldev7237Listener.applicationPathTimeout;
+	}
+
+	function afterAll() {
+		admin action="updateApplicationListener" type="server" password=server.SERVERADMINPASSWORD
+			listenerType=variables.ldev7237Listener.type listenerMode=variables.ldev7237Listener.mode applicationPathTimeout=variables.ldev7237Listener.applicationPathTimeout;
 	}
 
 	private struct function call( string dir ) {

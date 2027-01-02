@@ -773,16 +773,16 @@ public final class ConfigServerImpl implements ConfigServerPro {
 	@SuppressWarnings("unchecked")
 	private static Prop<Integer> metaApplicationListenerType = Prop.integer().keys("listenerType", "applicationListener")
 			.systemPropEnvVar("lucee.listener.type", "lucee.application.listener" /* 7.x name, alias */)
-			.defaultValue(ApplicationListener.TYPE_MIXED)
+			.defaultValue(ApplicationListener.TYPE_MODERN)
 			.choices(
 					new Choice<Integer>(ApplicationListener.TYPE_NONE, "none")
 							.description("Disabled: No application files are processed. Useful for high-performance microservices with no global state."),
 
 					new Choice<Integer>(ApplicationListener.TYPE_CLASSIC, "classic").description("Legacy: Searches only for Application.cfm/OnRequestEnd.cfm files."),
 
-					new Choice<Integer>(ApplicationListener.TYPE_MODERN, "modern").description("Modern: Searches only for Application.cfc components."),
+					new Choice<Integer>(ApplicationListener.TYPE_MODERN, "modern").description("Modern: Searches only for Application.cfc components. (Default)"),
 
-					new Choice<Integer>(ApplicationListener.TYPE_MIXED, "mixed").description("Compatibility: Searches for both Application.cfc and Application.cfm. (Default)"))
+					new Choice<Integer>(ApplicationListener.TYPE_MIXED, "mixed").description("Compatibility: Searches for both Application.cfc and Application.cfm."))
 			.description("Determines which types of application initialization files Lucee should detect and execute.");
 	private final ConfigValue<Integer> listenerType = new ConfigValue<>(metaApplicationListenerType);
 
