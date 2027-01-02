@@ -280,7 +280,7 @@ public final class HTTPEngine4Impl {
 		if (!pooling) {
 			HttpClientBuilder builder = HttpClients.custom();
 			HttpClientConnectionManager cm = new BasicHttpClientConnectionManager(new DefaultHttpClientConnectionOperatorImpl(reg), null);
-			builder.setConnectionManager(cm).setConnectionManagerShared(false).setRedirectStrategy(new LaxRedirectStrategy());
+			builder.setConnectionManager(cm).setConnectionManagerShared(false).setRedirectStrategy(new LaxRedirectStrategyWithLocation());
 			if (!Caster.toBooleanValue(redirect, true)) builder.disableRedirectHandling();
 			return builder;
 		}
@@ -302,7 +302,7 @@ public final class HTTPEngine4Impl {
 		HttpClientBuilder builder = HttpClients.custom();
 		builder.setConnectionManager(cm).setConnectionManagerShared(true).setConnectionTimeToLive(POOL_CONN_TTL_MS, TimeUnit.MILLISECONDS)
 				.setConnectionReuseStrategy(new DefaultClientConnectionReuseStrategy())
-				.setRedirectStrategy("lax".equalsIgnoreCase(redirect) ? new LaxRedirectStrategy() : new DefaultRedirectStrategy())
+				.setRedirectStrategy("lax".equalsIgnoreCase(redirect) ? new LaxRedirectStrategyWithLocation() : new DefaultRedirectStrategyWithLocation())
 				.setRetryHandler(new NoHttpResponseExceptionHttpRequestRetryHandler());
 
 		if (!Caster.toBooleanValue(redirect, true)) builder.disableRedirectHandling();
